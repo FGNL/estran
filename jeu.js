@@ -1597,7 +1597,7 @@ void main(){
     for (const p of document.querySelectorAll(SEL)) {
       if (list.has(p)) continue; const im = p.querySelector('img'); if (!im || !im.complete || !im.naturalWidth) continue;
       p.querySelector('canvas')?.remove(); const c = document.createElement('canvas'); c.className = 'rlc'; const box = p.closest('.card,.tok,.hero,.cap') || p, f = box.dataset.f || (box.className.match(/f-(\w+)/) || [])[1] || 'n';
-      if (p.closest('.boss-in')) Anime.neuf('intro'); const H0 = p.closest('.hero'), rig = H0 ? H0.dataset.rig || H0.dataset.f : p.dataset.f || p.closest('.cap')?.dataset.h; list.set(p, { cad: parseFloat(im.style.getPropertyValue('--f')) || .4, rig, anime: !!rig && Anime.a(rig) && (box.id || (p.closest('.boss-in') ? 'intro' : 'autre-' + rig)), c, x: c.getContext('2d'), im, box, f, big: !!p.closest('#zoom,.cine'), tok: !!p.closest('.tok,.hero'), seed: Math.random() * 60, tx: 0, ty: 0, n: 0 });
+      if (p.closest('.boss-in')) Anime.neuf('intro'); const H0 = p.closest('.hero'), rig = H0 ? H0.dataset.rig || H0.dataset.f : p.dataset.f || p.closest('.cap')?.dataset.h; list.set(p, { zoom: box.matches('.cap[data-h]') ? 1.06 : 1.17, cad: parseFloat(im.style.getPropertyValue('--f')) || .4, rig, anime: !!rig && Anime.a(rig) && (box.id || (p.closest('.boss-in') ? 'intro' : 'autre-' + rig)), c, x: c.getContext('2d'), im, box, f, big: !!p.closest('#zoom,.cine'), tok: !!p.closest('.tok,.hero'), seed: Math.random() * 60, tx: 0, ty: 0, n: 0 });
     }
   }
   function one(p, o, t) {
@@ -1607,7 +1607,7 @@ void main(){
     if (gy) { a = gy[0]; b = gy[1]; } if (lit) { const r = o.box.getBoundingClientRect(); a = Math.max(-1, Math.min(1, (ptr.x - r.left - r.width / 2) / r.width * 1.7)); b = Math.max(-1, Math.min(1, (ptr.y - r.top - r.height / 2) / r.height * 1.7)); }
     const e = lit || o.big ? .16 : .3; o.tx += (a - o.tx) * e; o.ty += (b - o.ty) * e;
     const r = o.im.naturalWidth / o.im.naturalHeight, z = w / h; gl.viewport(0, 0, w, h); gl.bindTexture(gl.TEXTURE_2D, texture(o.im));
-    gl.uniform2f(U.K, z > r ? 1 : z / r, z > r ? r / z : 1); gl.uniform2f(U.cad, .5, o.cad); gl.uniform2f(U.tilt, o.tx, -o.ty); gl.uniform2f(U.L, .5 + o.tx * .62, .68 - o.ty * .6); gl.uniform1f(U.T, s % 900 + o.seed); gl.uniform1f(U.Z, 1.17 + .04 * Math.sin(s * .5 + o.seed)); gl.uniform1f(U.foil, o.box.matches('.lg,.leg') ? 1 : 0); gl.uniform1f(U.seed, o.seed | 0); gl.uniform3fv(U.C, COL[o.f] || COL.n);
+    gl.uniform2f(U.K, z > r ? 1 : z / r, z > r ? r / z : 1); gl.uniform2f(U.cad, .5, o.cad); gl.uniform2f(U.tilt, o.tx, -o.ty); gl.uniform2f(U.L, .5 + o.tx * .62, .68 - o.ty * .6); gl.uniform1f(U.T, s % 900 + o.seed); gl.uniform1f(U.Z, o.zoom + .04 * Math.sin(s * .5 + o.seed)); gl.uniform1f(U.foil, o.box.matches('.lg,.leg') ? 1 : 0); gl.uniform1f(U.seed, o.seed | 0); gl.uniform3fv(U.C, COL[o.f] || COL.n);
     const A = o.anime ? Anime.pose(o.rig, o.anime, t) : null; gl.uniform1f(U.nO, A ? A.n : 0); if (A) { gl.uniform4fv(U.O1, A.a1); gl.uniform4fv(U.O2, A.a2); gl.uniform2fv(U.O3, A.a3); gl.uniform4f(U.fum, ...A.fumee); gl.uniform4f(U.lue, ...A.lueur); gl.uniform1f(U.eau, A.eau); gl.uniform4f(U.ond, ...A.onde); }
     gl.drawArrays(gl.TRIANGLES, 0, 3); o.x.drawImage(cv, 0, N - h, w, h, 0, 0, w, h); if (!o.n++) { p.append(o.c); p.classList.add('rl'); }
   }
