@@ -1641,11 +1641,11 @@ const Son = (() => {
   let late = []; // les bruits demandés pendant le chargement, joués s'ils arrivent assez vite
   async function loadSfx() {
     await file('sons.js'); const S = window.ESTRAN_SONS || {}; ambient();
-    await Promise.all(Object.keys(S).filter(k => !k.startsWith('amb_')).map(async k => { try { buf[k] = await decode(S[k]); } catch {} }));
+    const lire = f => Promise.all(Object.keys(S).filter(k => !k.startsWith('amb_') && f(k)).map(async k => { try { buf[k] = await decode(S[k]); } catch {} })); await lire(k => !TARD.test(k)); lire(k => TARD.test(k)); // l'essentiel d'abord, les sons plus rares ensuite
     for (const k in window.ESTRAN_NOTES || {}) { const [i] = k.split('_'); if (buf[k]) (NOTES[i] ??= []).push([ESTRAN_NOTES[k], k]); }
     const L = late; late = null; for (const [t, f] of L.slice(-3)) if (performance.now() - t < 700) f();
   }
-  const NOTES = {};
+  const NOTES = {}, TARD = /^(fl_|lf_|lg_|m_|k_)/;
   function note(i, n, v = 1, at = 0, wet = 0) { // une note d'un vrai instrument : la prise la plus proche, accordée
     const L = NOTES[i]; if (!L) return; let b = L[0]; for (const x of L) if (Math.abs(x[0] - n) < Math.abs(b[0] - n)) b = x; smp(b[1], i === 'glock' ? v : v * .42, 2 ** ((n - b[0]) / 12), at, wet, 1);
   }
@@ -1711,6 +1711,86 @@ const Son = (() => {
     bus = AC.createGain(); bus.gain.value = vs; bus.connect(out); air = AC.createGain(); air.gain.value = va; air.connect(out); // fond sonore du lieu, réglé à part
   }
 
+  /* ---------- la flèche de ciblage : un élastique qu'on tend, et la matière de chaque dessin ---------- */
+  // L'élastique : sa note et la corde que l'on bande, plus aiguës à mesure que la flèche s'allonge, avec un petit grincement de caoutchouc tous les 46 points. Lâcher sur une cible le fait claquer, renoncer le détend mollement.
+  const MAT = { feu: [.3], meche: [.3, 1, 1.7], glace: [.26, 1, .9], foudre: [.26], vent: [.42], eau: [.34], encre: [.36], gueule: [.24], spectre: [.42], racine: [.3, 1, 1.2], soin: [.3], pince: [.22], rouage: [.3], corde: [.24], harpon: [.24], filet: [.26] }; // volume, vitesse, durée de montée quand le dessin se forme peu à peu
+  let tir = null, vue = null, trame = 0;
+  const regle = (p, v, d = .04) => p.setTargetAtTime(v, AC.currentTime, d);
+  function tenir(k) { const b = buf[k], n = window.ESTRAN_BOUCLES?.[k]; return b && n ? loop(b, bus, 0, .001, 1, .1, n) : null; }
+  function tendre(k, L, vit, n) {
+    if (!on()) return; const t = AC.currentTime, m = MAT[k] || MAT.corde; if (tir?.k !== k) { if (tir) couper(.1); tir = { k, t0: t, t, L, D: 0, s: 0, cran: L, n: 9, bas: 0 }; } const q = tir, dt = Math.max(.004, t - q.t);
+    q.e ??= tenir('fl_tire'); q.c ??= tenir('fl_chant'); q.m ??= tenir('fl_' + k); q.D = Math.min(1, L / Math.max(300, innerHeight * .6)); q.s += ((L - q.L) / dt - q.s) * Math.min(1, dt * 14); q.L = L; q.t = t;
+    const av = Math.min(1, Math.max(0, q.s / 700)), re = Math.min(1, Math.max(0, -q.s / 1100)), D = q.D;
+    if (q.e) { regle(q.e.g.gain, .015 * D + .2 * av * (.45 + .55 * D) + .07 * re); regle(q.e.s.playbackRate, .72 + .95 * D); }
+    if (q.c) { regle(q.c.g.gain, .02 * D + .2 * av * (.5 + .5 * D) + .08 * re); regle(q.c.s.playbackRate, .7 + 1.1 * D); }
+    if (q.m) { regle(q.m.g.gain, m[0] * (.5 + .3 * D + .55 * vit) * Math.min(1, .15 + (t - q.t0) / (m[2] || .3)), .07); regle(q.m.s.playbackRate, k === 'rouage' ? 1 + .6 * vit : .94 + .1 * D + .08 * vit, .1); }
+    if (L < q.cran) q.cran = L; else if (L > q.cran + 46) { q.cran = L; smp('cran', .16 + .26 * D, .75 + .95 * D, 0, 0, 1); }
+    if (n != null && (k === 'gueule' || k === 'pince')) { if (n > q.n && q.bas && q.n < (vit > .5 ? 1 : .3)) smp(k === 'pince' ? 'clac_p' : 'clac_g', .16 + .3 * vit); q.bas = n < q.n; q.n = n; } // la mâchoire et la pince claquent quand le dessin se referme
+  }
+  function couper(d) { if (!tir) return; stopL(tir.e, d); stopL(tir.c, d); stopL(tir.m, d * 1.8); tir = null; }
+  function lacher(bon) {
+    if (!tir) return; const { k, D } = tir; couper(.06); if (bon) { smp('detente', .28 + .4 * D, .8 + .6 * D, 0, .06, 1); smp('lf_' + k, .6 + .15 * D, 1, .015, .12); } else if (D > .1) smp('mou', .12 + .25 * D, .75 + .45 * D, 0, 0, 1);
+  }
+  function suivre() { // à chaque image, tant que la flèche est affichée
+    trame = 0; const e = document.querySelector('#arrow'); if (!vue) return; if (!e || e.style.display === 'none' || document.hidden) { lacher(vue.bon && !document.hidden); vue = null; return; }
+    const a = typeof Fleches === 'undefined' ? null : Fleches.act; tendre(vue.k, vue.L, a ? a.vit : +vue.bon, a?.n); trame = requestAnimationFrame(suivre);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && vue) { couper(.05); vue = null; } });
+  const vise = (k, L, bon) => { vue = { k, L, bon }; trame ||= requestAnimationFrame(suivre); };
+
+  /* ---------- la matière du bouton touché : eau, argile ou sable, comme son image ---------- */
+  let doigt = null; document.addEventListener('click', e => { doigt = e.target.closest?.('button'); }, true);
+  const matiere = () => { const b = doigt; if (!b) return ''; if (b.id === 'end') return b.classList.contains('done') ? 'b_argile' : b.classList.contains('go') ? 'b_sable' : ''; return b.matches('.btn.pri') ? 'b_argile' : b.matches('.btn') ? 'b_eau' : ''; };
+
+  /* ---------- l'arrivée de chaque légendaire : « son volume vitesse retard », ou « instrument@notes volume écart retard » ---------- */
+  const LEG = Object.fromEntries(`
+    astrelle: soupir .7 1.1 0, onde .5 1.1 .3, harpe@62,66,69,74 .5 .1 .5
+    ancre: lame .7 1 0, pistolet .7 1 .45, pieces .6 1 .9
+    vieuxdos: roche .8 .8 0, baleine .7 .7 .3, onde .7 .7 .5
+    horloger: remontoir .8 1 0, tictac .9 1 .55, cloche .5 .8 1
+    merecorail: visqueux .5 1.1 0, bulles .7 1 .2, marimba@60,64,67,72,76 .5 .09 .5
+    cinabre: dragon 1 1 0, boule .7 .9 .7
+    kraken: gouffre .9 .85 0, visqueux .9 .85 .35, plouf .7 .8 .8
+    tonnerre: geant .8 .8 0, tonnerre .9 1 .3, eclair .5 .9 .5
+    etrangere: charge .6 .65 0, soupir .5 1.4 .4, glock@79,86,91,98 .2 .16 .5
+    sylvepremiereracine: grince .7 .7 0, feuilles .8 .9 .3, harpe@55,62,67,71 .5 .12 .7
+    papynenuphar: plouf .4 1.4 0, bulles .5 .8 .35, marimba@55,59,62,59 .5 .22 .5
+    aurorebaleinejardin: baleine 1 1 0, feuilles .6 1.1 .6, harpe@60,64,67,71,76 .5 .1 .8
+    reineactinia: visqueux .7 1.35 0, harpe@67,71,74 .5 .08 .4, glock@91,95 .2 .1 .8
+    ledernierrecif: coque .8 .7 0, roche .9 .7 .35, onde .6 .8 .9
+    mechefollelareinedespoudres: allume .7 1.15 0, mutin .8 1.2 .5, boule .8 1.1 1
+    pyrostortuevolcan: roche .7 .65 0, geant .8 .65 .4, feu .9 .8 .8
+    leroitison: feu .8 .8 0, ogre .9 .8 .25, gong .5 .8 .8
+    capitainegrisou: allume .6 .85 0, pistolet .7 .8 .7, boule .7 .85 .95
+    ignisphenixdeproue: aigle .9 .85 0, ailes .8 1.2 .3, boule .8 1 .7
+    charonnelapasseuse: grince .7 .75 0, soupir .8 .75 .3, piece .8 .9 1, cloche .5 .6 1.1
+    lecomtevampyrot: ailes .7 1.6 0, spectre .7 1.25 .3, coeur .9 1 .9
+    sednameredesnoyes: spectre .8 .7 0, chaine .6 .75 .5, onde .7 .75 .9
+    tantemygaledemer: feuilles .7 1.5 0, visqueux .5 1.2 .4, mutin .7 .7 .7
+    gorgolafaimdenbas: gouffre 1 .65 0, coupfort .8 .8 .8, bulles .8 .6 1
+    fulgurlourstempete: ours 1 .9 0, tonnerre .8 1.1 .5, eclair .5 1 .7
+    dameanemometre: vent .5 1.3 0, remontoir .7 1.3 .3, triangle .4 1 .9
+    levieuxboree: vent .7 .85 0, geant .7 .7 .2, givre .9 .85 .5
+    zephyrinechasseusedeclairs: aigle .6 1.25 0, lame .6 1.2 .3, eclair .8 1.15 .6
+    raijudeshautsfonds: charge .7 1.4 0, ours .8 1.4 .4, eclair .8 1.05 .75
+    leplateaudargent: plat .8 1 0, cloche_bord .5 1 .4, glock@84,88,91 .2 .1 .7
+    bibelotlapiecerare: piece .8 1 0, pieces .8 1.1 .3, glock@91,96 .22 .1 .9
+    farcelepoissondavril: plouf .5 1.5 0, boing .9 1 .3, mutin .8 1.3 .9
+    lechaledebanquise: etoffe .8 .8 0, givre .8 1.1 .2, soupir .6 1.2 .7
+    avalanchetraineauvivant: grelots .6 1.1 0, grele .9 .8 .4, givre .7 1 .8
+    ondineetoiledutrio: plouf .5 1.2 0, harpe@67,71,74,79,83 .55 .08 .4, grelots .5 1 .8
+    enclumecoeurdevulcaine: encl .8 .9 0, encl .8 .9 .4, encl .9 .85 .8, feu .7 1 .9
+    generalherisson: tambour .8 1 0, tambour .8 1 .2, tambour .9 1 .4, lame .7 1 .6, grele .6 1.35 .8
+    plumedecendrelune: ailes .8 1.3 0, soupir .6 1.1 .3, feu .7 .8 .7
+    minuitmoinsune: tictac .9 1.25 0, cloche .6 .7 .9, cloche .6 .7 1.35
+    coquillevidereinemuette: soupir .9 .65 0, mort .7 .7 .8, gong_2 .4 .6 .9
+    leviathanlenfantendormi: coeur .8 .7 0, baleine .8 .6 .3, gouffre .9 .55 .7
+    orianejeuneallumeusedephares: allume .7 1 0, lampe .5 1 .6, harpe@60,67,72,76 .5 .1 .7, cloche .4 1 .9
+    matdecocagne: grelots .5 1.1 0, boing .7 1.2 .3, pieces .7 1 .7, marimba@67,71,74,79 .5 .1 .8
+    archivistedesabysses: pages .9 1 0, visqueux .5 .8 .6, soupir .6 .8 .8
+    estranlespritdelagreve: mareem .7 1 0, mouette .5 1 .5, galets .5 .9 .7, harpe@57,64,69,73,76 .5 .12 .8`.trim().split('\n').map(l => { const [a, b] = l.trim().split(': '); return [a, b.split(', ')]; }));
+  function jouer(L, wet) { for (const l of L) { const [k, v, r, t] = l.split(' '), [i, n] = k.split('@'); if (n) arp(i, n.split(',').map(Number), +v, +r, +t, .35); else smp(buf['lg_' + k] ? 'lg_' + k : k, +v, +r, +t, wet); } }
+
   /* ---------- bruitages : [enregistrement, volume, vitesse, retard, écho] ---------- */
   const UNIT = {
     n: r => smp('bois', .6, r), recif: r => arp('marimba', [60, 64, 67].map(n => n + Math.round((r - 1) * 12)), .5, .055), braise: r => { smp('feu', .4, r); smp('metal', .5, r * .8, .04); },
@@ -1721,10 +1801,10 @@ const Son = (() => {
     abysse: () => { smp('bulles', .7, 1, 0, .3); smp('gong', .4, .7, 0, .5); }, orage: () => { smp('tonnerre', .8, 1, 0, .15); smp('triangle', .25, .8, 0, .4); },
   };
   const sfx = {
-    click: () => smp('touche', .28, 1.1), card: () => smp('card', .7), play: () => smp('pose', .9), page: () => smp('page', .6),
+    click: () => { const m = matiere(); if (!m || !smp(m, .5)) smp('touche', .28, 1.1); }, card: () => smp('card', .7), play: () => smp('pose', .9), page: () => smp('page', .6),
     unit: d => { const r = 1.25 - Math.min(9, d.c) * .06; smp('pose', .8, r); (UNIT[d.f] || UNIT.n)(r); if (d.k & 1) smp('grelots', .35, 1, .08, .4); }, spell: f => (CAST[f] || CAST.n)(),
     hit: n => { const r = Math.max(.75, 1.15 - n * .04); smp('coup', .8, r); smp('tambour', Math.min(.8, .35 + n * .05), r); if (n >= 4) smp('coupfort', Math.min(1, .5 + n * .06), 1, 0, .2); },
-    die: () => smp('mort', .8), heal: () => arp('harpe', [60, 64, 67, 72], .5, .07), buff: () => { smp('etoffe', .6); arp('harpe', [64, 71], .4, .07, .03); }, shield: () => { smp('armure', .6); smp('metal', .45, .9, .03, .2); },
+    die: (L = []) => { L.slice(0, 3).forEach((d, i) => { const c = Math.min(9, d.c || 1), v = .85 - .2 * i, t = i * .09; if (!smp('m_' + d.fam, v, 1.2 - c * .05, t, .08)) smp('mort', v, 1, t); if (c >= 6) smp('m_gros', .75, 1.25 - c * .05, t + .14, .2); }); if (!L.length) smp('mort', .8); }, heal: () => arp('harpe', [60, 64, 67, 72], .5, .07), buff: () => { smp('etoffe', .6); arp('harpe', [64, 71], .4, .07, .03); }, shield: () => { smp('armure', .6); smp('metal', .45, .9, .03, .2); },
     ice: () => { smp('glace', .7); arp('glock', [89, 94, 99], .16, .05); }, turn: () => { smp('cloche_bord', .32, 1, 0, .2); smp('cloche_bord', .26, 1, .22, .2); }, tide: () => { smp('mareem', .45); smp('galets', .3, .9, .1, .2); },
     awake: () => { smp('cloche', .5, 1.2, 0, .4); arp('harpe', [60, 64, 67, 72, 76], .55, .09); smp('grelots', .3, 1, .3, .4); },
     win: () => { smp('cloche', .5, 1, 0, .3); arp('harpe', [55, 59, 62, 67, 71, 74], .6, .12); arp('marimba', [67, 71, 74, 79, 83, 86], .45, .12); arp('glock', [79, 83, 86], .22, .02, .78, .5); smp('grosse_caisse', .5, 1, .78); },
@@ -1733,7 +1813,8 @@ const Son = (() => {
     tic: i => note('marimba', 84 + i * 2, .22), wave: k => { smp('onde', .95, Math.max(.7, 1.1 - k * .03)); smp('grosse_caisse', .7, 1, .22); if (k > 1) arp('marimba', [60, 67, 72, 79].slice(0, k), .5, .04); if (k > 5) { smp('gong', .55, .8, .22, .4); smp('coupfort', .8, .8, .22); } },
     coin: () => smp('piece', .8), relic: () => { smp('relique', .8); arp('harpe', [67, 71, 74, 78, 81], .5, .08); smp('grelots', .3, .9, .3, .5); }, bub: () => smp('bulles', .7), dive: () => { smp('plouf', 1); smp('bulles', .7, .9, .5, .2); smp('bulles', .6, 1.1, .95, .2); smp('grosse_caisse', .4, .7, .05, .4); },
     shard: i => note('glock', [84, 86, 88, 91, 93][i % 5], .3, 0, .7), boss: () => { smp('coupfort', .9, .7, 0, .5); smp('gong', .5, .6, 0, .6); smp('grosse_caisse', .6, .7, .1, .5); smp('grosse_caisse', .5, .65, .75, .5); }, crack: () => { smp('verre', .7); smp('casse', .8, .9); },
-    vise: (k, v = 0) => { if (k === 'meche') smp('bois', .05 + .05 * Math.random() + .04 * v, 2.2 + Math.random() * 1.6); else if (k === 'foudre') smp('casse', .05 + .05 * v, 2 + Math.random()); else if (k === 'feu') smp('feu', .22, 1.1); else if (k === 'glace') smp('glace', .22, 1.3); else if (k === 'eau') smp('pas_eau', .3); else if (k === 'encre' || k === 'gueule') smp('bulles', .28, .8); else if (k === 'vent' || k === 'spectre') smp('souffle', .3, k === 'vent' ? 1.1 : .7); else if (k === 'racine' || k === 'soin') note('harpe', 72, .22); else if (k === 'rouage' || k === 'pince') smp('metal', .16, 1.4); else smp('grince', .1, 1.3); }, // la flèche de ciblage se fait entendre, tout bas
+    legende: id => { const L = LEG[id.replace('+', '')]; if (!L) return sfx.awake(); smp('cloche', .3, 1.2, 0, .4); jouer(L, .16); },
+    fele: q => smp('k_fele', .85, 1 / q, 0, .1), eclate: gros => { smp('k_eclat', 1, gros ? .88 : 1, 0, .3); smp('m_gros', .8, .9, .02, .3); }, gouffre: q => smp('k_gouffre', .85, 1 / q, 0, .15),
     lamp: () => { smp('lampe', .22); note('glock', 91, .13, 0, .6); }, dial: () => smp('lampe', .5, 1.3), heart: () => smp('coeur', .9), open: () => { smp('cloche', .7, .8, .2, .6); arp('harpe', [53, 60, 65, 71], .6, .3, 0, .7); smp('gong', .35, .5, 0, .7); smp('galets', .4, .6, 0, .4); },
   };
   for (const k in sfx) { const f = sfx[k]; sfx[k] = (...a) => { if (!late) f(...a); else if (AC) late.push([performance.now(), () => f(...a)]); }; }
@@ -1741,8 +1822,8 @@ const Son = (() => {
   setTimeout(() => file('sons.js'), 800); // prêt avant le premier geste, si possible
   return {
     sfx, get rec() { return { sons: Object.keys(buf), musique: loopM?.g ? loopM.k : '', fond: loopA ? ambK : '' }; },
-    async pack() { await Promise.all(['sons.js', ...Object.values(REC).map(r => r[1])].map(file)); const o = {}; for (const k of ['ESTRAN_SONS', 'ESTRAN_NOTES', 'ESTRAN_CREDITS', ...Object.values(REC).map(r => r[0])]) if (window[k]) o[k] = window[k]; return o; }, // pour la copie hors ligne
-    start, tide: 0, credits: () => file('sons.js'), life: { LIFE, get due() { return due; } }, get on() { return on(); }, get theme() { return theme; }, get tension() { return tens; },
+    async pack() { await Promise.all(['sons.js', ...Object.values(REC).map(r => r[1])].map(file)); const o = {}; for (const k of ['ESTRAN_SONS', 'ESTRAN_NOTES', 'ESTRAN_BOUCLES', 'ESTRAN_CREDITS', ...Object.values(REC).map(r => r[0])]) if (window[k]) o[k] = window[k]; return o; }, // pour la copie hors ligne
+    start, vise, get tir() { return tir; }, LEG, tide: 0, credits: () => file('sons.js'), life: { LIFE, get due() { return due; } }, get on() { return on(); }, get theme() { return theme; }, get tension() { return tens; },
     vol(m, s, a = va) { const was = vm; vm = m; vs = s; va = a; if (AC) { if (!m && loopM) { stopL(loopM, .5); loopM = null; } else if (m && !was) record(); for (const [n, x] of [[air, a], [revA, a], [revM, m]]) n.gain.setTargetAtTime(x, AC.currentTime, .05); this.mv.gain.setTargetAtTime(m, AC.currentTime, .05); bus.gain.setTargetAtTime(s, AC.currentTime, .05); } },
     play(k, d = 0) { depth = d; hush = 0; if (theme === k) return; theme = k; goal = tens = 0; if (AC) { record(); ambient(); mus.gain.cancelScheduledValues(AC.currentTime); mus.gain.setValueAtTime(.0001, AC.currentTime); mus.gain.linearRampToValueAtTime(1, AC.currentTime + 1.4); } },
     tense(x) { goal = Math.max(0, Math.min(1, x)); }, hush(x) { hush = x; },
@@ -2175,11 +2256,11 @@ const Fleches = (() => {
     vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, w, v); vx.setTransform(1 / q, 0, 0, 1 / q, -l / q, -h / q); const g = c; c = vx; couche(A, k, ep, st, { ...op, ombre: 1 }); c = g; c.save(); c.globalAlpha = .62 * (Q.fin ? 1 - D : 1); c.drawImage(voile, 0, 0, w, v, l, h, w * q, v * q); c.restore();
   }
   function trace(k) {
-    const st = STYLE[k], A = arc(), n = lim(st.i() / 9) * 9, a = Math.floor(n), f = st.net ? 0 : n - a, nom = i => { const x = `fl_${k}${i % 5 + 1}`; return o.M[x] ? x : `fl_${k}1`; }, ep = st.ep * Math.min(1.15, Math.max(.86, innerWidth / 440)), op = { onde: st.onde, z: 1 + vit * (.1 + .05 * S(T * 12)) }; if (A.L < 12) return;
+    const st = STYLE[k], A = arc(), n = lim(st.i() / 9) * 9, a = Math.floor(n), f = st.net ? 0 : n - a, nom = i => { const x = `fl_${k}${i % 5 + 1}`; return o.M[x] ? x : `fl_${k}1`; }, ep = (Q.n = n, st.ep) * Math.min(1.15, Math.max(.86, innerWidth / 440)), op = { onde: st.onde, z: 1 + vit * (.1 + .05 * S(T * 12)) }; if (A.L < 12) return;
     ombrer(A, nom(a), ep, st, op); const [x, y] = A.a(A.L - 14); lueur(x, y, 32 + 34 * vit, st.l, .2 + .24 * vit); const F0 = couche(A, nom(a), ep, st, op); if (f > .04) couche(A, nom(a + 1), ep, st, { ...op, al: f }); st.plus(A, F0);
   }
   /* ---------- vie de la flèche ---------- */
-  let act = null, bruit = 0;
+  let act = null;
   const svg = document.querySelector('#arrow');
   function dessine() { // appelée par le moteur d'effets : « this » est la copie qu'il garde, la mettre à zéro la retire
     if (!act || this.t0 !== act.t0) { this.l = 0; return; }
@@ -2191,12 +2272,11 @@ const Fleches = (() => {
     // sur une cible permise, la pointe s'arrête juste avant le chiffre des pertes prévues, qui reste lisible
     const ex = A.X - A.m.x, ey = A.Y - A.m.y, n = Math.hypot(ex, ey) || 1, q = A.fin ? 0 : Math.min(24, n * .3) * vit; A.x = A.X - ex / n * q; A.y = A.Y - ey / n * q;
     if (A.fin && !A.ok) return; trace(A.k);
-    if (!A.fin && m > bruit) { bruit = m + (A.k === 'meche' ? rn(45, 130) : A.k === 'foudre' ? rn(160, 420) : 1e9); UI.sfx.vise?.(A.k, A.vit); }
   }
   // montre la flèche de style k, du point a au doigt (x, y) ; bon = le doigt est sur une cible permise. Renvoie faux si le dessin d'origine doit servir.
   function montre(k, a, x, y, bon) {
     if (!FX3.ok || !STYLE[k]) return false; svg.style.visibility = 'hidden';
-    if (!act || act.fin || act.k !== k) { act = { k, a, t0: performance.now(), vit: 0 }; UI.fx.add({ fn: dessine, t0: act.t0, d: 1e9 }); bruit = 0; }
+    if (!act || act.fin || act.k !== k) { act = { k, a, t0: performance.now(), vit: 0 }; UI.fx.add({ fn: dessine, t0: act.t0, d: 1e9 }); }
     Object.assign(act, { a, X: x, Y: y, ok: !!bon }); return true;
   }
   return { montre, pour, attaque, STYLE, get act() { return act; } };
@@ -2462,7 +2542,7 @@ function shatter(e) { // la créature se brise en éclats de sa propre illustrat
   R.forEach((a, i) => { const b = R[(i + 1) % 8], d = document.createElement('div'); d.className = 'shard'; d.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;clip-path:polygon(${c[0]}% ${c[1]}%,${a[0]}% ${a[1]}%,${b[0]}% ${b[1]}%)`; d.innerHTML = pic.innerHTML; document.body.append(d); const dx = ((a[0] + b[0]) / 2 - 50) * 1.5, dy = ((a[1] + b[1]) / 2 - 50) * 1.3; d.animate([{ transform: 'none', filter: 'brightness(2.4)' }, { transform: `translate(${dx * .5}px,${dy * .5 - 16}px) rotate(${dx * .2}deg)`, filter: 'none', offset: .35 }, { transform: `translate(${dx * 1.3}px,${dy + 130}px) rotate(${dx * .9}deg)`, opacity: 0 }], { duration: 640 + Math.random() * 180, easing: 'ease-in' }).onfinish = () => d.remove(); });
 }
 async function legend(id) { // entrée en scène d'une légende
-  const d = C[id], f = d.f || 'n', e = document.createElement('div'); e.className = 'cine'; e.style.setProperty('--c', FAC[f][1]); e.innerHTML = `<div class="band"><div class="pic">${art(d.art, d.f)}</div><h2>${d.n}${Arch.L[id.replace('+', '')] ? `<small>« ${Arch.L[id.replace('+', '')]} »</small>` : ''}</h2></div>`; document.body.append(e); sfx.awake();
+  const d = C[id], f = d.f || 'n', e = document.createElement('div'); e.className = 'cine'; e.style.setProperty('--c', FAC[f][1]); e.innerHTML = `<div class="band"><div class="pic">${art(d.art, d.f)}</div><h2>${d.n}${Arch.L[id.replace('+', '')] ? `<small>« ${Arch.L[id.replace('+', '')]} »</small>` : ''}</h2></div>`; document.body.append(e); sfx.legende(id);
   if (!calm) { e.firstChild.animate([{ transform: 'translateX(-110%) skewY(-5deg)' }, { transform: 'translateX(0) skewY(-5deg)', offset: .16, easing: 'linear' }, { transform: 'translateX(2%) skewY(-5deg)', offset: .84, easing: 'ease-in' }, { transform: 'translateX(112%) skewY(-5deg)' }], { duration: 2100, easing: 'ease-out', fill: 'forwards' }); e.querySelector('.pic').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1.05)' }], 2100); }
   setTimeout(() => e.remove(), 2100); await sleep(1950);
 }
@@ -2661,7 +2741,7 @@ async function playEv(L) {
       case 'shield': { sfx.shield(); const c = ctr(at); ring(c.x, c.y, '#bff6ff'); burst(c.x, c.y, ['#bff6ff', '#fff'], 16, 6); render(e.v); await sleep(150); break; }
       case 'freeze': { sfx.ice(); const c = ctr(at); shards(c.x, c.y, ['#dff8ff', '#7fd0ff'], 14); ring(c.x, c.y, '#dff8ff'); render(e.v); await sleep(120); break; }
       case 'silence': { sfx.ice(); const c = ctr(at); ring(c.x, c.y, '#fff'); render(e.v); await sleep(250); break; }
-      case 'bounce': case 'die': { if (e.t === 'die') sfx.die(); else sfx.card(); const els = e.us.map(E).filter(Boolean); els.forEach(x => { const c = ctr(x); if (e.t === 'die') { smoke(c.x, c.y, '#4a3b30', 9, 40, .6, .6); burst(c.x, c.y, ['#ff9a4a', '#ffd48a'], 16, 6); land(c.x, c.y + 34, .8); if (deep()) bubbles(c.x, c.y, 22, 30); } if (e.t === 'die') { shatter(x); x.style.visibility = 'hidden'; } else { swirl(c.x, c.y, ['#fff', '#7fe0e0'], 60, 20); x.animate([{ transform: 'none' }, { transform: 'translateY(-90px) scale(.2) rotate(200deg)', opacity: 0 }], { duration: 270, fill: 'forwards' }); } }); await sleep(260); render(e.v); break; }
+      case 'bounce': case 'die': { if (e.t === 'die') sfx.die(e.us.map(u => C[find(V, u)?.id]).filter(Boolean)); else sfx.card(); const els = e.us.map(E).filter(Boolean); els.forEach(x => { const c = ctr(x); if (e.t === 'die') { smoke(c.x, c.y, '#4a3b30', 9, 40, .6, .6); burst(c.x, c.y, ['#ff9a4a', '#ffd48a'], 16, 6); land(c.x, c.y + 34, .8); if (deep()) bubbles(c.x, c.y, 22, 30); } if (e.t === 'die') { shatter(x); x.style.visibility = 'hidden'; } else { swirl(c.x, c.y, ['#fff', '#7fe0e0'], 60, 20); x.animate([{ transform: 'none' }, { transform: 'translateY(-90px) scale(.2) rotate(200deg)', opacity: 0 }], { duration: 270, fill: 'forwards' }); } }); await sleep(260); render(e.v); break; }
       case 'wreck': log.push(`Épave de ${C[e.id].n}`); await sleep(110); break;
       case 'tide': sfx.tide(); surge(e.tide); render(e.v); log.push(`Marée ${e.tide ? 'haute' : 'basse'}`); await banner(e.tide ? 'Marée haute' : 'Marée basse', 0, 900); break;
       case 'awake': { sfx.awake(); render(e.v); const c = ctr($('#h' + e.p)); ring(c.x, c.y, '#ffcf5a', 220); rays(c.x, c.y, '#ffcf5a', 340, 90); burst(c.x, c.y, ['#ffcf5a', '#fff'], 50, 12, 0); say(e.p, 1); log.push(`Éveil : ${HEROES[e.v.P[e.p].hero].p2[0]}`); await banner('Éveil !', '#c98a10', 900); break; }
@@ -2716,7 +2796,7 @@ function forecast(s, tg) { // aperçu du résultat avant de lâcher
 }
 const tag = (e, t) => { const d = document.createElement('div'); d.className = 'fc'; d.textContent = t > 0 ? '+' + t : t; e.append(d); };
 function hit(x, y) { const e = document.elementFromPoint(x, y)?.closest('.tok,.hero'); return e ? e.dataset.u ? +e.dataset.u : e.id : null; }
-function arrow(a, x, y, s, t) { const e = $('#arrow'); e.style.display = 'block'; const id = s.u != null ? G.P[0].hand.find(c => c.u === s.u)?.id : s.a != null ? find(G, s.a)?.id : 0; if (!Fleches.montre(s.a != null ? Fleches.attaque(id) : Fleches.pour(id, s.pow && G.P[0].hero), a, x, y, legal(s).includes(t))) FX3.visee(e, a, x, y); }
+function arrow(a, x, y, s, t) { const e = $('#arrow'); e.style.display = 'block'; const id = s.u != null ? G.P[0].hand.find(c => c.u === s.u)?.id : s.a != null ? find(G, s.a)?.id : 0, k = s.a != null ? Fleches.attaque(id) : Fleches.pour(id, s.pow && G.P[0].hero), bon = legal(s).includes(t); Son.vise(k, Math.hypot(x - a.x, y - a.y), bon); if (!Fleches.montre(k, a, x, y, bon)) FX3.visee(e, a, x, y); }
 const libre = () => !!G && !!V && G.act === 0 && V.act === 0 && G.win == null && !G.pend && $('#modal').hidden && !depart; // c'est à vous, même si une animation se termine
 const ready = () => G && (!busy || libre()) && G.act === 0 && G.win == null && !G.pend;
 const vise = () => { const s = drag?.moved && drag.s && !drag.s.view ? drag.s : sel?.need ? sel : null; if (s && ready()) legal(s).forEach(t => E(t)?.classList.add('tgt')); };
@@ -2818,7 +2898,7 @@ function deckBox(p) { const n = {}; V.P[p].deck.forEach(i => n[i] = (n[i] || 0) 
 function sondeBox() { const m = box('Sonder', `<p>Prenez une carte. Les autres passent sous la pioche.</p><div class="trio">${G.pend.opts.map((i, k) => `<button data-i="${k}">${card(i)}</button>`).join('')}</div>`, []); m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { m.hidden = true; doAct({ t: 'pick', i: +b.dataset.i }); }); }
 async function credits(back) { // les auteurs des sons et des musiques enregistrés
   await Son.credits(); const L = window.ESTRAN_CREDITS || [], esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-  box('Crédits', `<p>Musiques, trouvées sur opengameart.org, passées en mono et mises au même volume :</p><div class="list"><div><b>« Pirate Tavern Loop »</b>, Emma Andersson (Emma_MA) (CC BY 4.0) : l’accueil</div><div><b>« Pirate’s Orchestra »</b>, Dizzy Crow (CC0) : les duels sur la plage</div><div><b>« A Sailor’s Chant »</b>, Thimras (CC0) : le Phare</div><div><b>« The Old Tower Inn »</b>, RandomMind (CC0) : la carte de plongée</div><div><b>« Rejoicing »</b>, RandomMind (CC0) : les combats sous l’eau</div><div><b>« Tiny Swords Duel »</b>, Alexandr Zhelanov (CC BY 4.0) : les gardiens</div><div><b>« Creepy ambient loop »</b>, epb9000 (CC0) : ailleurs</div></div>${L.length ? `<div class="list">${L.map(c => `<div>${esc(c.titre)}, ${esc(c.auteur)} (${esc(c.licence)})</div>`).join('')}</div>` : ''}<p>Licence CC BY 4.0 : creativecommons.org/licenses/by/4.0. Aucun son du jeu n’est fabriqué par le code.</p>`, [['Retour', back, 'pri']]);
+  box('Crédits', `<p>Musiques, trouvées sur opengameart.org, passées en mono et mises au même volume :</p><div class="list"><div><b>« Pirate Tavern Loop »</b>, Emma Andersson (Emma_MA) (CC BY 4.0) : l’accueil</div><div><b>« Pirate’s Orchestra »</b>, Dizzy Crow (CC0) : les duels sur la plage</div><div><b>« A Sailor’s Chant »</b>, Thimras (CC0) : le Phare</div><div><b>« The Old Tower Inn »</b>, RandomMind (CC0) : la carte de plongée</div><div><b>« Rejoicing »</b>, RandomMind (CC0) : les combats sous l’eau</div><div><b>« Tiny Swords Duel »</b>, Alexandr Zhelanov (CC BY 4.0) : les gardiens</div><div><b>« Creepy ambient loop »</b>, epb9000 (CC0) : ailleurs</div></div>${L.length ? `<div class="list">${L.map(c => `<div>${esc(c.titre)}, ${esc(c.auteur)} (${esc(c.licence)})</div>`).join('')}</div>` : ''}<p>Licence CC BY 4.0 : creativecommons.org/licenses/by/4.0 ; CC BY 3.0 : creativecommons.org/licenses/by/3.0. Aucun son du jeu n’est fabriqué par le code.</p>`, [['Retour', back, 'pri']]);
 }
 function flotteurs(svg) { // les routes des cartes : une file de flotteurs posée le long de chaque tracé, qui garde sa classe (ouverte, fermée, faite…)
   const r = svg.getBoundingClientRect(), v = svg.viewBox.baseVal, kx = svg.clientWidth / v.width || r.width / v.width, ky = svg.clientHeight / v.height || r.height / v.height, d = document.createElement('div'); let h = '';
@@ -3095,7 +3175,7 @@ const Naufrage = (() => {
     // 1. le portrait se fêle : les fentes courent depuis l'impact, la lumière passe au travers
     e.classList.add('fele'); e.querySelectorAll('.hp,.arm').forEach(b => b.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.5)', opacity: 1, offset: .35 }, { transform: 'scale(.2)', opacity: 0 }], { duration: 380 * q, easing: 'ease-in', fill: 'forwards' }));
     const tremble = e.animate(Array.from({ length: 19 }, (_, i) => ({ transform: i ? `translate(${rn(-1, 1) * i * .22}px,${rn(-1, 1) * i * .22}px) rotate(${rn(-1, 1) * i * .09}deg)` : 'none' })), { duration: FELE, fill: 'forwards' });
-    UI.sfx.crack(); setTimeout(() => UI.sfx.creak(), 180 * q); setTimeout(() => UI.sfx.crack(), 470 * q);
+    UI.sfx.fele(q);
     img(FELE, ms => {
       if (ms > FELE) return; const k = ms / FELE, av = sort(lim(k * 1.25)) * 1.15, lum = lisse(lim(k * 1.3 - .3)), bat = .8 + .2 * S(ms / 34); fc.translate(ph.x, ph.y); fc.lineCap = 'round'; fc.lineJoin = 'round';
       const passe = (w, st, al, add) => { fc.globalCompositeOperation = add ? 'lighter' : 'source-over'; fc.globalAlpha = al; fc.strokeStyle = st; fc.lineWidth = w; fc.beginPath(); for (const [a, b, d] of aretes) if (d < av && a[0] > 1 && b[0] > 1 && a[0] < ph.w - 1 && b[0] < ph.w - 1 && a[1] > 1 && b[1] > 1 && a[1] < ph.h - 1 && b[1] < ph.h - 1) { fc.moveTo(a[0], a[1]); fc.lineTo(b[0], b[1]); } fc.stroke(); };
@@ -3108,7 +3188,7 @@ const Naufrage = (() => {
     // 2. il éclate, 3. la mer s'ouvre à sa place et aspire les morceaux
     const T1 = performance.now(), dt = () => performance.now() - T1, FIN = VOL + ASPIRE, O = ecl.map((_, i) => i).sort((a, b) => ecl[a].z - ecl[b].z);
     fx.flash('#fff3dc', 26); fx.shake(gros ? 24 : 17); fx.rays(X, Y, cs[1] || cs[0], R0.width * 3.4, 60); fx.ring(X, Y, '#fff3dc', R0.width * 2.4); fx.ring(X, Y, '#7fe0e0', R0.width * 1.6); fx.light(X, Y, cs[1] || cs[0], R0.width * 1.5, 26);
-    UI.sfx.canon(); UI.sfx.crack(); UI.vibre(40); setTimeout(() => UI.sfx.dive(), 120 * q);
+    UI.sfx.eclate(gros); UI.vibre(40); setTimeout(() => UI.sfx.gouffre(q), 330 * q);
     UI.$$('.tok').forEach(c => { const b = c.getBoundingClientRect(), dx = b.left + b.width / 2 - X, dy = b.top + b.height / 2 - Y, l = Math.hypot(dx, dy) || 1, f = Math.max(3, 24 - l * .035); if (c.closest('#b' + p)) return; c.animate([{ translate: '0 0' }, { translate: `${dx / l * f}px ${dy / l * f}px`, offset: .3 }, { translate: '0 0' }], { duration: 520 * q, delay: l * .35 * q, easing: 'ease-out' }); }); // le souffle passe sur la table
     setTimeout(() => FX3.tente('tourbillon', [X, Y + R0.height * .06, R0.width * .95, (FIN + 260 * q) / 16.7]), 90 * q);
     fx.splash(X, Y, gros ? 1.5 : 1.15); fx.bubbles(X, Y, 30, R0.width * .7);
