@@ -2644,7 +2644,7 @@ function drawP(p, dt) {
 let slow = 16, eased = 4000, defile = -1e9, voile = 0;
 addEventListener('scroll', e => { if (e.target.id === 'screen') defile = performance.now(); }, { capture: true, passive: true });
 // Le décor se fige sous une fenêtre presque opaque et pendant un défilement de menu ; sous l'eau, dans les menus, 20 images par seconde suffisent.
-function fige(t) { if ($('#modal').hidden && !$('#fin')) voile = 0; else voile ||= t; return voile && t - voile > 400 || $('#game').hidden && t - defile < 130; }
+function fige(t) { if ($('#modal').hidden && !$('#fin,#lgd')) voile = 0; else voile ||= t; return voile && t - voile > 400 || $('#game').hidden && t - defile < 130; }
 function frame(t) {
   if (t - seaT > 30 && !calm && !document.hidden) { seaT = t; const f = fige(t); if (!f && (t - merT > 45 || !$('#game').hidden || !Scene.spot?.z)) { merT = t; drawSea(t); } if (t - defile > 130) Relief.tick(t, voile && f); if (t - ambT > 170) { ambT = t; ambient(); } }
   if (t - last < 200) { slow += (t - last - slow) * .02; if (slow > 27 && t - eased > 5000 && glOn && Scene.ease()) { eased = t; size(); } } const dt = Math.min(40, t - last) / 16.7; last = t;
@@ -2935,7 +2935,7 @@ async function playEv(L) {
         log.push(`${who(e.p)} : ${C[e.id].n}${e.tg != null ? ' → ' + nm(e.tg) : ''}`); const from = ctr($('#h' + e.p));
         if (e.p) { const z = $('#zoom'); z.innerHTML = card(e.id, { ir: 0 }) + gloss(e.id); z.hidden = false; z.style.left = W / 2 - z.offsetWidth / 2 + 'px'; z.style.top = H * .2 + 'px'; sfx.card(); if (!calm) z.animate([{ transform: `translate(${from.x - W / 2}px,${from.y - H * .4}px) rotateY(180deg) scale(.15)` }, { transform: 'rotateY(0) scale(1.08)', offset: .75 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); await sleep(1100); z.hidden = true; }
         render(e.v); if (e.spell) { const f = C[e.id].f || 'n'; if (!await FX2.spell(e.id, from, e.tg != null ? ctr(at) : null, e.p)) { sfx.spell(f); if (e.tg != null) await cast(f, from, ctr(at)); else await castAll(f, e.p); } } break; }
-      case 'summon': if (C[e.id].l) await legend(e.id); render(e.v); sfx.unit(C[e.id]); { const c = ctr(E(e.tg)), f = C[e.id].f || 'n'; setTimeout(() => { land(c.x, c.y + 34, C[e.id].l ? 1.7 : C[e.id].c >= 5 ? 1.3 : .9); FX2.summon(C[e.id], c); if (f !== 'n') burst(c.x, c.y + 20, FXC[f], 10, 4, -.04); shake(C[e.id].l ? 13 : C[e.id].c >= 5 ? 7 : 2); }, 190); if (C[e.id].l) { rays(c.x, c.y, '#ffcf5a'); burst(c.x, c.y, ['#ffcf5a', '#fff'], 44, 11); } } await sleep(same ? 110 : 230); break;
+      case 'summon': if (C[e.id].l && await Legendes.entre(e.id, () => { render(e.v); return E(e.tg); })) { shake(13); await sleep(same ? 200 : 420); break; } if (C[e.id].l) await legend(e.id); render(e.v); sfx.unit(C[e.id]); { const c = ctr(E(e.tg)), f = C[e.id].f || 'n'; setTimeout(() => { land(c.x, c.y + 34, C[e.id].l ? 1.7 : C[e.id].c >= 5 ? 1.3 : .9); FX2.summon(C[e.id], c); if (f !== 'n') burst(c.x, c.y + 20, FXC[f], 10, 4, -.04); shake(C[e.id].l ? 13 : C[e.id].c >= 5 ? 7 : 2); }, 190); if (C[e.id].l) { rays(c.x, c.y, '#ffcf5a'); burst(c.x, c.y, ['#ffcf5a', '#fff'], 44, 11); } } await sleep(same ? 110 : 230); break;
       case 'atk': {
         const a = E(e.a), b = E(e.tg); log.push(`${nm(e.a)} attaque ${nm(e.tg)}`); if (a && b && !calm) { const A = ctr(a), B = ctr(b), dx = (B.x - A.x) * .8, dy = (B.y - A.y) * .8; a.style.zIndex = 20; FX3.bond(a, opt.fast ? 300 : 460); await a.animate([{ transform: 'none' }, { transform: `translate(${-dx * .1}px,${-dy * .12}px) scale(1.14)`, offset: .45, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: `translate(${dx}px,${dy}px) scale(1.1)` }], { duration: opt.fast ? 220 : 330 }).finished; a.animate([{ transform: `translate(${dx}px,${dy}px) scale(1.1)` }, { transform: `translate(${dx}px,${dy}px) scale(1.1)`, offset: .2 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }).onfinish = () => a.style.zIndex = ''; burst(B.x, B.y, ['#fff', '#ffcf5a'], 12, 8); const fm = C[find(V, e.a)?.id]; if (fm) sfx.impact(Fleches.attaque(fm.id), .8); else sfx.slash(); if (fm?.fam) FX2.strike(fm, A, B); else { slash(B.x, B.y, Math.atan2(dy, dx) + 1); slash(B.x, B.y, Math.atan2(dy, dx) + 2.2); } } break; }
       case 'dmg': { sfx.hit(e.n); if (isHero(e.tg)) vie(+e.tg[1], 'coup'); num(at, '-' + e.n); const c = ctr(at); Scene.goutte(c.x, c.y, Math.min(1.6, .4 + e.n * .15)); light(c.x, c.y, '#ff6a3c', 46 + e.n * 9, 14); burst(c.x, c.y, ['#ff7a48', '#ffd9a0'], 8 + e.n * 2, 4 + e.n * .7); if (deep()) { bubbles(c.x, c.y, 5 + e.n * 2, 22); if (e.n >= 3) Scene.shock(c.x, c.y, .22 + e.n * .07); if (e.tg === 'h0' && e.n >= 4) visor(c.x + 30, c.y - H * .16, Math.min(1, .45 + e.n * .07)); } if (e.n >= 5) { punch(c, Math.min(.07, .02 + e.n * .005)); } if (e.n >= 4 || isHero(e.tg)) shake(Math.min(14, 3 + e.n * 1.4)); at?.animate([{ filter: 'brightness(3)' }, { filter: 'none' }], 200); render(e.v); if (isHero(e.tg)) { const p = +e.tg[1], q = e.v.P[p]; if (q.hp > 0 && q.hp <= 7 && !(q.hp + e.n <= 7)) { spoke = 0; talk(p, 'low'); } else if (e.n >= 4) Math.random() < .5 ? talk(p, 'hit') : talk(1 - p, 'big'); } await sleep(same ? 60 : 210); break; }
@@ -3146,7 +3146,7 @@ async function launch(o) {
 }
 function resume(s = store.get('duel')) { if (!s) return home(); G = s.G; ctx = s.ctx; log = s.log || []; busy = true; file = []; depart = true; sel = null; const g = G, cam = /dive|boss/.test(ctx.mode) ? null : Entree.prise(); stage(); show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); Entree.va(cam, opt.fast).then(() => { if (G === g) { depart = false; busy = false; render(clone(G)); next(); } }); } else { depart = false; busy = false; render(clone(G)); next(); } }
 // Décor et musique du combat en cours
-function stage() { { const g = G; setTimeout(() => G === g && Fin.chauffe([G.P[0].hero, G.P[1].hero]), 6000); } const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
+function stage() { { const g = G; setTimeout(() => G === g && (Fin.chauffe([G.P[0].hero, G.P[1].hero]), Legendes.chauffe(G.P.flatMap(q => [...q.hand.map(c => c.id), ...q.deck]))), 6000); } const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
 function finish() {
   $('#game').classList.add(...(G.win === 2 ? ['coule0', 'coule1'] : ['coule' + (1 - G.win)])); // le vaincu ne revient pas derrière le résultat, même après un abandon
   if (ctx.mode === 'lecon') { const w = G.win === 0; G = null; busy = false; zoom(); clearAim(); return Tuto.fin(w); }
@@ -3586,7 +3586,7 @@ const Fin = (() => {
   const TON = [['#062a33', '#8fe6e0'], ['#2a1a1c', '#ffb9a0'], ['#1f0d06', '#ff9a45'], ['#0b0618', '#9d78ff'], ['#060d20', '#9fd2ff'], ['#0c2232', '#d5f3ff']]; // couleur du voile, couleur de la lumière
   const DUREE = [2000, 2500, 2300, 2500, 2100, 2000], CHUTE = [1350, 1150, 1450, 1150, 1650, 1150];
 
-  let cv = null, etat = 0, attente = null; // 0 rien, 1 en cours, 2 prête, 3 impossible
+  let cv = null, planches = null, etat = 0, attente = null; // 0 rien, 1 en cours, 2 prête, 3 impossible
   const image = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
   function charge() { // le fichier 3D est lourd : il arrive pendant la partie, jamais au lancement
     if (window.Fin3) return Promise.resolve(); return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fin3.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
@@ -3595,7 +3595,7 @@ const Fin = (() => {
   function chauffe(heros = []) { // prépare la scène et ses matières pour les vainqueurs possibles : rien à compiler au coup fatal
     if (UI.calm) return false; if (etat === 0) { etat = 1; attente = (async () => {
       try {
-        await charge(); const I = { ...Fin3.IMAGES }; await Promise.all(['prof', 'feu', 'boum', 'encre'].map(async k => { I[k] = await image(I[k]); })); cv = document.createElement('canvas'); cv.className = 'c3'; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); etat = 3; }); Fin3.monte(cv, I); etat = 2;
+        await charge(); const I = { ...Fin3.IMAGES }; await Promise.all(['prof', 'feu', 'boum', 'encre'].map(async k => { I[k] = await image(I[k]); })); cv = document.createElement('canvas'); cv.className = 'c3'; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); etat = 3; }); Fin3.monte(cv, I); planches = I; etat = 2;
       } catch (e) { console.warn('fin', e?.message || 'fin3.js absent'); etat = 3; } })(); }
     if (heros.length) attente.then(async () => { for (const m of new Set(heros.map(h => QUI[h] || 0))) if (etat === 2 && !faits.has(m) && !enScene) { faits.add(m); await repos(() => { if (enScene) return faits.delete(m); Fin3.essai(m); }); } }); return etat === 2;
   }
@@ -3610,7 +3610,7 @@ const Fin = (() => {
     const W = innerWidth, H = innerHeight, B = Math.min(W * (KO.length > 1 ? .4 : .66), H * .42, 400), X0 = W / 2, Y0 = H * (m === 3 || m === 0 ? .37 : .4), A = FX3.outils(), M = A.M, pl = A.im, L = A.L; let dpr = Math.min(2, devicePixelRatio || 1);
     const box = document.createElement('div'); box.id = 'fin'; box.style.setProperty('--v', TON[m][0]); box.innerHTML = '<i></i><p></p><b></b>'; const voile = box.firstChild, dit = box.children[1], flash = box.lastChild;
     const O = KO.map((p, i) => { const e = UI.$('#h' + p), r = e.getBoundingClientRect(), im = e.querySelector('.pic img'); return { p, e, rc: r, img: im, inv: +e.classList.contains('inv'), sx: r.left + r.width / 2, sy: r.top + r.height / 2, bx: X0 + (KO.length > 1 ? (i ? .24 : -.24) * W : 0), by: Y0, x: 0, y: 0, z: 0, r: 0, d: i ? 1 : -1 }; }); if (O.some(o => !o.img || !o.rc.width)) { fini(); return; }
-    enScene = 1; try { await Promise.all(O.map(o => o.img.decode?.().catch(() => { }))); Fin3.prepare(m, O.map(o => ({ cle: cleDe(o.e, o.img), img: o.img, inv: o.inv }))); Fin3.taille(W, H, dpr, B, Y0); } catch (e) { console.warn('fin', e); enScene = 0; return Promise.all(KO.map(p => Naufrage.coule(p, TON[m].slice().reverse(), vite))); }
+    await Fin.occupe; enScene = 1; try { await Promise.all(O.map(o => o.img.decode?.().catch(() => { }))); Fin3.prepare(m, O.map(o => ({ cle: cleDe(o.e, o.img), img: o.img, inv: o.inv }))); Fin3.taille(W, H, dpr, B, Y0); } catch (e) { console.warn('fin', e); enScene = 0; return Promise.all(KO.map(p => Naufrage.coule(p, TON[m].slice().reverse(), vite))); }
     box.insertBefore(cv, dit); cv.style.opacity = 1; document.body.append(box); UI.$$('.say,.trace').forEach(e => e.remove());
     const ARRET = 260, LEVE = 1000, MOTS = LEVE + (mots ? Math.min(2100, 900 + mots.length * 20) : 350), EXE = MOTS + DUREE[m], TOMBE = EXE + CHUTE[m], BOUT = TOMBE + 500;
     const J = UI.sfx.joue, secousse = (n, d = 320) => { sec = { n, t: ms, d }; UI.vibre(n > 9 ? 40 : 18); }; let sec = { n: 0, t: 0, d: 1 }, ms = 0, vit = vite ? 1.6 : 1, eclair = 0, coups = 0;
@@ -3669,7 +3669,78 @@ const Fin = (() => {
   function givre(e) { // sort de glace sur une créature : le même givre que la fin « glace », court, sans casse
     if (UI.calm || !e?.classList?.contains('tok')) return; e.querySelector('.givre')?.remove(); const g = document.createElement('i'); g.className = 'givre'; g.addEventListener('animationend', a => { if (a.target === g && !a.pseudoElement) g.remove(); }); e.append(g); UI.sfx.joue('lg_givre', .45, 1.1, .05, .3);
   }
-  return { coule, chauffe, givre, MODES, QUI, get pret() { return etat === 2; } };
+  return { coule, chauffe, givre, MODES, QUI, occupe: null, get pret() { return etat === 2; }, get attente() { return attente; }, get toile() { return cv; }, get images() { return planches; }, get pris() { return enScene; }, set pris(v) { enScene = v; } }; // les derniers servent à legendes.js
+})();
+
+;
+// ESTRAN, arrivée d'une légendaire : son décor surgit en vraie 3D, elle en sort libre de sa carte, prend la pose, puis le cadre d'or se referme derrière elle
+// et l'ensemble s'abat sur sa case. Legendes.entre(id, place) : place() pose la créature sur le plateau et rend son élément ; rend false si la 3D n'est pas là (ui.js joue alors l'ancien bandeau).
+// La scène (Fin3.Leg) vit dans fin3.js, chargé par fin.js, et partage son écran : une seule scène 3D pour tout le duel.
+const Legendes = (() => {
+  const S = Math.sin, Co = Math.cos, PI = Math.PI, lim = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), part = (v, a, b) => lim((v - a) / (b - a));
+  const VOILE = { eau: '#06303a', encre: '#0d0a22', feu: '#241006', foudre: '#07122a', glace: '#0e2c3d', roche: '#1e1710', sable: '#1c211c', vie: '#08261a', or: '#241a0a', vent: '#142230', astre: '#0c0e2c', sang: '#22060c' }; // derrière la scène
+  const SONS = { // [surgissement, impact] : prises de sons.js, [nom, volume, vitesse, délai, écho]
+    eau: [[['plouf', .7, .7, 0, .3], ['fl_eau', .5, .8, .1]], [['im_eau', 1, .8, 0, .3]]], encre: [[['lg_visqueux', .5, .7, 0, .3], ['glouglou', .6, .6, .1]], [['im_encre', 1, .7, 0, .3], ['plouf', .7, .6]]],
+    feu: [[['im_feu', .7, .8, 0, .2], ['feu', .5, .8, .1]], [['im_feu', 1, .7, 0, .3], ['canon', .6, .7]]], foudre: [[['im_foudre', .7, 1.1, 0, .3], ['tonnerre', .5, 1.1, .1, .4]], [['im_foudre', 1, .8, 0, .3], ['tonnerre', .8, .8, .05, .4]]],
+    glace: [[['fl_glace', .7, .8, 0, .3], ['glace', .5, .8, .15, .3]], [['im_glace', 1, .8, 0, .3], ['verre', .4, .8, .03, .4]]], roche: [[['lg_roche', .7, .8, 0, .3]], [['lg_roche', .9, .7, 0, .3]]],
+    sable: [[['galets', .7, .7, 0, .4], ['b_sable', .7, .6]], [['galets', .9, .6, 0, .4]]], vie: [[['fl_racine', .7, .8, 0, .2], ['lg_feuilles', .5, .9, .1]], [['im_racine', .9, .8, 0, .3]]],
+    or: [[['grelots', .4, .9, 0, .4], ['souffle', .5, .8]], [['cloche', .6, .8, 0, .5], ['metal', .6, .6, 0, .4]]], vent: [[['im_vent', .7, .8, 0, .3], ['vent', .4, .9]], [['im_vent', 1, .7, 0, .3]]],
+    astre: [[['triangle', .3, .7, 0, .8], ['souffle', .5, .6, 0, .5]], [['glock_96', .3, .6, 0, .8], ['gong', .4, .7, 0, .6]]], sang: [[['gong', .4, .5, 0, .6], ['im_spectre', .5, .7, .1, .4]], [['im_spectre', .8, .6, 0, .4]]],
+  };
+  const joueSon = (k, v, r, at, wet) => UI.sfx.joue(k, v, r, at, wet), sonsDe = L => L.forEach(s => joueSon(...s)), nu = id => String(id).replace('+', '');
+  const image = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  const variable = n => { const m = getComputedStyle(document.documentElement).getPropertyValue(n).trim().match(/^url\(\s*["']?(.*?)["']?\s*\)$/s); return m ? new URL(m[1], document.baseURI).href : ''; };
+  let etat = 0, attente = null, faits = new Set(), vues = { g: null, L: new Set() }, queue = Promise.resolve(); // 0 rien, 1 en cours, 2 prête, 3 impossible
+
+  function charge() {
+    if (etat) return attente; etat = 1; return attente = (async () => {
+      try {
+        Fin.chauffe(); await Fin.attente; if (!Fin.pret || !Fin3.Leg) throw Error('sans 3D'); const [lm, lz, cadre] = await Promise.all(['--lm', '--lz', '--leg'].map(k => image(variable(k)))); if (!lm || !lz) throw Error('sans relief');
+        Fin3.Leg.planches(Fin.images); Fin3.Leg.monte({ noms: Fin3.LNOMS, lz, lm, cadre }); etat = 2;
+      } catch (e) { console.warn('legendes', e?.message); etat = 3; }
+    })();
+  }
+  const fenetre = { fen: [.72, .86, 0, .02, .84, 1] }, calme = () => document.hidden || UI.calm;
+  const carteDe = id => C[id], source = d => { const b = document.createElement('div'); b.innerHTML = art(d.art, d.f); return b.querySelector('img')?.src; };
+  async function chauffe(ids) { // compile d'avance les matières des légendaires des deux paquets, une à une, quand le jeu ne fait rien
+    if (calme()) return; await charge(); const g = UI.prise.G;
+    for (const id of new Set(ids.map(nu).filter(i => carteDe(i)?.l))) {
+      if (etat !== 2 || UI.prise.G !== g) return; if (faits.has(id)) continue; await new Promise(r => setTimeout(r, 900)); await new Promise(r => (window.requestIdleCallback || (f => setTimeout(f, 60)))(r, { timeout: 4000 }));
+      if (Fin.pris || calme()) continue; const im = await image(source(carteDe(id))); if (!im || Fin.pris) continue; faits.add(id);
+      let fini; Fin.occupe = new Promise(r => { fini = r; }); Fin.pris = 1; try { const L = Fin3.Leg; L.prepare(id, { cle: carteDe(id).art, img: im, ...fenetre }); Fin3.taille(40, 60, 1, 26, 28); L.joue({ t: 1, dt: .03, a: 1, e: .7, p: 0 }); await Promise.race([Fin3.compile(), new Promise(r => setTimeout(r, 2500))]); L.rend(60); L.joue({ t: 1.1, dt: .03, a: 1, e: 1, p: 1, c: 1, d: 1, f: .1 }); L.rend(60); L.libere(); Fin3.taille(8, 8, 1, 8, 4); } catch (e) { console.warn('legendes', e?.message); } Fin.pris = 0; fini();
+    }
+  }
+
+  async function entre(id, place, { hors = false, z: plan = 0 } = {}) { // hors du duel (casier, collection) : place() rend une carte déjà affichée, contenant .pic > img ; elle est cachée jusqu'au choc ; z : plan de la scène
+    id = nu(id); if (calme()) return false; if (etat < 2) await Promise.race([charge(), new Promise(r => setTimeout(r, 900))]); if (etat !== 2 || !Fin.pret) return false;
+    await queue; await Fin.occupe; if (Fin.pris || calme()) return false; const d = carteDe(id), L = Fin3.Leg, T = L.TPS, g = UI.prise.G; if (vues.g !== g) vues = { g, L: new Set() };
+    const e = place(); if (!e) return true; const im = e.querySelector('.pic img'); if (!im) return false; for (const o of e.parentElement.children) o.getAnimations().forEach(a => { if (a.constructor === Animation) a.finish(); }); // chacun à sa place définitive
+    const W = innerWidth, H = innerHeight, B = Math.min(W * .78, H * .46, 560), X0 = W / 2, Y0 = H * .45, r = im.parentElement.getBoundingClientRect(), f = parseFloat(getComputedStyle(im).getPropertyValue('--f')) || .4, z = 1.17, cote = Math.max(r.width, r.height) * z, cy = r.top + r.height / 2 + (.5 - f) * (z - 1) * r.height, tk = r.width; // l'illustration, carrée, déborde de la case : on arrive exactement sur elle
+    const cible = { x: (r.left + r.width / 2 - X0) / B, y: (Y0 - cy) / B, s: cote / B }, fen = [r.width / cote, r.height / cote, 0, (cy - r.top - r.height / 2) / cote, tk * 1.15 / cote, (r.height + tk * .17) / cote]; let dpr = Math.min(2, devicePixelRatio || 1);
+    Fin.pris = 1; let q; e.style.visibility = 'hidden'; const lache = () => { e.style.visibility = ''; Fin.pris = 0; };
+    try { await im.decode?.().catch(() => { }); q = L.prepare(id, { cle: d.art, img: im, fen }); Fin3.taille(W, H, dpr, B, Y0); } catch (x) { console.warn('legendes', x); lache(); return false; }
+    const nomEl = L.RECETTES[id]?.[0] || 'or', [monte, choc] = SONS[nomEl] || SONS.or, box = document.createElement('div'), mots = Arch.L[id]; box.id = 'lgd'; if (plan) box.style.zIndex = plan; box.style.setProperty('--v', VOILE[nomEl] || VOILE.or); box.style.setProperty('--b', L.EL[nomEl].b); box.innerHTML = '<i></i><b></b><p></p>'; const [voile, flash, dit] = box.children, h = document.createElement('strong'); h.textContent = d.n; dit.append(h); if (mots) { const s = document.createElement('span'); s.textContent = `« ${mots} »`; dit.append(s); }
+    dit.style.top = Math.min(H - 110, Y0 + B * .66) + 'px'; const cv = Fin.toile; box.insertBefore(cv, flash); cv.style.opacity = 1; document.body.append(box); UI.$$('.say').forEach(x => x.remove());
+    q.son = k => joueSon({ im_metal: 'lg_encl', petard: 'im_meche' }[k] || k, .7, 1, 0, .3); q.eclair = () => { joueSon('im_foudre', .6, 1.2, 0, .3); }; q.impact = () => { joueSon('m_gros', .8, .8, 0, .3); UI.vibre(20); };
+    let ms = 0, sec = 0, tape = 1, abattu; const vite = (UI.opt.fast ? 1.6 : 1) * (!hors && vues.L.has(id) ? 1.6 : 1); if (!hors) vues.L.add(id); const impact = new Promise(ok => { abattu = ok; }), BOUT = T.d + 760;
+    const quand = [[0, () => { UI.sfx.legende(id); voile.style.opacity = 1; }], [T.a - 40, () => { sonsDe(monte); UI.vibre(14); }], [T.e - 120, () => dit.classList.add('on')], [T.c[0], () => joueSon('metal', .35, .9, 0, .4)], [T.p - 90, () => { dit.classList.remove('on'); joueSon('souffle', .6, .8, 0, .2); }], [T.p + 40, () => { voile.style.opacity = 0; }],
+      [T.d, () => { sonsDe(choc); joueSon('coupfort', 1, .75, 0, .4); joueSon('m_gros', .8, .8, .02, .3); UI.vibre(45); sec = 1; e.style.visibility = ''; box.style.pointerEvents = 'none'; flash.animate([{ opacity: .42 }, { opacity: 0 }], { duration: 240, easing: 'ease-out' });
+        e.animate([{ transform: 'scale(1.10,.90)' }, { transform: 'scale(.96,1.05)', offset: .45 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); for (const o of UI.$$('.tok')) if (o !== e) { const b = o.getBoundingClientRect(), x = b.left + b.width / 2 - r.left - r.width / 2, y = b.top + b.height / 2 - r.top - r.height / 2, l = Math.hypot(x, y) || 1, k = 13 * lim(1.5 - l / Math.max(W, H) * 1.6, .25); o.animate([{ transform: 'none' }, { transform: `translate(${x / l * k}px,${y / l * k}px) rotate(${x > 0 ? 3 : -3}deg)`, offset: .25 }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.3,1)' }); } // les voisines encaissent
+        abattu(true); }]];
+    let bout; queue = new Promise(r => { bout = r; }); Fin.occupe = queue;
+    let fait = 0; const stop = () => { if (fait) return; fait = 1; document.removeEventListener('visibilitychange', cache); clearTimeout(garde); box.remove(); try { L.libere(); Fin3.taille(8, 8, 1, 8, 4); } catch { } lache(); abattu(true); bout(); }, cache = () => document.hidden && stop(), garde = setTimeout(stop, BOUT / vite * 2.5 + 3000);
+    document.addEventListener('visibilitychange', cache); box.addEventListener('pointerdown', () => { if (ms > 250) tape = 2.6; }); // toucher l'écran presse l'entrée
+    let t0 = 0, lent = 0; const pas = t => {
+      if (fait) return; if (!Fin.pret || UI.prise.G !== g) return stop(); const reel = t0 ? t - t0 : 16, dt = Math.min(90, reel) * (ms < T.d ? vite * tape : 1); t0 = t; ms += dt; if (ms > T.d && quand.length && quand[0][0] <= T.d) ms = Math.min(ms, T.d + 20); // l'instant du choc est toujours montré
+      try {
+        while (quand.length && quand[0][0] <= ms) quand.shift()[1](); if (ms >= BOUT) return stop(); sec = Math.max(0, sec - dt / 380);
+        if (reel > 30 && ms > 120) { if (++lent === 7 && dpr > 1) { dpr = Math.max(1, dpr * .72); lent = 0; Fin3.taille(W, H, dpr, B, Y0); } } else lent = Math.max(0, lent - .34); // appareil à la peine : image un peu moins fine, mouvement gardé
+        L.joue({ t: ms / 1000, dt: Math.min(.05, dt / 1000), ...L.phases(ms), cible, k2: 1 }); const a = 16 * sec * sec + 9 * Math.min(1.2, q.choc) ** 2; Fin3.tremble(S(ms * .11) * a / B, Co(ms * .13) * a * .8 / B); cv.style.opacity = 1 - part(ms, T.d + 430, BOUT); L.rend(H * dpr);
+      } catch (x) { console.warn('legendes', x); return stop(); } requestAnimationFrame(pas);
+    };
+    requestAnimationFrame(pas); return impact;
+  }
+  return { entre, chauffe, get etat() { return etat; } };
 })();
 
 ;
