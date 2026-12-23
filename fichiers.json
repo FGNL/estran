@@ -1,5 +1,5 @@
 {
-"./": "b8a6a11543af70ac",
+"./": "81eec44ccf4a6a51",
 "art/anemone.jpg": "86d341014c2cb3f0",
 "art/angler.jpg": "d801fcba80ff870b",
 "art/antenna.jpg": "894cec51c9a8501a",
@@ -482,9 +482,9 @@
 "art/urchin.jpg": "bf1ccba79296fc28",
 "art/v_cases.webp": "70cb14ec71b09289",
 "art/v_casier.webp": "5e6b6ffb94661121",
-"art/v_casse.webp": "f94a04ec840fb414",
 "art/v_dos.webp": "ec8d62007c6cc0cd",
 "art/v_effets.webp": "799b5a9f788b24b7",
+"art/v_tresor.webp": "93833235291d637b",
 "art/voltEel.jpg": "d6018d91121929e3",
 "art/wave.jpg": "c490dac6f498d58e",
 "art/whale.jpg": "5bb173f612ad0985",
@@ -499,7 +499,7 @@
 "fin3.js": "2ff4bf46fcdb7ca5",
 "icone-180.png": "2500d9d98a89a3b4",
 "icone-512.png": "a9937eb36c9910c7",
-"jeu.js": "e12918feacd4dfc9",
+"jeu.js": "0e5435bc12a96d40",
 "manifest.webmanifest": "c63b74b3a58ea7ab",
 "musique-accueil.js": "5a5436282f861508",
 "musique-auberge.js": "3f851ed9e8577e1a",
@@ -527,5 +527,5 @@
 "site.js": "6717741d0da2ad4e",
 "sons-credits.json": "049cd43d1188c9dc",
 "sons.js": "e770b640bfa32be0",
-"style.css": "f0191c2da5ce9c56"
+"style.css": "d8ef9e563774158b"
 }
