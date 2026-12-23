@@ -1650,52 +1650,74 @@ void main(){
 // ESTRAN : son. Tout est enregistré : musiques (musique-*.js), bruitages, instruments et ambiances (sons.js), crédits dans sons-credits.json.
 // Le code ne fabrique aucun son : il choisit l'enregistrement, sa hauteur, sa distance et sa place.
 const Son = (() => {
-  let AC, out, bus, air, va = .3, mus, muf, rev, revM, revA, wat, vm = 0, vs = .8, theme = 'plage', tens = 0, goal = 0, depth = 0, timer = 0, hush = 0;
+  let AC, out, bus, air, va = .3, mus, muf, rev, revM, revA, wat, vm = 0, vs = .8, theme = 'plage', tens = 0, goal = 0, depth = 0, timer = 0, hush = 0, duk, ou = 0, voix = 0, absent = 0, muet = 0, perime = 0;
   const on = () => AC && AC.state === 'running' && !document.hidden;
 
   /* ---------- enregistrements ---------- */
-  const buf = {}, busyB = {}, REC = { // [variable, fichier, durée de la boucle en secondes] : voir outils/monter-musiques.py
-    accueil: ['ESTRAN_MUS_TAVERNE', 'musique-taverne.js', 21.3334], plage: ['ESTRAN_MUS_DUEL', 'musique-duel.js', 128.0457], phare: ['ESTRAN_MUS_MARIN', 'musique-marin.js', 68.0851],
-    carte: ['ESTRAN_MUS_AUBERGE', 'musique-auberge.js', 49.9514], fosse: ['ESTRAN_MUS_PLONGEE_DUEL', 'musique-plongee-duel.js', 41.7959], gardien: ['ESTRAN_MUS_GARDIEN', 'musique-gardien.js', 61.0909], reflet: ['ESTRAN_MUS_TROUBLE', 'musique-trouble.js', 58.9072],
+  const buf = {}, busyB = {}, REC = { // [variable, fichier, durée de la boucle en secondes] : voir estran-sons/lot-passe/monter-musiques-stereo.py
+    taverne: ['ESTRAN_MUS_TAVERNE', 'musique-taverne.js', 21.3334], duel: ['ESTRAN_MUS_DUEL', 'musique-duel.js', 128.0457], marin: ['ESTRAN_MUS_MARIN', 'musique-marin.js', 68.0851], auberge: ['ESTRAN_MUS_AUBERGE', 'musique-auberge.js', 49.9514],
+    fosse: ['ESTRAN_MUS_PLONGEE_DUEL', 'musique-plongee-duel.js', 41.7959], gardien: ['ESTRAN_MUS_GARDIEN', 'musique-gardien.js', 61.0909], trouble: ['ESTRAN_MUS_TROUBLE', 'musique-trouble.js', 58.9072],
   };
-  for (const i of [1, 2, 3]) { REC['carte' + i] = REC.carte; REC['z' + i] = REC.fosse; REC['b' + i] = REC.gardien; } // une seule famille de morceaux, façon taverne de marins
-  const AMB = { reflet: 'amb_z3', accueil: 'amb_plage', plage: 'amb_plage', phare: 'amb_phare', z1: 'amb_z1', b1: 'amb_z1', z2: 'amb_z2', b2: 'amb_z2', z3: 'amb_z3', b3: 'amb_z3', carte1: 'amb_z1', carte2: 'amb_z2', carte3: 'amb_z3' };
+  const LISTE = { // les morceaux de chaque lieu et leur nombre de tours : ils s'enchaînent en fondu, pour qu'un air court ne tourne pas sans fin
+    accueil: [['taverne', 3], ['auberge', 1], ['marin', 1]], plage: [['duel', 1], ['marin', 1]], phare: [['marin', 2], ['auberge', 1]], auberge: [['auberge', 2], ['taverne', 3]], carte: [['auberge', 2], ['marin', 1]], fosse: [['fosse', 3], ['marin', 1]], gardien: [['gardien', 3], ['duel', 1]], reflet: [['trouble', 1]],
+  };
+  for (const i of [1, 2, 3]) { LISTE['carte' + i] = LISTE.carte; LISTE['z' + i] = LISTE.fosse; LISTE['b' + i] = LISTE.gardien; }
+  const AMB = { reflet: 'amb_z3', accueil: 'amb_plage', auberge: 'amb_plage', plage: 'amb_plage', phare: 'amb_phare', z1: 'amb_z1', b1: 'amb_z1', z2: 'amb_z2', b2: 'amb_z2', z3: 'amb_z3', b3: 'amb_z3', carte1: 'amb_z1', carte2: 'amb_z2', carte3: 'amb_z3' };
   const file = src => busyB[src] ??= new Promise(r => { if (window.ESTRAN_IMG) return r(); const s = document.createElement('script'); s.src = src; s.onload = s.onerror = r; document.head.append(s); }); // la copie hors ligne contient déjà tout
   async function decode(b64, rate) { let a; if (Uint8Array.fromBase64) a = Uint8Array.fromBase64(b64); else { const s = atob(b64); a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); } let c = AC; if (rate) try { c = new OfflineAudioContext(1, 1, rate); } catch {} return await new Promise((ok, no) => { const p = c.decodeAudioData(a.buffer, ok, no); p?.then?.(ok, no); }); }
   let late = []; // les bruits demandés pendant le chargement, joués s'ils arrivent assez vite
   async function loadSfx() {
     await file('sons.js'); const S = window.ESTRAN_SONS || {}; ambient();
-    const lire = f => Promise.all(Object.keys(S).filter(k => !k.startsWith('amb_') && f(k)).map(async k => { try { buf[k] = await decode(S[k]); } catch {} })); await lire(k => !TARD.test(k)); lire(k => TARD.test(k)); // l'essentiel d'abord, les sons plus rares ensuite
+    const lire = f => Promise.all(Object.keys(S).filter(k => !k.startsWith('amb_') && f(k)).map(async k => { try { const b = buf[k] = await decode(S[k]), d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * .08); let m = 0, i = 0; for (const x of d) if (x > m) m = x; while (i < n && Math.abs(d[i]) < m * .01) i++; DEB[k] = Math.max(0, i / b.sampleRate - .003); } catch {} })); await lire(k => !TARD.test(k)); lire(k => TARD.test(k)).then(() => { tout = 1; }); // l'essentiel d'abord, les sons plus rares ensuite
     for (const k in window.ESTRAN_NOTES || {}) { const [i] = k.split('_'); if (buf[k]) (NOTES[i] ??= []).push([ESTRAN_NOTES[k], k]); }
     const L = late; late = null; for (const [t, f] of L.slice(-3)) if (performance.now() - t < 700) f();
   }
+  const DEB = {}, vieux = {}, heures = {}; let tout = 0;
   const NOTES = {}, TARD = /^(fl_|lf_|im_|lg_|m_|k_)/;
   function note(i, n, v = 1, at = 0, wet = 0) { // une note d'un vrai instrument : la prise la plus proche, accordée
     const L = NOTES[i]; if (!L) return; let b = L[0]; for (const x of L) if (Math.abs(x[0] - n) < Math.abs(b[0] - n)) b = x; smp(b[1], i === 'glock' ? v : v * .42, 2 ** ((n - b[0]) / 12), at, wet, 1);
   }
   const arp = (i, L, v, gap, at = 0, wet = .3) => L.forEach((n, k) => note(i, n, v, at + k * gap, wet));
+  const gain = k => window.ESTRAN_GAINS?.[k] ?? 1; // met au même niveau les prises d'un même bruit
+  function prise(k) { // une prise au hasard, jamais deux fois la même de suite
+    const L = [k, k + '_2', k + '_3', k + '_4'].filter(x => buf[x]); if (!L.length) return ''; let i = Math.random() * L.length | 0; if (L.length > 1 && L[i] === vieux[k]) i = (i + 1) % L.length; return vieux[k] = L[i];
+  }
   function smp(k, v = 1, rate = 1, at = 0, wet = 0, juste = 0) { // joue un enregistrement ; faux s'il n'est pas là
-    const L = [k, k + '_2', k + '_3', k + '_4'].filter(x => buf[x]); if (!on() || !vs || !L.length) return false; k = L[Math.random() * L.length | 0]; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf[k]; s.playbackRate.value = juste ? rate : rate * (.96 + Math.random() * .08); g.gain.value = v; s.connect(g).connect(bus); if (wet) { const w = AC.createGain(); w.gain.value = wet; g.connect(w).connect(rev); } s.start(AC.currentTime + at); return true;
+    if (!on() || !vs) return false; const n = prise(k); if (!n) return false; const t = AC.currentTime + at, h = (heures[k] ??= []).filter(x => Math.abs(x - t) < .025); if (h.length > 1 || voix > 44 && v < .6) return true; h.push(t); heures[k] = h; // le même bruit trois fois au même instant ne fait que du volume
+    const s = AC.createBufferSource(), g = AC.createGain(), b = buf[n], q = juste ? rate : rate * (.96 + Math.random() * .08), d = DEB[n] || 0, V = v * gain(n); s.buffer = b; s.playbackRate.value = q; g.gain.value = V; voix++; s.onended = () => { voix--; };
+    if (window.ESTRAN_BOUCLES?.[n]) { const f = t + (b.duration - d) / q; g.gain.setValueAtTime(V, Math.max(t, f - .35)); g.gain.linearRampToValueAtTime(0, f - .01); } // une boucle jouée une seule fois s'éteint en douceur
+    s.connect(g).connect(ou ? pan(ou, bus) : bus); if (wet) { const w = AC.createGain(); w.gain.value = wet; g.connect(w).connect(rev); } s.start(t, d); return true;
   }
   let loopM = null, loopA = null, loopB = null, loopF = null, ambK = '';
   const stopL = (l, d) => { if (!l?.g) return; const t = AC.currentTime; l.g.gain.cancelScheduledValues(t); l.g.gain.setValueAtTime(l.g.gain.value, t); l.g.gain.linearRampToValueAtTime(0, t + d); l.s.stop(t + d + .1); };
-  function loop(b, to, v, d, rate = 1, from = 0, len = 0) { const s = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime; s.buffer = b; s.loop = true; s.playbackRate.value = rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + d); if (len) { s.loopStart = from; s.loopEnd = Math.min(b.duration, from + len); } s.connect(g).connect(to); s.start(t, from); return { s, g }; }
+  function loop(b, to, v, d, rate = 1, from = 0, len = 0, pos = 0) { const s = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime; s.buffer = b; s.loop = true; s.playbackRate.value = rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + d); if (len) { s.loopStart = from; s.loopEnd = Math.min(b.duration, from + len); } s.connect(g).connect(to); s.start(t, from + pos); return { s, g }; }
   const pan = (x, to = air) => { if (!AC.createStereoPanner) return to; const p = AC.createStereoPanner(); p.pan.value = x; p.connect(to); return p; };
+  function ferme(b) { // referme un fond sonore sur lui-même : sa fin se fond dans son début, quel que soit le silence laissé par le décodeur
+    const r = b.sampleRate, c = r * .08 | 0, n = r * 1.2 | 0, L = b.length - 2 * c - n; if (L < n) return b; const o = new AudioBuffer({ length: L, numberOfChannels: b.numberOfChannels, sampleRate: r });
+    for (let k = 0; k < b.numberOfChannels; k++) { const s = b.getChannelData(k), d = o.getChannelData(k); d.set(s.subarray(c, c + L)); for (let i = 0; i < n; i++) { const a = i / n * Math.PI / 2; d[i] = s[c + i] * Math.sin(a) + s[c + L + i] * Math.cos(a); } } return o;
+  }
   async function ambient() { // le fond sonore du lieu
     if (!AC) return; const k = AMB[theme] || '', S = window.ESTRAN_SONS; if (k === ambK || !S) return; ambK = k; stopL(loopA, 1.5); stopL(loopB, 1.5); loopA = loopB = null; if (!S[k]) return;
-    try { const b = await decode(S[k], 32000); if (ambK !== k || loopA) return; const v = { amb_z1: .8, amb_z2: .75, amb_z3: .5 }[k] || .42; loopA = loop(b, pan(-.55), v, 2.5); loopB = loop(b, pan(.55), v, 4, .83, b.duration / 2); // la même prise, plus lente et décalée de l'autre côté : large, et sans répétition audible
+    try { const b = ferme(await decode(S[k], 32000)); if (ambK !== k || loopA) return; const v = { amb_z1: .8, amb_z2: .75, amb_z3: .5 }[k] || .42; loopA = loop(b, pan(-.55), v, 2.5); loopB = loop(b, pan(.55), v, 4, .83, b.duration / 2); // la même prise, plus lente et décalée de l'autre côté : large, et sans répétition audible
     } catch {}
   }
-  async function record() { // la musique enregistrée du lieu, décodée à la demande pour ménager la mémoire du téléphone
-    const k = theme, r = REC[k]; if (loopM && loopM.k !== k) { stopL(loopM, 1.6); loopM = null; } if (!AC || !r || loopM || !vm) return;
-    await file(r[1]); const d = window[r[0]]; if (!d || theme !== k || loopM) return; loopM = { k, wait: 1 }; const me = loopM; try { const b = await decode(d, d.length > 2e6 ? 24000 : 32000); if (loopM === me) { if (theme === k) loopM = { ...loop(b, mus, 1, 2, 1, .15, r[2]), k }; else loopM = null; } } catch { if (loopM === me) loopM = null; }
+  const lieuM = {}; // où en est la musique de chaque lieu : on la reprend là où on l'avait laissée
+  async function record() { // la musique du lieu, décodée à la demande pour ménager la mémoire du téléphone
+    const k = theme, L = LISTE[k]; if (!AC || !vm || !L) { if (loopM) range(1.6); return; } const q = lieuM[k] ??= { i: 0, pos: 0 }; if (loopM?.g && loopM.n !== L[q.i][0] && L.some(([n]) => n === loopM.n)) { q.i = L.findIndex(([n]) => n === loopM.n); q.pos = 0; }
+    const [n, tours] = L[q.i], r = REC[n]; if (loopM?.n === n) { loopM.k = k; return; } if (loopM) range(1.6);
+    const me = loopM = { k, n }; try { await file(r[1]); const d = window[r[0]]; if (!d) throw 0; const b = await decode(d, d.length > 1.2e6 ? 24000 : 32000); if (loopM !== me) return; const pos = q.pos % r[2]; loopM = { ...loop(b, mus, 1, 2, 1, .15, r[2], pos), k: me.k, n, t0: AC.currentTime - q.pos, fin: tours * r[2] }; } catch { if (loopM === me) loopM = null; }
   }
+  function range(d) { const m = loopM; loopM = null; if (!m?.g) return; const q = lieuM[m.k]; if (q) q.pos = Math.max(0, AC.currentTime - m.t0); stopL(m, d); }
+  function enchaine() { // à la fin du dernier tour, le morceau suivant arrive en fondu
+    const m = loopM, L = LISTE[theme]; if (!m?.g || !L || L.length < 2 || AC.currentTime - m.t0 < m.fin - 1) return; const q = lieuM[theme]; stopL(m, 2.5); loopM = null; q.i = (q.i + 1) % L.length; q.pos = 0; record();
+  }
+  function baisse(v, d) { if (!AC) return; const t = AC.currentTime, g = duk.gain; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, .07); g.setTargetAtTime(1, t + d, .55); } // la musique s'efface sous un grand moment, puis revient
 
   /* ---------- la vie du lieu : des sons isolés, placés au hasard dans l'espace, par-dessus le fond continu ---------- */
   const rnd = (a, b) => a + Math.random() * (b - a);
   function call(k, v, far = .5, rate = 1) { // un cri ou un choc : plus il est loin, plus il est faible, sourd et réverbéré
-    const L = [k, k + '_2', k + '_3', k + '_4'].filter(x => buf[x]); if (!L.length) return; const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(), w = AC.createGain(), p = pan(rnd(-.9, .9));
-    s.buffer = buf[L[Math.random() * L.length | 0]]; s.playbackRate.value = rate * rnd(.93, 1.07); f.type = 'lowpass'; f.frequency.value = 9000 - 7000 * far; g.gain.value = v * (1 - .65 * far); w.gain.value = .15 + far * .6; s.connect(f).connect(g).connect(p); g.connect(w).connect(revA); s.start();
+    const n = prise(k); if (!n) return; const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(), w = AC.createGain(), p = pan(rnd(-.9, .9));
+    s.buffer = buf[n]; s.playbackRate.value = rate * rnd(.93, 1.07); f.type = 'lowpass'; f.frequency.value = 9000 - 7000 * far; g.gain.value = v * gain(n) * (1 - .65 * far); w.gain.value = .15 + far * .6; s.connect(f).connect(g).connect(p); g.connect(w).connect(revA); s.start();
   }
   const glou = v => { const n = 2 + Math.random() * 5 | 0, f = rnd(.1, .7), r = rnd(.7, 1.25); for (let i = 0; i < n; i++) setTimeout(() => on() && call('glouglou', v * rnd(.4, 1), f, r * (1 + i * .05)), i * rnd(70, 190)); };
   const LIFE = { // [attente mini, attente maxi en secondes, son]
@@ -1714,22 +1736,34 @@ const Son = (() => {
     if (va && !hush) L.forEach(([a, b, f], i) => { if (t < due[i]) return; due[i] = t + rnd(a, b); try { f(); } catch {} });
   }
   async function fond(want) { // le grondement des gardiens, plus fort quand le combat se tend
-    if (!want) { if (loopF?.g) stopL(loopF, 2); loopF = null; return; } const S = window.ESTRAN_SONS; if (loopF || !S?.amb_fond) return; const me = loopF = {}; try { const b = await decode(S.amb_fond, 32000); if (loopF === me) loopF = loop(b, air, .12, 3); } catch {}
+    if (!want) { if (loopF?.g) stopL(loopF, 2); loopF = null; return; } const S = window.ESTRAN_SONS; if (loopF || !S?.amb_fond) return; const me = loopF = {}; try { const b = ferme(await decode(S.amb_fond, 32000)); if (loopF === me) loopF = loop(b, air, .12, 3); } catch {}
   }
 
   function tick() {
-    if (!on()) return; tens += (goal - tens) * .035; life();
+    if (!on()) return; tens += (goal - tens) * .035; life(); enchaine();
     muf.frequency.setTargetAtTime(hush ? 380 : depth ? 2200 + 9000 * tens / (.7 + depth * .3) : 17000, AC.currentTime, hush ? .15 : .7); // sous l'eau, la musique est étouffée et s'ouvre quand le duel se tend
   }
-  function start() {
-    if (AC) { AC.resume?.(); return; }
-    try {
-      AC = new (window.AudioContext || webkitAudioContext)(); build(AC); timer = setInterval(tick, 50); loadSfx().then(record);
-    } catch (e) { AC = null; }
+  // Un doigt posé ne suffit pas à ouvrir le son d'un navigateur, un doigt levé oui : start() est appelée pour les deux, et le bruit demandé entre-temps attend.
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, attente = [];
+  function session() { try { if (navigator.audioSession) navigator.audioSession.type = muet ? 'playback' : 'ambient'; } catch {} } // iPhone : « ambient » respecte l'interrupteur silencieux et laisse jouer la musique d'une autre app
+  function etat() { if (!AC || AC.state !== 'running') return; perime = 0; for (const [t, f] of attente.splice(0).slice(-3)) if (performance.now() - t < 600) f(); }
+  function ouvre() { session(); AC = new (window.AudioContext || webkitAudioContext)({ latencyHint: 'interactive' }); build(AC); AC.onstatechange = etat; }
+  function start(ev) {
+    const leve = !ev || !/^pointerdown$/.test(ev.type) || ev.pointerType === 'mouse';
+    if (AC) { if (document.hidden) return; if (leve && (perime || IOS && absent > 20000 || AC.state === 'closed')) return refaire(); if (AC.state !== 'running') { const c = AC; AC.resume?.().catch?.(() => {}); if (leve) setTimeout(() => { if (AC === c && !document.hidden && c.state !== 'running') perime = 1; }, 900); } return; }
+    try { ouvre(); timer = setInterval(tick, 50); loadSfx().then(record); } catch (e) { AC = null; }
   }
+  function refaire() { // sur iPhone, au retour d'une longue pause, la sortie peut rester muette : on en ouvre une neuve, avec les prises déjà lues
+    const v = AC; range(.01); perime = absent = 0; loopM = loopA = loopB = loopF = null; ambK = ''; lifeK = ''; tir = null; voix = 0; for (const k in heures) delete heures[k]; try { ouvre(); v.close?.().catch?.(() => {}); AC.resume?.(); record(); ambient(); } catch { AC = v; }
+  }
+  let parti = 0; function veille() { // le jeu passe derrière une autre app ou un autre onglet : tout se tait, et la musique reprend au même endroit
+    if (!AC) return; if (document.hidden) { parti ||= performance.now(); const c = AC, t = c.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, .03); setTimeout(() => { if (document.hidden && AC === c) c.suspend?.().catch?.(() => {}); }, 160); }
+    else { if (parti) absent = performance.now() - parti; parti = 0; const c = AC, t0 = c.currentTime; out.gain.cancelScheduledValues(t0); out.gain.setTargetAtTime(.8, t0, .12); c.resume?.().catch?.(() => {}); setTimeout(() => { if (AC === c && !document.hidden && (c.state !== 'running' || c.currentTime === t0)) perime = 1; }, 900); } // si la sortie ne repart pas, le prochain toucher en ouvre une neuve
+  }
+  document.addEventListener('visibilitychange', veille); addEventListener('pageshow', e => { if (e.persisted) veille(); });
   function build(ctx) {
     AC = ctx; const lim = AC.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; out = AC.createGain(); out.gain.value = .8; out.connect(lim).connect(AC.destination);
-    muf = AC.createBiquadFilter(); muf.type = 'lowpass'; muf.frequency.value = 17000; muf.Q.value = .4; const mv = AC.createGain(); mus = AC.createGain(); mus.connect(muf).connect(mv).connect(out); mv.gain.value = vm; Son.mv = mv;
+    muf = AC.createBiquadFilter(); muf.type = 'lowpass'; muf.frequency.value = 17000; muf.Q.value = .4; const mv = AC.createGain(); mus = AC.createGain(); duk = AC.createGain(); mus.connect(duk).connect(muf).connect(mv).connect(out); mv.gain.value = vm; Son.mv = mv;
     const ir = AC.createBuffer(2, AC.sampleRate * 2.2, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < d.length; i++) { const k = i / d.length; y += ((Math.random() * 2 - 1) - y) * (.55 - .4 * k); d[i] = y * (1 - k) ** 2.6 * .55; } }
     const cv = AC.createConvolver(); cv.buffer = ir; rev = AC.createGain(); rev.gain.value = .4; revM = AC.createGain(); revM.gain.value = vm; revM.connect(rev); revA = AC.createGain(); revA.gain.value = va; revA.connect(rev); wat = AC.createBiquadFilter(); wat.type = 'lowpass'; wat.frequency.value = 12000; rev.connect(cv).connect(wat).connect(out); // la réverbération passe aussi sous l'eau
     bus = AC.createGain(); bus.gain.value = vs; bus.connect(out); air = AC.createGain(); air.gain.value = va; air.connect(out); // fond sonore du lieu, réglé à part
@@ -1826,34 +1860,35 @@ const Son = (() => {
   };
   let choque = -9; // heure de la dernière arrivée de flèche : le coup qui la suit se fait plus discret
   const sfx = {
-    click: () => { const m = matiere(); if (!m || !smp(m, .5)) smp('touche', .28, 1.1); }, card: () => smp('card', .7), play: () => smp('pose', .9), page: () => smp('page', .6),
+    click: () => { const m = matiere(); if (!m || !smp(m, .85)) smp('touche', .5, 1.1); }, card: () => smp('card', .7), play: () => smp('pose', .9), page: () => smp('page', .6),
     unit: d => { const r = 1.25 - Math.min(9, d.c) * .06; smp('pose', .8, r); (UNIT[d.f] || UNIT.n)(r); if (d.k & 1) smp('grelots', .35, 1, .08, .4); }, spell: f => (CAST[f] || CAST.n)(),
     hit: n => { const r = Math.max(.75, 1.15 - n * .04); const d = AC && AC.currentTime - choque < .3 ? .5 : 1; smp('coup', .8 * d, r); smp('tambour', Math.min(.8, .35 + n * .05) * d, r); if (n >= 4) smp('coupfort', Math.min(1, .5 + n * .06), 1, 0, .2); },
     die: (L = []) => { L.slice(0, 3).forEach((d, i) => { const c = Math.min(9, d.c || 1), v = .85 - .2 * i, t = i * .09; if (!smp('m_' + d.fam, v, 1.2 - c * .05, t, .08)) smp('mort', v, 1, t); if (c >= 6) smp('m_gros', .75, 1.25 - c * .05, t + .14, .2); }); if (!L.length) smp('mort', .8); }, heal: () => arp('harpe', [60, 64, 67, 72], .5, .07), buff: () => { smp('etoffe', .6); arp('harpe', [64, 71], .4, .07, .03); }, shield: () => { smp('armure', .6); smp('metal', .45, .9, .03, .2); },
     ice: () => { smp('glace', .7); arp('glock', [89, 94, 99], .16, .05); }, turn: () => { smp('cloche_bord', .32, 1, 0, .2); smp('cloche_bord', .26, 1, .22, .2); }, tide: () => { smp('mareem', .45); smp('galets', .3, .9, .1, .2); },
     awake: () => { smp('cloche', .5, 1.2, 0, .4); arp('harpe', [60, 64, 67, 72, 76], .55, .09); smp('grelots', .3, 1, .3, .4); },
-    win: () => { smp('cloche', .5, 1, 0, .3); arp('harpe', [55, 59, 62, 67, 71, 74], .6, .12); arp('marimba', [67, 71, 74, 79, 83, 86], .45, .12); arp('glock', [79, 83, 86], .22, .02, .78, .5); smp('grosse_caisse', .5, 1, .78); },
-    lose: () => { arp('harpe', [64, 60, 57, 52], .6, .26, 0, .5); smp('gong', .35, .75, 1.04, .5); },
+    win: () => { baisse(.3, 2.6); smp('cloche', .5, 1, 0, .3); arp('harpe', [55, 59, 62, 67, 71, 74], .6, .12); arp('marimba', [67, 71, 74, 79, 83, 86], .45, .12); arp('glock', [79, 83, 86], .22, .02, .78, .5); smp('grosse_caisse', .5, 1, .78); },
+    lose: () => { baisse(.3, 2.8); arp('harpe', [64, 60, 57, 52], .6, .26, 0, .5); smp('gong', .35, .75, 1.04, .5); },
     combo: (i, m) => { const n = Math.min(60 + 12 * Math.floor(i / 5) + [0, 2, 4, 7, 9][i % 5], 93); note('marimba', n, .7, 0, .35); note('marimba', n + 7, .35, .04, .35); if (m > 3) note('glock', Math.min(n + 12, 100), .22, .09, .5); },
     tic: i => note('marimba', 84 + i * 2, .22), wave: k => { smp('onde', .95, Math.max(.7, 1.1 - k * .03)); smp('grosse_caisse', .7, 1, .22); if (k > 1) arp('marimba', [60, 67, 72, 79].slice(0, k), .5, .04); if (k > 5) { smp('gong', .55, .8, .22, .4); smp('coupfort', .8, .8, .22); } },
     coin: () => smp('piece', .8), relic: () => { smp('relique', .8); arp('harpe', [67, 71, 74, 78, 81], .5, .08); smp('grelots', .3, .9, .3, .5); }, bub: () => smp('bulles', .7), dive: () => { smp('plouf', 1); smp('bulles', .7, .9, .5, .2); smp('bulles', .6, 1.1, .95, .2); smp('grosse_caisse', .4, .7, .05, .4); },
-    shard: i => note('glock', [84, 86, 88, 91, 93][i % 5], .3, 0, .7), boss: () => { smp('coupfort', .9, .7, 0, .5); smp('gong', .5, .6, 0, .6); smp('grosse_caisse', .6, .7, .1, .5); smp('grosse_caisse', .5, .65, .75, .5); }, crack: () => { smp('verre', .7); smp('casse', .8, .9); },
-    legende: id => { const L = LEG[id.replace('+', '')]; if (!L) return sfx.awake(); smp('cloche', .3, 1.2, 0, .4); jouer(L, .16); },
-    fele: q => smp('k_fele', .85, 1 / q, 0, .1), eclate: gros => { smp('k_eclat', 1, gros ? .88 : 1, 0, .3); smp('m_gros', .8, .9, .02, .3); }, gouffre: q => smp('k_gouffre', .85, 1 / q, 0, .15),
+    shard: i => note('glock', [84, 86, 88, 91, 93][i % 5], .3, 0, .7), boss: () => { baisse(.35, 1.8); smp('coupfort', .9, .7, 0, .5); smp('gong', .5, .6, 0, .6); smp('grosse_caisse', .6, .7, .1, .5); smp('grosse_caisse', .5, .65, .75, .5); }, crack: () => { smp('verre', .7); smp('casse', .8, .9); },
+    splash: () => smp('rame', .8, 1, 0, .1), // le bateau quitte le quai
+    legende: id => { baisse(.3, 2.2); const L = LEG[id.replace('+', '')]; if (!L) return sfx.awake(); smp('cloche', .3, 1.2, 0, .4); jouer(L, .16); },
+    fele: q => smp('k_fele', .85, 1 / q, 0, .1), eclate: gros => { baisse(.25, 2.4); smp('k_eclat', 1, gros ? .88 : 1, 0, .3); smp('m_gros', .8, .9, .02, .3); }, gouffre: q => smp('k_gouffre', .85, 1 / q, 0, .15),
     impact: (k, v = 1) => { if (smp('im_' + k, .9 * v, 1, 0, .14)) choque = AC.currentTime; else if (v < 1) smp('lame', .6); }, // ce que fait la flèche en touchant : déflagration, glace qui éclate, morsure…
     joue: (k, v, r, at, wet) => smp(k, v, r, at, wet), // une prise précise, pour fin.js
-    lamp: () => { smp('lampe', .22); note('glock', 91, .13, 0, .6); }, dial: () => smp('lampe', .5, 1.3), heart: () => smp('coeur', .9), open: () => { smp('cloche', .7, .8, .2, .6); arp('harpe', [53, 60, 65, 71], .6, .3, 0, .7); smp('gong', .35, .5, 0, .7); smp('galets', .4, .6, 0, .4); },
+    lamp: () => { smp('lampe', .45); note('glock', 91, .22, 0, .6); }, dial: () => smp('lampe', .5, 1.3), heart: () => smp('coeur', 1, 1, 0, .1), open: () => { smp('cloche', .7, .8, .2, .6); arp('harpe', [53, 60, 65, 71], .6, .3, 0, .7); smp('gong', .35, .5, 0, .7); smp('galets', .4, .6, 0, .4); },
   };
-  for (const k in sfx) { const f = sfx[k]; sfx[k] = (...a) => { if (!late) f(...a); else if (AC) late.push([performance.now(), () => f(...a)]); }; }
-  sfx.roar = k => smp({ bernard: 'monstre1', varech: 'monstre2', veilleur: 'monstre3', reflet: 'verre' }[k], 1, 1, 0, .5); sfx.slash = () => smp('lame', .6); sfx.toupie = (v, r) => smp('tinte', v, r, 0, .25); sfx.creak = () => smp('grince', .45, .9, 0, .5); sfx.canon = () => smp('canon', .7, 1, 0, .3);
+  for (const k in sfx) { const f = sfx[k]; sfx[k] = (...a) => { if (!late && AC && AC.state !== 'running' && !document.hidden) attente.push([performance.now(), () => f(...a)]); else if (!late) f(...a); else if (AC) late.push([performance.now(), () => f(...a)]); }; }
+  sfx.roar = k => smp({ bernard: 'monstre1', varech: 'monstre2', veilleur: 'monstre3', reflet: 'verre' }[k], 1, 1, 0, .5); sfx.slash = () => smp('lame', .6); sfx.toupie = (v, r) => smp('tinte', v, r, 0, .25); sfx.creak = () => smp('grince', .7, .9, 0, .5); sfx.canon = () => smp('canon', .7, 1, 0, .3);
   setTimeout(() => file('sons.js'), 800); // prêt avant le premier geste, si possible
   return {
-    sfx, get rec() { return { sons: Object.keys(buf), musique: loopM?.g ? loopM.k : '', fond: loopA ? ambK : '' }; },
-    async pack() { await Promise.all(['sons.js', ...Object.values(REC).map(r => r[1])].map(file)); const o = {}; for (const k of ['ESTRAN_SONS', 'ESTRAN_NOTES', 'ESTRAN_BOUCLES', 'ESTRAN_CREDITS', ...Object.values(REC).map(r => r[0])]) if (window[k]) o[k] = window[k]; return o; }, // pour la copie hors ligne
-    start, vise, get tir() { return tir; }, LEG, tide: 0, credits: () => file('sons.js'), life: { LIFE, get due() { return due; } }, get on() { return on(); }, get theme() { return theme; }, get tension() { return tens; },
-    vol(m, s, a = va) { const was = vm; vm = m; vs = s; va = a; if (AC) { if (!m && loopM) { stopL(loopM, .5); loopM = null; } else if (m && !was) record(); for (const [n, x] of [[air, a], [revA, a], [revM, m]]) n.gain.setTargetAtTime(x, AC.currentTime, .05); this.mv.gain.setTargetAtTime(m, AC.currentTime, .05); bus.gain.setTargetAtTime(s, AC.currentTime, .05); } },
-    prepare(k) { if (AC && vm && REC[k]) file(REC[k][1]); },
-    play(k, d = 0) { depth = d; hush = 0; if (theme === k) return; theme = k; goal = tens = 0; if (AC) { record(); ambient(); mus.gain.cancelScheduledValues(AC.currentTime); mus.gain.setValueAtTime(.0001, AC.currentTime); mus.gain.linearRampToValueAtTime(1, AC.currentTime + 1.4); } },
+    sfx, get rec() { return { sons: Object.keys(buf), musique: loopM?.g ? loopM.k : '', morceau: loopM?.g ? loopM.n : '', tout, fond: loopA ? ambK : '' }; },
+    async pack() { await Promise.all(['sons.js', ...Object.values(REC).map(r => r[1])].map(file)); const o = {}; for (const k of ['ESTRAN_SONS', 'ESTRAN_GAINS', 'ESTRAN_NOTES', 'ESTRAN_BOUCLES', 'ESTRAN_CREDITS', ...Object.values(REC).map(r => r[0])]) if (window[k]) o[k] = window[k]; return o; }, // pour la copie hors ligne
+    start, vise, place(x) { ou = x == null ? 0 : Math.max(-.5, Math.min(.5, x * .5)); }, silencieux(x) { muet = !!x; session(); }, get ctx() { return AC; }, LISTE, REC, get tir() { return tir; }, LEG, tide: 0, credits: () => file('sons.js'), life: { LIFE, get due() { return due; } }, get on() { return on(); }, get theme() { return theme; }, get tension() { return tens; },
+    vol(m, s, a = va) { const was = vm; vm = m; vs = s; va = a; if (AC) { if (!m && loopM) range(.5); else if (m && !was) record(); for (const [n, x] of [[air, a], [revA, a], [revM, m]]) n.gain.setTargetAtTime(x, AC.currentTime, .05); this.mv.gain.setTargetAtTime(m, AC.currentTime, .05); bus.gain.setTargetAtTime(s, AC.currentTime, .05); } },
+    prepare(k) { const L = LISTE[k]; if (AC && vm && L) file(REC[L[lieuM[k]?.i || 0][0]][1]); },
+    play(k, d = 0) { depth = d; hush = 0; if (theme === k) return; if (loopM?.g && lieuM[theme]) lieuM[theme].pos = Math.max(0, AC.currentTime - loopM.t0); theme = k; goal = tens = 0; if (AC) { record(); ambient(); } },
     tense(x) { goal = Math.max(0, Math.min(1, x)); }, hush(x) { hush = x; },
   };
 })();
@@ -2590,10 +2625,10 @@ const PI = { recif: v3(2), braise: v3(3), abysse: v3(4), orage: v3(5) };
 const hook = v3(6);
 
 /* ---------- son ---------- */
-const sfx = Son.sfx, audio = () => Son.start(); // audio.js
+const sfx = Son.sfx, audio = e => Son.start(e); // audio.js
 opt.vm ??= opt.mus ? .7 : 0; opt.vs ??= opt.snd ? .8 : 0; opt.va ??= opt.vs ? .3 : 0; if (opt.calme !== 2) { opt.calme = 2; opt.vm = .25; store.set('opt', opt); } // nouvelles musiques, discrètes au départ ; le réglage de chacun est ensuite respecté
 Son.vol(opt.vm, opt.vs, opt.va);
-addEventListener('pointerdown', audio, { capture: true });
+Son.silencieux(opt.sil); for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, audio, { capture: true, passive: true });
 
 /* ---------- décor : la plage et la marée ---------- */
 const sea = $('#sea'), glOn = Scene.init(sea), sc = glOn ? null : sea.getContext('2d'), fx = $('#fx'), fc = fx.getContext('2d'); let W, H, dpr;
@@ -2929,6 +2964,7 @@ async function playEv(L) {
   if (!/lecon|enigme/.test(ctx.mode)) Carnet.suit(ctx.sv ??= {}, L, V?.P);
   for (let i = 0; i < L.length; i++) {
     const e = L[i], nx = L[i + 1], same = nx && nx.t === e.t; const at = e.tg != null ? E(e.tg) : null;
+    { const x = at || (e.us && E(e.us[0])); Son.place(x ? ctr(x).x / W * 2 - 1 : null); } // au casque, le bruit vient de l'endroit où il se passe
     if (/^(play|pow|atk|turn|onde)$/.test(e.t)) { const k = e.t === 'play' ? Fleches.pour(e.id) : e.t === 'pow' && e.tg != null ? Fleches.pour(0, e.v.P[e.p].hero) : ''; choc = k && (e.tg != null || e.spell && k !== 'corde') ? { k, tg: e.tg } : null; }
     else if (choc && (choc.tg == null ? /^(dmg|freeze|heal|die)$/.test(e.t) : e.tg === choc.tg || e.us?.includes(choc.tg))) touche(); // sorts à mise en scène et créatures qui visent en arrivant : au premier effet sur la cible
     switch (e.t) {
@@ -3107,7 +3143,7 @@ function deckBox(p) { const n = {}; V.P[p].deck.forEach(i => n[i] = (n[i] || 0) 
 function sondeBox() { const m = box('Sonder', `<p>Prenez une carte. Les autres passent sous la pioche.</p><div class="trio">${G.pend.opts.map((i, k) => `<button data-i="${k}">${card(i)}</button>`).join('')}</div>`, []); m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { m.hidden = true; doAct({ t: 'pick', i: +b.dataset.i }); }); }
 async function credits(back) { // les auteurs des sons et des musiques enregistrés
   await Son.credits(); const L = window.ESTRAN_CREDITS || [], esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-  box('Crédits', `<p>Musiques, trouvées sur opengameart.org, passées en mono et mises au même volume :</p><div class="list"><div><b>« Pirate Tavern Loop »</b>, Emma Andersson (Emma_MA) (CC BY 4.0) : l’accueil</div><div><b>« Pirate’s Orchestra »</b>, Dizzy Crow (CC0) : les duels sur la plage</div><div><b>« A Sailor’s Chant »</b>, Thimras (CC0) : le Phare</div><div><b>« The Old Tower Inn »</b>, RandomMind (CC0) : la carte de plongée</div><div><b>« Rejoicing »</b>, RandomMind (CC0) : les combats sous l’eau</div><div><b>« Tiny Swords Duel »</b>, Alexandr Zhelanov (CC BY 4.0) : les gardiens</div><div><b>« Creepy ambient loop »</b>, epb9000 (CC0) : ailleurs</div></div>${L.length ? `<div class="list">${L.map(c => `<div>${esc(c.titre)}, ${esc(c.auteur)} (${esc(c.licence)})</div>`).join('')}</div>` : ''}<p>Licence CC BY 4.0 : creativecommons.org/licenses/by/4.0 ; CC BY 3.0 : creativecommons.org/licenses/by/3.0. Aucun son du jeu n’est fabriqué par le code.</p>`, [['Retour', back, 'pri']]);
+  box('Crédits', `<p>Musiques, trouvées sur opengameart.org, mises au même volume :</p><div class="list"><div><b>« Pirate Tavern Loop »</b>, Emma Andersson (Emma_MA) (CC BY 4.0) : l’accueil, la première île</div><div><b>« Pirate’s Orchestra »</b>, Dizzy Crow (CC0) : les duels sur la plage</div><div><b>« A Sailor’s Chant »</b>, Thimras (CC0) : le Phare</div><div><b>« The Old Tower Inn »</b>, RandomMind (CC0) : la carte de plongée, la première île</div><div><b>« Rejoicing »</b>, RandomMind (CC0) : les combats sous l’eau</div><div><b>« Tiny Swords Duel »</b>, Alexandr Zhelanov (CC BY 4.0) : les gardiens</div><div><b>« Creepy ambient loop »</b>, epb9000 (CC0) : ailleurs</div></div>${L.length ? `<div class="list">${L.map(c => `<div>${esc(c.titre)}, ${esc(c.auteur)} (${esc(c.licence)})</div>`).join('')}</div>` : ''}<p>Licence CC BY 4.0 : creativecommons.org/licenses/by/4.0 ; CC BY 3.0 : creativecommons.org/licenses/by/3.0. Aucun son du jeu n’est fabriqué par le code.</p>`, [['Retour', back, 'pri']]);
 }
 function flotteurs(svg) { // les routes des cartes : une file de flotteurs posée le long de chaque tracé, qui garde sa classe (ouverte, fermée, faite…)
   const r = svg.getBoundingClientRect(), v = svg.viewBox.baseVal, kx = svg.clientWidth / v.width || r.width / v.width, ky = svg.clientHeight / v.height || r.height / v.height, d = document.createElement('div'); let h = '';
@@ -3118,13 +3154,14 @@ function flotteurs(svg) { // les routes des cartes : une file de flotteurs posé
 const reglettes = () => [['vm', 'Musique'], ['vs', 'Bruitages'], ['va', 'Ambiance']].map(([k, l]) => `<label class="vol"><span>${l}</span><input type="range" style="--v:${opt[k]}" min="0" max="100" value="${opt[k] * 100 | 0}" data-k="${k}"><output>${opt[k] * 100 | 0}</output></label>`).join('');
 const volBox = back => glisse(box('Volume', reglettes(), [['Terminé', back || null, 'pri'], ['Crédits', () => credits(() => volBox(back))]]));
 function params() { // réglages de l'accueil
+  Son.silencieux(opt.sil);
   const tg = (k, l) => [`${l} : ${opt[k] ? 'oui' : 'non'}`, () => { opt[k] ^= 1; store.set('opt', opt); params(); }];
-  const m = box('Paramètres', reglettes(), [['Dos de cartes', () => Dos.menu(home)], tg('fast', 'Vitesse rapide'), ...(navigator.vibrate || inter ? [tg('vib', 'Vibrations')] : []), ['Transférer', transfert], ['Crédits', () => credits(params)], ['Réinitialiser le jeu', razBox, 'rz'], ['Terminé', null, 'pri fin']]);
+  const m = box('Paramètres', reglettes(), [['Dos de cartes', () => Dos.menu(home)], tg('fast', 'Vitesse rapide'), ...(navigator.vibrate || inter ? [tg('vib', 'Vibrations')] : []), ...(navigator.audioSession ? [tg('sil', 'Son en silencieux')] : []), ['Transférer', transfert], ['Crédits', () => credits(params)], ['Réinitialiser le jeu', razBox, 'rz'], ['Terminé', null, 'pri fin']]);
   glisse(m); m.firstChild.classList.add('param');
 }
 const razBox = () => box('Réinitialiser le jeu ?', '<p>Tout repart du tout début : votre collection, vos decks, vos casiers, vos victoires et vos parties en cours seront effacés de cet appareil.</p><p>Seuls le volume et les vibrations sont gardés.</p>', [['Garder ma partie', params, 'pri'], ['Continuer', () => box('Tout effacer ?', '<p><b>C’est définitif.</b> Une progression effacée ne peut pas être récupérée.</p>', [['Tout effacer', raz, 'rz'], ['Annuler', params, 'pri']])]]);
 function raz() {
-  G = null; const garde = Object.fromEntries(['vm', 'vs', 'va', 'vib', 'snd', 'mus', 'calme'].filter(k => opt[k] != null).map(k => [k, opt[k]]));
+  G = null; const garde = Object.fromEntries(['vm', 'vs', 'va', 'vib', 'sil', 'snd', 'mus', 'calme'].filter(k => opt[k] != null).map(k => [k, opt[k]]));
   try { Object.keys(localStorage).filter(k => k.startsWith('estran.')).forEach(k => localStorage.removeItem(k)); } catch {} store.set('opt', garde); location.reload();
 }
 function glisse(m) {

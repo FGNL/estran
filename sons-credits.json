@@ -455,5 +455,12 @@
   "auteur": "syncopika",
   "id": "https://opengameart.org/content/coin-sounds",
   "licence": "CC0"
+ },
+ {
+  "cle": "coeur",
+  "titre": "Heartbeat sounds",
+  "auteur": "estevinho",
+  "id": "https://opengameart.org/content/heartbeat-sounds",
+  "licence": "CC0"
  }
 ]
