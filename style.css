@@ -683,3 +683,13 @@ body:has(#zoom:not([hidden]) .pib) .say{opacity:0}
 .home h1 .compas::before{background:var(--lg_compas) 0 0/900% 400% no-repeat}.home h1 .compas canvas{position:absolute;pointer-events:none}.home h1 .compas.va::before{visibility:hidden}
 .home h1 .compas{z-index:1;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .home.iris h1 span::before{filter:drop-shadow(0 0 .06em #8fe8ffb0)}
+
+/* ---------- casier (coffre.js) : ombre au sol, lumière intérieure, cartes entre l'arrière et l'avant du coffre ---------- */
+.cas{position:relative}.cas .pic{position:relative;transform-origin:46% 96%;will-change:transform}.cas .pic canvas{filter:none}
+.csol{position:absolute;left:0;right:0;bottom:-5%;height:20%;background:radial-gradient(closest-side,#000c,#0007 55%,transparent)}
+#casse{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:61}
+.malle{position:fixed;z-index:1;pointer-events:none;transform-origin:46% 96%;will-change:transform}.malle.avant{z-index:3}.malle canvas{position:absolute;inset:0;width:100%;height:100%}.donne .main5,.donne .btns{position:relative;z-index:2}.donne .btns{transition:opacity .3s}.donne:has(.malle) .btns{opacity:0;pointer-events:none;transition:none}
+/* le casier prêt respire par une opacité et un transform, jamais par un filtre animé */
+@keyframes lueur{50%{transform:translateY(-3px) rotate(-1.2deg)}}
+.cof #cs.pret{position:relative;isolation:isolate}.cof #cs.pret::before{content:"";position:absolute;inset:-6%;z-index:-1;background:radial-gradient(closest-side,var(--gl,#ffcf70),transparent);opacity:0;animation:halo 1.7s ease-in-out infinite;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.cof #cs.pret::before{animation:none;opacity:.5}}
