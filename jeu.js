@@ -3408,8 +3408,8 @@ window.Compas = (() => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, N = 36, PAS = 180 / N, COL = 9, LIG = 4,
     AMP = calm ? 0 : 38, OM = 5, AM = 1.4, T2 = calm ? .01 : 3.2;   // balancement final : amplitude en degrés, pulsation, amortissement, durée
   let a = 0, but = 0, dep = 0, sg = 1, v0 = 0, T = 1, t0 = 0, va = 0, el = null, cv = null, g = null, tour = 0, tourne = false, img = null;
-  function charge() {   // la planche est dans le style : on la garde décodée, prête à dessiner
-    const u = getComputedStyle(document.documentElement).getPropertyValue('--lg_compas').match(/url\(["']?([^"')]+)/)?.[1]; if (!u || img) return;
+  function charge() {   // la planche est dans le style : on la garde décodée, prête à dessiner (Safari rend l'adresse avec des barres obliques inverses, à retirer)
+    const u = getComputedStyle(document.documentElement).getPropertyValue('--lg_compas').replace(/\\/g, '').match(/url\(["']?([^"')]+)/)?.[1]; if (!u || img) return;
     const i = new Image(); i.onload = () => { img = i; self.createImageBitmap?.(i).then(b => { img = b; }, () => {}); }; i.src = u;
   }
   if (document.readyState === 'complete') charge(); else addEventListener('load', charge);
@@ -3692,7 +3692,7 @@ const Legendes = (() => {
   };
   const joueSon = (k, v, r, at, wet) => UI.sfx.joue(k, v, r, at, wet), sonsDe = L => L.forEach(s => joueSon(...s)), nu = id => String(id).replace('+', '');
   const image = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
-  const variable = n => { const m = getComputedStyle(document.documentElement).getPropertyValue(n).trim().match(/^url\(\s*["']?(.*?)["']?\s*\)$/s); return m ? new URL(m[1], document.baseURI).href : ''; };
+  const variable = n => { const m = getComputedStyle(document.documentElement).getPropertyValue(n).replace(/\\/g, '').trim().match(/^url\(\s*["']?(.*?)["']?\s*\)$/s); return m ? new URL(m[1], document.baseURI).href : ''; };
   let etat = 0, attente = null, faits = new Set(), vues = { g: null, L: new Set() }, queue = Promise.resolve(); // 0 rien, 1 en cours, 2 prête, 3 impossible
 
   function charge() {
@@ -4185,7 +4185,7 @@ void main(){float m=texture2D(N,M.xy+M.zw*t).r,al=smoothstep(.36,.62,m);if(al<.0
   const charge1 = u => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = non; i.src = u; });
   async function images(noms) { // l'illustration de chaque légendaire, et les deux planches de détourage et de relief
     const { gl } = Z, tx = i => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.activeTexture(gl.TEXTURE0); return t; };
-    if (!Z.lm) { const st = getComputedStyle(document.documentElement), u = n => st.getPropertyValue(n).trim().replace(/^url\(["']?|["']?\)$/g, ''), [a, b] = await Promise.all([charge1(u('--lm')), charge1(u('--lz'))]); Z.lm = tx(a); Z.lz = tx(b); }
+    if (!Z.lm) { const st = getComputedStyle(document.documentElement), u = n => st.getPropertyValue(n).replace(/\\/g, '').trim().replace(/^url\(["']?|["']?\)$/g, ''), [a, b] = await Promise.all([charge1(u('--lm')), charge1(u('--lz'))]); Z.lm = tx(a); Z.lz = tx(b); }
     return Promise.all(noms.map(async n => { const t = await charge1(artURL(n)); return tx(t); }));
   }
   const LNOMS = 'astrelle pirate island clock coralqueen dragon kraken thunder c_etrangere k_sylvepremiereracine k_papynenuphar k_aurorebaleinejardin k_reineactinia k_ledernierrecif k_mechefollelareinedespoudres k_pyrostortuevolcan k_leroitison k_capitainegrisou k_ignisphenixdeproue k_charonnelapasseuse k_lecomtevampyrot k_sednameredesnoyes k_tantemygaledemer k_gorgolafaimdenbas k_fulgurlourstempete k_dameanemometre k_levieuxboree k_zephyrinechasseusedeclairs k_raijudeshautsfonds k_leplateaudargent k_bibelotlapiecerare k_farcelepoissondavril k_lechaledebanquise k_avalanchetraineauvivant k_ondineetoiledutrio k_enclumecoeurdevulcaine k_generalherisson k_plumedecendrelune k_minuitmoinsune k_coquillevidereinemuette k_leviathanlenfantendormi k_orianejeuneallumeusedephares k_matdecocagne k_archivistedesabysses k_estranlespritdelagreve'.split(' '); // ordre des cases des planches --lm et --lz
