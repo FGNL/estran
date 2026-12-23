@@ -1249,30 +1249,35 @@ void main(){float k=float(gl_VertexID),L=mix(.8,2.1,h1(k+.5)),c=floor(T/L+h1(k))
   const vers = (c, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, c ? c.f : null); gl.viewport(0, 0, c ? c.w : w, c ? c.h : h); }, lie = (P, n, t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(P.u[n], i); }, trace = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
   const motif = cible(512, 512, 0, 1, 1); gl.useProgram(pm.p); gl.bindVertexArray(tri); vers(motif); trace(); gl.bindTexture(gl.TEXTURE_2D, motif.t); gl.generateMipmap(gl.TEXTURE_2D); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-  let sol, E, S, cle = '', tp = 0, depart = null, crue = false, niv = null, marche = 0, D = []; const box = new Float32Array(48), dr = new Float32Array(24), PAS = 1 / 30;
+  let sol, E, S, cle = '', asE = 0, reste = 0, vu = 0, tp = 0, depart = null, crue = false, niv = null, marche = 0, D = []; const box = new Float32Array(48), dr = new Float32Array(24), PAS = 1 / 30;
+  function prepare(W, H, img, kA) { // le sol est repeint et l'eau repart de zéro si la forme de l'écran change, pas si l'image devient seulement plus ou moins fine
+    const as = W / H, port = as < 1 ? 1 : 0; if (cle === img.r + '/' + port && Math.abs(as - asE) < .02) return false;
+    cle = img.r + '/' + port; asE = as; for (const c of [sol, S, ...(E || [])]) c?.del(); const k = 1.5, gh = port ? 300 : 230, gw = Math.max(80, Math.round(gh * as)); sol = cible(Math.min(2048, W * k | 0), Math.min(2048, H * k | 0)); S = cible(gw, gh, 1); E = [cible(gw, gh, 1), cible(gw, gh, 1)]; tp = 0; reste = 80;
+    gl.useProgram(ps.p); lie(ps, 'A', img.t, 0); gl.uniform2fv(ps.u.sA, kA); gl.uniform1f(ps.u.as, as); gl.uniform1f(ps.u.port, port); vers(sol); trace(); return true;
+  }
   // image : peinture de marée basse { t, r } ; rects : créatures ; q : onde de choc
-  function draw(W, H, img, kA, t, tide, rects, HH, q) { // rend la main avec le tampon d'écran lié, sans mélange
+  function draw(W, H, img, kA, t, tide, rects, HH, q, seul) { // rend la main avec le tampon d'écran lié, sans mélange
     const as = W / H, port = as < 1 ? 1 : 0; gl.disable(gl.BLEND); gl.bindVertexArray(tri);
-    if (cle !== W + 'x' + H + port) { // nouvelle taille d'écran : le sol est repeint, l'état de l'eau repart de zéro
-      cle = W + 'x' + H + port; for (const c of [sol, S, ...(E || [])]) c?.del(); const k = 1.5, gh = port ? 300 : 230, gw = Math.max(80, Math.round(gh * as)); sol = cible(Math.min(2048, W * k | 0), Math.min(2048, H * k | 0)); S = cible(gw, gh, 1); E = [cible(gw, gh, 1), cible(gw, gh, 1)]; tp = 0;
-      gl.useProgram(ps.p); lie(ps, 'A', img.t, 0); gl.uniform2fv(ps.u.sA, kA); gl.uniform1f(ps.u.as, as); gl.uniform1f(ps.u.port, port); vers(sol); trace();
-    }
+    prepare(W, H, img, kA);
     const T = (t / 1000) % 3600, BAS = port ? .185 : .19, HAUT = port ? .86 : .90, but = BAS + (HAUT - BAS) * tide; let n = Math.min(12, rects.length);
     for (let i = 0; i < n; i++) { const r = rects[i]; box[i * 4] = (r.left + r.width / 2) / HH; box[i * 4 + 1] = 1 - (r.top + r.height / 2) / HH; box[i * 4 + 2] = r.width / 2 / HH; box[i * 4 + 3] = r.height / 2 / HH; }
-    if (niv === null || Math.abs(t - tp) > 1500) { niv = but; marche = 0; tp = 0; crue = false; } let pas = tp ? Math.max(0, Math.min(3, Math.round((t - tp) / 1000 / PAS))) : 80; if (pas) tp = t;
+    if (niv === null || Math.abs(t - tp) > 1500) { if (niv === null || Math.abs(niv - but) > .04) reste = Math.max(reste, 24); niv = but; marche = 0; tp = 0; crue = false; } const vrais = tp ? Math.max(0, Math.min(3, Math.round((t - tp) / 1000 / PAS))) : 1, plus = Math.min(reste, seul ? 5 : 6); let pas = vrais + plus; reste -= plus; if (pas) tp = t; // mise en eau : quelques étapes par image, jamais toutes à la fois
     const commun = (P, T) => { gl.useProgram(P.p); gl.uniform1f(P.u.T, T); gl.uniform1f(P.u.niv, niv); gl.uniform1f(P.u.calme, 1 - .35 * tide); gl.uniform1f(P.u.marche, marche); gl.uniform1f(P.u.as, as); };
     for (let i = pas; i--;) { // la marée est une masse d'eau : elle part doucement, prend de la vitesse, puis s'étale
-      const v = Math.max(crue ? -.55 : -.17, Math.min(.24, (but - niv) * .95)); marche += (v - marche) * .07; niv += marche * PAS; const Ti = T - i * PAS;
+      if (i < vrais) { const v = Math.max(crue ? -.55 : -.17, Math.min(.24, (but - niv) * .95)); marche += (v - marche) * .07; niv += marche * PAS; } const Ti = T - i * PAS;
       commun(pf, Ti); lie(pf, 'E', E[0].t, 0); lie(pf, 'G', sol.t, 1); vers(S); trace();
       commun(pe, Ti); lie(pe, 'E', E[0].t, 0); lie(pe, 'S', S.t, 1); gl.uniform2f(pe.u.px, 1 / S.w, 1 / S.h); gl.uniform1f(pe.u.dt, PAS); gl.uniform1f(pe.u.nK, n); gl.uniform4fv(pe.u.K, box); dr.fill(0); for (let j = 0; j < 6; j++) { const d = D[j]; dr.set(d ? [d.x / HH, 1 - d.y / HH, .012 + .012 * d.s, .55 * d.s] : [-9, -9, 1, 0], j * 4); } D.splice(0, 6); gl.uniform4fv(pe.u.D, dr); vers(E[1]); trace(); E.reverse();
     }
     if (depart !== null) { niv = depart; marche = -.12; depart = null; crue = true; } if (crue && Math.abs(but - niv) < .05) crue = false;
+    if (seul && (reste || vu)) { gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); return; } if (seul) vu = 1; // dernier tour de préparation : l'image est dessinée une fois, pour que la puce graphique la connaisse
     const lum = Math.max(0, Math.min(1, (niv - BAS) / (HAUT - BAS))); // la lumière suit l'eau
     commun(pf, T); lie(pf, 'E', E[0].t, 0); lie(pf, 'G', sol.t, 1); vers(S); trace();
     gl.useProgram(pi.p); vers(null, W, H); lie(pi, 'E', E[0].t, 0); lie(pi, 'S', S.t, 1); lie(pi, 'G', sol.t, 2); lie(pi, 'M', motif.t, 3); gl.uniform2f(pi.u.px, 1 / S.w, 1 / S.h); gl.uniform1f(pi.u.as, as); gl.uniform1f(pi.u.T, T); gl.uniform1f(pi.u.maree, lum); gl.uniform1f(pi.u.nK, n); gl.uniform4fv(pi.u.K, box); gl.uniform4f(pi.u.Q, ...q); trace();
     commun(pg, T); gl.uniform1f(pg.u.hpx, H); gl.uniform1f(pg.u.maree, lum); gl.bindVertexArray(vide); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.POINTS, 0, 900); gl.disable(gl.BLEND); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
   }
-  return { draw, goutte(x, y, s = 1) { if (D.length < 24) D.push({ x, y, s }); }, get front() { return niv; }, get marche() { return marche; }, pose(n = null) { niv = null; depart = n; } };
+  // Dans les menus : prépare la plage du prochain duel, un peu à chaque image. Vrai quand tout est prêt.
+  function chauffe(W, H, img, kA, t, tide, HH) { if (prepare(W, H, img, kA)) { vu = 0; return false; } if (!reste && vu) return true; draw(W, H, img, kA, t, tide, [], HH, [0, 0, 0, 0], 1); return false; }
+  return { draw, chauffe, get pret() { return !!sol && !reste; }, goutte(x, y, s = 1) { if (D.length < 24) D.push({ x, y, s }); }, get front() { return niv; }, get marche() { return marche; }, pose(n = null) { if (niv === null || !sol) { niv = null; depart = n; return; } marche = 0; crue = false; tp = 0; depart = n; } };
 };
 
 ;
@@ -1391,8 +1396,13 @@ void main(){
   function load(k) { // charge une peinture une seule fois
     if (tx[k] || !DECOR.has(k)) return tx[k]; const e = tx[k] = { ok: 0 }, im = new Image(); im.onload = () => { if (!gl) return; const src = k.startsWith('f_') ? decoupe(im, k.endsWith('_p')) : im; e.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, e.t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); e.r = src.width / src.height; e.ok = 1; }; im.src = artURL(k); return e;
   }
-  function size(W, H, dpr, bord) { // la plage du duel coûte moins cher à calculer : elle est rendue plus fine
-    dim = [W, H, dpr]; const k = bord ? Math.min(Math.max(.6, Math.min(1.3, dpr * .65) * fin), 1500 / Math.max(W, H)) : Math.min(1.1, Math.max(.6, Math.min(1.1, dpr * .6) * fin), 1300 / Math.max(W, H)), w = W * k | 0, h = H * k | 0;
+  const sous = () => !!spot && !spot.isle && !spot.ph; // sous l'eau, derrière un voile : un peu moins fin
+  function taille(W, H, dpr, bord) { // la plage du duel coûte moins cher à calculer : elle est rendue plus fine
+    const k = bord ? Math.min(Math.max(.6, Math.min(1.3, dpr * .65) * fin), 1500 / Math.max(W, H)) : Math.min(1.1, Math.max(.6, Math.min(1.1, dpr * .6) * fin), 1300 / Math.max(W, H)) * (flou ? .8 : 1); return [W * k | 0, H * k | 0];
+  }
+  let flou = false, repos = 0;
+  function size(W, H, dpr, bord) {
+    dim = [W, H, dpr]; const [w, h] = taille(W, H, dpr, bord);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } if (gl) gl.viewport(0, 0, w, h);
   }
   const fit = (r, s) => s > r ? [1, r / s] : [s / r, 1];
@@ -1403,7 +1413,9 @@ void main(){
       bord = true; size(...dim, 1); const q = (t - hit.t) / hit.d, HH = innerHeight;
       try { plage.draw(cv.width, cv.height, im, fit(im.r, cv.width / cv.height), t, tide, rects, HH, [hit.x / HH, 1 - hit.y / HH, q > 0 && q < 1 ? 1 - (1 - q) ** 2 : 0, hit.s]); return; } catch (e) { console.warn('Plage simple :', e.message); plage = null; }
     } }
-    if (bord) { bord = false; size(...dim); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(pr0); const s = cv.width / cv.height, o = s < 1 ? '_p' : '_l', n0 = load((spot?.isle ? 'i' + spot.isle : spot ? spot.ph ? 'ph0' : spot.f ? 'f_' + spot.f : 'z' + spot.z : home ? 'home' : 'bg_low') + o), sea = spot && !spot.isle && !spot.ph, a = sea ? (n0?.ok ? was = n0 : was || n0) : n0, b = spot?.ph ? load('ph1' + o) : home || spot && !spot.isle ? a : load('bg_high' + o), ok = a?.ok && b?.ok; if (home && !spot) { load('bg_low' + o); load('bg_high' + o); }
+    const f0 = home && sous(); if (bord || f0 !== flou) { bord = false; flou = f0; size(...dim); }
+    if (home && plage && !plage.fini) { repos ||= t; if (t - repos > 900) { const [w, h] = taille(...dim.slice(0, 2), 1, true), im = load('bg_low' + (w < h ? '_p' : '_l')); if (im?.ok) try { if (plage.chauffe(w, h, im, fit(im.r, w / h), t, tide, innerHeight)) plage.fini = 1; } catch (e) { console.warn('Plage simple :', e.message); plage = null; } gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); } } else repos = 0;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(pr0); const s = cv.width / cv.height, o = s < 1 ? '_p' : '_l', n0 = load((spot?.isle ? 'i' + spot.isle : spot ? spot.ph ? 'ph0' : spot.f ? 'f_' + spot.f : 'z' + spot.z : home ? 'home' : 'bg_low') + o), sea = spot && !spot.isle && !spot.ph, a = sea ? (n0?.ok ? was = n0 : was || n0) : n0, b = spot?.ph ? load('ph1' + o) : home || spot && !spot.isle ? a : load('bg_high' + o), ok = a?.ok && b?.ok; if (home && !spot) { load('bg_low' + o); load('bg_high' + o); }
     if (ok) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, a.t); gl.uniform1i(U.A, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, b.t); gl.uniform1i(U.B, 1); gl.uniform2fv(U.sA, fit(a.r, s)); gl.uniform2fv(U.sB, fit(b.r, s)); }
     const n = Math.min(12, rects.length), HH = innerHeight; for (let i = 0; i < n; i++) { const r = rects[i]; box[i * 4] = (r.left + r.width / 2) / HH; box[i * 4 + 1] = 1 - (r.top + r.height / 2) / HH; box[i * 4 + 2] = r.width / 2 / HH; box[i * 4 + 3] = r.height / 2 / HH; } gl.uniform4fv(U.K, box); gl.uniform1f(U.nK, n);
     gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, (t / 1000) % 3600); gl.uniform1f(U.tide, tide); gl.uniform1f(U.surge, surge); gl.uniform1f(U.mode, spot && !spot.isle ? spot.ph ? 3 : 2 : home && !spot ? 1 : 0); gl.uniform3f(U.X, spot?.z || 0, spot?.lv || 0, spot?.on || 0); gl.uniform1f(U.hasT, ok ? 1 : 0);
@@ -1416,7 +1428,7 @@ void main(){
   const point = (x, y) => { lamp.x = x; lamp.y = y; lamp.t = performance.now(); };
   const ease = () => fin > .7 && (fin *= .85, true); // appareil à la peine : décor calculé un peu moins fin
   return { init, size, draw, goutte(x, y, s) { if (bord && plage) plage.goutte(x, y, s); }, get mer() { return !spot ? plage : null; }, // mer : la plage simulée, quand elle est à l'écran
-     ease, shock, point, set(s) { spot = s; }, get spot() { return spot; }, get on() { return !!gl; } };
+     ease, shock, point, set(s) { spot = s; repos = 0; if (plage) plage.fini = 0; }, get spot() { return spot; }, get on() { return !!gl; } };
 })();
 const DECOR = new Set(['bg_low_p', 'bg_high_p', 'bg_low_l', 'bg_high_l', 'home_p', 'home_l', 'z1_p', 'z1_l', 'z2_p', 'z2_l', 'z3_p', 'z3_l', 'ph0_p', 'ph0_l', 'ph1_p', 'ph1_l', 'i1_p', 'i1_l', 'i2_p', 'i2_l', 'i3_p', 'i3_l', 'i4_p', 'i4_l', ...['kelp', 'corail', 'cristal', 'cite', 'volcan', 'banquise', 'abysses'].flatMap(k => [`f_${k}_p`, `f_${k}_l`])]);
 
@@ -1569,7 +1581,8 @@ void main(){
 }`;
   const N = 640, COL = { recif: [1, .82, .58], braise: [1, .6, .28], abysse: [.78, .62, 1], orage: [.62, .84, 1], n: [1, .84, .56] }, SEL = '.tok .pic,#zoom .pic,.crew .pic,.hero .pic,.cap .pic,.cine .pic,.trio .card .pic';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, tex = new Map(), list = new Map(), ptr = { x: .5, y: .3, on: false, el: null };
-  let gl, cv, U = {}, scanT = 0, turn = 0, slow = 16, level = 2, prev = 0, gy = null;
+  let gl, cv, U = {}, scanT = 0, turn = 0, slow = 16, level = 2, prev = 0, gy = null, neuve = 0, px = 0, py = 0, rang = 0, copies = [];
+  const verse = () => { for (const [o, x, y, w, h] of copies) o.x.drawImage(cv, x, N - y - h, w, h, 0, 0, w, h); copies = []; px = py = rang = 0; }; // toutes les vignettes partagent une planche, recopiée en une fois
   function init() {
     if (still) return; cv = document.createElement('canvas'); cv.width = cv.height = N;
     try {
@@ -1588,28 +1601,31 @@ void main(){
   function off() { gl = null; for (const [p, o] of list) { o.c.remove(); p.classList.remove('rl'); } list.clear(); }
   function texture(im) { // 512 px avec niveaux de flou ; on garde les 24 dernières
     const k = im.src; let t = tex.get(k); if (t) { tex.delete(k); tex.set(k, t); return t; }
+    if (!im.lu) { im.lu = 1; im.decode().then(() => { im.lu = 2; }, () => { im.lu = 2; }); } if (im.lu < 2 || neuve) return null; neuve = 1; // décodée à côté, puis une seule nouvelle par image
     const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(im, 0, 0, 512, 512); t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE);
     tex.set(k, t); if (tex.size > 24) { const [a, b] = tex.entries().next().value; gl.deleteTexture(b); tex.delete(a); } return t;
   }
+  function vue(p, t, o) { if (t - (o.vt || 0) > 300) { o.vt = t; const r = p.getBoundingClientRect(); o.vu = r.bottom > -40 && r.top < innerHeight + 40 && r.right > -40 && r.left < innerWidth + 40; } return o.vu; } // hors de l'écran : rien à calculer
   function scan() {
     if (!gl) return; for (const [p] of list) if (!p.isConnected) list.delete(p);
     for (const p of document.querySelectorAll(SEL)) {
-      if (list.has(p)) continue; const im = p.querySelector('img'); if (!im || !im.complete || !im.naturalWidth) continue;
+      if (list.has(p) || !level && p.closest('.tok,.hero')) continue; const im = p.querySelector('img'); if (!im || !im.complete || !im.naturalWidth) continue;
       p.querySelector('canvas')?.remove(); const c = document.createElement('canvas'); c.className = 'rlc'; const box = p.closest('.card,.tok,.hero,.cap') || p, f = box.dataset.f || (box.className.match(/f-(\w+)/) || [])[1] || 'n';
       if (p.closest('.boss-in')) Anime.neuf('intro'); const H0 = p.closest('.hero'), rig = H0 ? H0.dataset.rig || H0.dataset.f : p.dataset.f || p.closest('.cap')?.dataset.h; list.set(p, { zoom: box.matches('.cap[data-h]') ? 1.06 : 1.17, cad: parseFloat(im.style.getPropertyValue('--f')) || .4, rig, anime: !!rig && Anime.a(rig) && (box.id || (p.closest('.boss-in') ? 'intro' : 'autre-' + rig)), c, x: c.getContext('2d'), im, box, f, big: !!p.closest('#zoom,.cine'), tok: !!p.closest('.tok,.hero'), seed: Math.random() * 60, tx: 0, ty: 0, n: 0 });
     }
   }
   function one(p, o, t) {
     const w0 = p.clientWidth, h0 = p.clientHeight; if (!w0 || !h0) return; const q = Math.min(devicePixelRatio || 1, o.big ? 2 : 1.6, N / w0, N / h0), w = Math.round(w0 * q), h = Math.round(h0 * q);
-    if (o.c.width !== w || o.c.height !== h) { o.c.width = w; o.c.height = h; }
+    const tx = texture(o.im); if (!tx) return; if (o.c.width !== w || o.c.height !== h) { o.c.width = w; o.c.height = h; }
+    if (px + w > N) { px = 0; py += rang; rang = 0; } if (py + h > N) verse();
     const s = t / 1000, lit = ptr.el === o.box || o.big && ptr.on; let a = Math.sin(s * .8 + o.seed) * .5, b = Math.cos(s * .63 + o.seed) * .38;
     if (gy) { a = gy[0]; b = gy[1]; } if (lit) { const r = o.box.getBoundingClientRect(); a = Math.max(-1, Math.min(1, (ptr.x - r.left - r.width / 2) / r.width * 1.7)); b = Math.max(-1, Math.min(1, (ptr.y - r.top - r.height / 2) / r.height * 1.7)); }
     const e = lit || o.big ? .16 : .3; o.tx += (a - o.tx) * e; o.ty += (b - o.ty) * e;
-    const r = o.im.naturalWidth / o.im.naturalHeight, z = w / h; gl.viewport(0, 0, w, h); gl.bindTexture(gl.TEXTURE_2D, texture(o.im));
+    const r = o.im.naturalWidth / o.im.naturalHeight, z = w / h; gl.viewport(px, py, w, h); gl.bindTexture(gl.TEXTURE_2D, tx);
     gl.uniform2f(U.K, z > r ? 1 : z / r, z > r ? r / z : 1); gl.uniform2f(U.cad, .5, o.cad); gl.uniform2f(U.tilt, o.tx, -o.ty); gl.uniform2f(U.L, .5 + o.tx * .62, .68 - o.ty * .6); gl.uniform1f(U.T, s % 900 + o.seed); gl.uniform1f(U.Z, o.zoom + .04 * Math.sin(s * .5 + o.seed)); gl.uniform1f(U.foil, o.box.matches('.lg,.leg') ? 1 : 0); gl.uniform1f(U.seed, o.seed | 0); gl.uniform3fv(U.C, COL[o.f] || COL.n);
     const A = o.anime ? Anime.pose(o.rig, o.anime, t) : null; gl.uniform1f(U.nO, A ? A.n : 0); if (A) { gl.uniform4fv(U.O1, A.a1); gl.uniform4fv(U.O2, A.a2); gl.uniform2fv(U.O3, A.a3); gl.uniform4f(U.fum, ...A.fumee); gl.uniform4f(U.lue, ...A.lueur); gl.uniform1f(U.eau, A.eau); gl.uniform4f(U.ond, ...A.onde); }
-    gl.drawArrays(gl.TRIANGLES, 0, 3); o.x.drawImage(cv, 0, N - h, w, h, 0, 0, w, h); if (!o.n++) { p.append(o.c); p.classList.add('rl'); }
+    gl.drawArrays(gl.TRIANGLES, 0, 3); copies.push([o, px, py, w, h]); px += w; rang = Math.max(rang, h); if (!o.n++) { p.append(o.c); p.classList.add('rl'); }
   }
   function lean(o) { const s = o.style; return (x, y) => { s.setProperty('--rx', (-y * 13).toFixed(1) + 'deg'); s.setProperty('--ry', (x * 15).toFixed(1) + 'deg'); s.setProperty('--gx', 50 + x * 46 + '%'); s.setProperty('--gy', 42 + y * 46 + '%'); s.setProperty('--sx', (-x * 14).toFixed(1) + 'px'); s.setProperty('--sy', (12 - y * 8).toFixed(1) + 'px'); }; }
   function hover(t) { // la carte sous la souris ou sous le doigt se soulève et s'incline
@@ -1618,10 +1634,10 @@ void main(){
     if (e) { const r = e.getBoundingClientRect(); lean(e)(Math.max(-1, Math.min(1, (ptr.x - r.left) / r.width * 2 - 1)), Math.max(-1, Math.min(1, (ptr.y - r.top) / r.height * 2 - 1))); }
     const z = document.querySelector('#zoom:not([hidden]) .card'); if (z) { const o = list.get(z.querySelector('.pic')), s = t / 1000; lean(z)(o ? o.tx : Math.sin(s * .8) * .5, o ? o.ty : Math.cos(s * .6) * .4); z.classList.add('tilt'); }
   }
-  function tick(t) {
+  function tick(t, cache) { // cache : une fenêtre couvre le jeu, seules ses images vivent
     if (still) return; const dt = Math.min(200, t - prev); prev = t; if (dt < 190) slow += (dt - slow) * .03; if (slow > 44 && level) { level--; slow = 20; if (!level) for (const [p, o] of list) if (o.tok) { o.c.remove(); p.classList.remove('rl'); list.delete(p); } }
     if (t - scanT > 220) { scanT = t; scan(); } hover(t); if (!gl) return;
-    try { const L = [...list].filter(([p, o]) => p.isConnected && (level || !o.tok)), B = L.filter(([p, o]) => o.big || o.anime || o.box === ptr.el), R = L.filter(x => !B.includes(x)); for (const x of B) one(...x, t); const n = Math.min(R.length, level > 1 ? 4 : 2); for (let i = 0; i < n; i++) one(...R[(turn + i) % R.length], t); turn += n; }
+    neuve = 0; try { const L = [...list].filter(([p, o]) => p.isConnected && (level || !o.tok) && (!cache || p.closest('#modal,#zoom,.cine')) && vue(p, t, o)), B = L.filter(([p, o]) => o.big || o.anime || o.box === ptr.el), R = L.filter(x => !B.includes(x)); for (const x of B) one(...x, t); const n = Math.min(R.length, level > 1 ? 4 : 2); for (let i = 0; i < n; i++) one(...R[(turn + i) % R.length], t); turn += n; verse(); }
     catch (e) { console.warn('relief', e.message); off(); } // image non lisible par WebGL : on garde l'illustration simple
   }
   init(); return { tick, scan, get on() { return !!gl; }, get level() { return level; }, get count() { return list.size; } };
@@ -1642,7 +1658,7 @@ const Son = (() => {
   for (const i of [1, 2, 3]) { REC['carte' + i] = REC.carte; REC['z' + i] = REC.fosse; REC['b' + i] = REC.gardien; } // une seule famille de morceaux, façon taverne de marins
   const AMB = { reflet: 'amb_z3', accueil: 'amb_plage', plage: 'amb_plage', phare: 'amb_phare', z1: 'amb_z1', b1: 'amb_z1', z2: 'amb_z2', b2: 'amb_z2', z3: 'amb_z3', b3: 'amb_z3', carte1: 'amb_z1', carte2: 'amb_z2', carte3: 'amb_z3' };
   const file = src => busyB[src] ??= new Promise(r => { if (window.ESTRAN_IMG) return r(); const s = document.createElement('script'); s.src = src; s.onload = s.onerror = r; document.head.append(s); }); // la copie hors ligne contient déjà tout
-  async function decode(b64, rate) { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); let c = AC; if (rate) try { c = new OfflineAudioContext(1, 1, rate); } catch {} return await new Promise((ok, no) => { const p = c.decodeAudioData(a.buffer, ok, no); p?.then?.(ok, no); }); }
+  async function decode(b64, rate) { let a; if (Uint8Array.fromBase64) a = Uint8Array.fromBase64(b64); else { const s = atob(b64); a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); } let c = AC; if (rate) try { c = new OfflineAudioContext(1, 1, rate); } catch {} return await new Promise((ok, no) => { const p = c.decodeAudioData(a.buffer, ok, no); p?.then?.(ok, no); }); }
   let late = []; // les bruits demandés pendant le chargement, joués s'ils arrivent assez vite
   async function loadSfx() {
     await file('sons.js'); const S = window.ESTRAN_SONS || {}; ambient();
@@ -1832,6 +1848,7 @@ const Son = (() => {
     async pack() { await Promise.all(['sons.js', ...Object.values(REC).map(r => r[1])].map(file)); const o = {}; for (const k of ['ESTRAN_SONS', 'ESTRAN_NOTES', 'ESTRAN_BOUCLES', 'ESTRAN_CREDITS', ...Object.values(REC).map(r => r[0])]) if (window[k]) o[k] = window[k]; return o; }, // pour la copie hors ligne
     start, vise, get tir() { return tir; }, LEG, tide: 0, credits: () => file('sons.js'), life: { LIFE, get due() { return due; } }, get on() { return on(); }, get theme() { return theme; }, get tension() { return tens; },
     vol(m, s, a = va) { const was = vm; vm = m; vs = s; va = a; if (AC) { if (!m && loopM) { stopL(loopM, .5); loopM = null; } else if (m && !was) record(); for (const [n, x] of [[air, a], [revA, a], [revM, m]]) n.gain.setTargetAtTime(x, AC.currentTime, .05); this.mv.gain.setTargetAtTime(m, AC.currentTime, .05); bus.gain.setTargetAtTime(s, AC.currentTime, .05); } },
+    prepare(k) { if (AC && vm && REC[k]) file(REC[k][1]); },
     play(k, d = 0) { depth = d; hush = 0; if (theme === k) return; theme = k; goal = tens = 0; if (AC) { record(); ambient(); mus.gain.cancelScheduledValues(AC.currentTime); mus.gain.setValueAtTime(.0001, AC.currentTime); mus.gain.linearRampToValueAtTime(1, AC.currentTime + 1.4); } },
     tense(x) { goal = Math.max(0, Math.min(1, x)); }, hush(x) { hush = x; },
   };
@@ -2089,7 +2106,7 @@ const Entree = (() => {
     const sea = $('#sea'), k = vite ? 1 : 1.7, A = [], an = (e, f, o) => { if (e) A.push(e.animate(f, { fill: 'both', ...o, duration: o.duration * k, delay: (o.delay || 0) * k })); }, haut = innerHeight > innerWidth, doux = 'cubic-bezier(.45,0,.2,1)';
     sea.after(c.d); document.body.append(c.m); document.body.classList.add('entre'); Scene.mer?.pose(c.mer ? 1.2 : null); Son.sfx.tide();
     // le menu passe de part et d'autre de la caméra
-    an(c.m, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.4)', filter: 'blur(3px)' }], { duration: c.carte ? 900 : 620, easing: 'cubic-bezier(.5,0,.9,.6)' });
+    an(c.m, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.4)' }], { duration: c.carte ? 900 : 620, easing: 'cubic-bezier(.5,0,.9,.6)' });
     if (c.carte) c.d.remove();
     else if (c.mer) an(c.d, [{ transform: 'none', opacity: 1, filter: 'none' }, { transform: 'scale(1.35) translateY(9%)', opacity: 1, filter: 'brightness(1.7)', offset: .55 }, { transform: 'scale(1.6) translateY(16%)', opacity: 0, filter: 'brightness(2.6)' }], { duration: 1150, easing: 'ease-in' }); // on remonte vers la surface
     else an(c.d, [{ transform: 'perspective(900px) rotateX(0deg) scale(1)', opacity: 1 }, { transform: 'perspective(900px) rotateX(-10deg) scale(1.6)', opacity: 1, offset: .55 }, { transform: 'perspective(900px) rotateX(-20deg) scale(2.4)', opacity: 0 }], { duration: 1500, easing: 'cubic-bezier(.4,0,.6,1)' }); // on avance vers le sable
@@ -2425,7 +2442,7 @@ function drawSea(t) {
   for (let i = 0; i < 26; i++) { const x = ((i * 173 + t * .006 * (1 + i % 3)) % (W + 80)) - 40, y = (i * 97) % H; if (Math.abs(y - cy) < h + 22) continue; sc.beginPath(); sc.moveTo(x - 17, y); sc.quadraticCurveTo(x - 8, y - 8, x, y); sc.quadraticCurveTo(x + 8, y - 8, x + 17, y); sc.stroke(); }
 }
 /* ---------- effets semi-réalistes : fumée, flammes, étincelles et eau en sprites doux, mélange additif pour la lumière ---------- */
-let P = [], last = 0, seaT = 0, ambT = 0;
+let P = [], last = 0, seaT = 0, merT = 0, ambT = 0;
 const spr = {}; FX3.im.addEventListener('load', () => { for (const k in spr) if (k.startsWith('puff')) delete spr[k]; });
 const puffA = (() => { // masque de fumée : bruit fractal dans un disque doux
   const N = 96, a = new Float32Array(N * N), g = [], r = () => Math.random(); for (let o = 0; o < 4; o++) { const m = 4 << o; g.push([m, Array.from({ length: (m + 1) * (m + 1) }, r)]); }
@@ -2450,9 +2467,12 @@ function drawP(p, dt) {
   else if (p.k === 'bub') { const z = p.a + (1 - p.l) * p.d * .11, sx = Math.sin(z) * r * .55, q = 1 + .09 * Math.sin(z * 2.3), al = Math.min(1, k * 9) * Math.min(1, p.l * 5) * p.al; fc.globalCompositeOperation = 'source-over'; fc.globalAlpha = al; fc.drawImage(sprite('bub', p.c), p.x + sx - r * q, p.y - r / q, r * 2 * q, r * 2 / q); }
   else { fc.globalCompositeOperation = p.k === 'glow' ? 'lighter' : 'source-over'; fc.globalAlpha = Math.min(1, k * 7) * Math.min(1, p.l * 1.5) * p.al; fc.save(); fc.translate(p.x, p.y); fc.rotate(p.a); fc.drawImage(sprite(p.k, p.c), -r, -r, r * 2, r * 2); fc.restore(); }
 }
-let slow = 16, eased = 4000;
+let slow = 16, eased = 4000, defile = -1e9, voile = 0;
+addEventListener('scroll', e => { if (e.target.id === 'screen') defile = performance.now(); }, { capture: true, passive: true });
+// Le décor se fige sous une fenêtre presque opaque et pendant un défilement de menu ; sous l'eau, dans les menus, 20 images par seconde suffisent.
+function fige(t) { if ($('#modal').hidden) voile = 0; else voile ||= t; return voile && t - voile > 400 || $('#game').hidden && t - defile < 130; }
 function frame(t) {
-  if (t - seaT > 30 && !calm && !document.hidden) { seaT = t; drawSea(t); Relief.tick(t); if (t - ambT > 170) { ambT = t; ambient(); } }
+  if (t - seaT > 30 && !calm && !document.hidden) { seaT = t; const f = fige(t); if (!f && (t - merT > 45 || !$('#game').hidden || !Scene.spot?.z)) { merT = t; drawSea(t); } if (t - defile > 130) Relief.tick(t, voile && f); if (t - ambT > 170) { ambT = t; ambient(); } }
   if (t - last < 200) { slow += (t - last - slow) * .02; if (slow > 27 && t - eased > 5000 && glOn && Scene.ease()) { eased = t; size(); } } const dt = Math.min(40, t - last) / 16.7; last = t;
   if (P.length || fx.dirty) {
     fc.setTransform(dpr, 0, 0, dpr, 0, 0); fc.globalCompositeOperation = 'source-over'; fc.clearRect(0, 0, W, H); fx.dirty = P.length; const L = P; P = [];
@@ -2613,7 +2633,7 @@ const E = t => isHero(t) ? $('#' + t) : $(`.tok[data-u="${t}"]`);
 const moonIcon = t => v3(t ? 0 : 1);
 const face = (h, p) => ctx?.mode === 'dive' && (!p || h === 'reflet') ? art('suit_' + ctx.setup.h0, ctx.setup.h0) : art('hero_' + h, h); // en plongée, le capitaine porte son scaphandre
 function hero(p) {
-  const q = V.P[p], h = HEROES[q.hero], e = $('#h' + p); if (e.dataset.k !== q.hero + ctx.mode) { e.dataset.k = q.hero + ctx.mode; e.dataset.f = q.hero; e.dataset.rig = ctx.mode === 'dive' && (!p || q.hero === 'reflet') ? 'suit_' + ctx.setup.h0 : q.hero; e.innerHTML = `<div class="pic">${face(q.hero, p)}</div><span class="arm"></span><span class="hp"></span>`; e.setAttribute('aria-label', h.n); }
+  const q = V.P[p], h = HEROES[q.hero], e = $('#h' + p); if (e.dataset.k !== q.hero + ctx.mode) { e.dataset.k = q.hero + ctx.mode; e.dataset.f = q.hero; e.dataset.rig = ctx.mode === 'dive' && (!p || q.hero === 'reflet') ? 'suit_' + ctx.setup.h0 : q.hero; e.innerHTML = `<div class="pic">${face(q.hero, p)}</div><span class="arm"></span><span class="hp"></span><i class="lu"></i>`; e.setAttribute('aria-label', h.n); }
   e.querySelector('.hp').textContent = Math.max(0, q.hp); const a = e.querySelector('.arm'); a.textContent = q.armor; a.hidden = !q.armor; e.classList.toggle('up', !!q.up && !h.foe); e.classList.toggle('boss', !!h.boss); e.classList.toggle('inv', q.hero === 'reflet'); e.classList.toggle('vivant', Anime.a(e.dataset.rig));
   const cap = resMax(V, p), pr = p ? ctx.mode === 'enigme' ? '' : `${q.mana}/${q.mx} perles, Réserve ${q.res}` : `<div class="pearls" title="Perles et Réserve">${Array.from({ length: Math.max(q.mx, q.mana) }, (_, i) => `<i class="${i < q.mana ? 'on' : ''}"></i>`).join('')}${Array.from({ length: cap }, (_, i) => `<i class="res ${i < q.res ? 'on' : ''}"></i>`).join('')}</div>`;
   $('#w' + p).innerHTML = `<b>${p && ctx.foeName || h.n}</b>${pr}${h.foe ? h.rule ? `<div class="rl1">${h.rule[0]}${h.cd ? ` : ${h.cd(V)}` : ''}</div>` : '' : `<div class="quest" title="${q.up ? 'Éveil accompli' : 'Éveil : ' + h.qt}"><i style="width:${q.up ? 100 : q.q / h.goal * 100}%"></i></div>`}`;
@@ -2627,7 +2647,7 @@ function render(v) {
     { const vus = new Set(V.P[p].board.map(m => String(m.u))); old.forEach((e, u) => { if (!vus.has(u)) { e.remove(); old.delete(u); } }); } let rang = 0;
     for (const m of V.P[p].board) {
       let e = old.get(String(m.u)); const d = C[m.id];
-      if (!e) { e = document.createElement('div'); e.dataset.u = m.u; e.dataset.f = d.f || 'n'; e.tabIndex = 0; e.innerHTML = `<div class="pic">${art(d.art, d.f)}</div><div class="kw"></div><div class="st a"></div><div class="st h"></div><i class="cad"></i>`; if (!calm) e.animate([{ transform: 'translateY(-40px) scale(1.35) rotate(-5deg)', opacity: 0 }, { transform: 'scale(.93)', offset: .7 }, { transform: 'none' }], { duration: 300 }); }
+      if (!e) { e = document.createElement('div'); e.dataset.u = m.u; e.dataset.f = d.f || 'n'; e.tabIndex = 0; e.innerHTML = `<div class="pic">${art(d.art, d.f)}</div><div class="kw"></div><div class="st a"></div><div class="st h"></div><i class="cad"></i><i class="lu"></i>`; if (!calm) e.animate([{ transform: 'translateY(-40px) scale(1.35) rotate(-5deg)', opacity: 0 }, { transform: 'scale(.93)', offset: .7 }, { transform: 'none' }], { duration: 300 }); }
       old.delete(String(m.u)); if (row.children[rang] !== e) row.insertBefore(e, row.children[rang] || null); rang++;
       const gm = R === V ? m : find(R, m.u), can = mine && p === 0 && !!gm && canAtk(R, gm); e.setAttribute('aria-label', `${d.n}, ${m.a} attaque, ${m.h} vie`);
       e.className = 'tok ' + kwList(m.k).join(' ') + (d.fam ? ' fam-' + d.fam : '') + (m.z ? ' gel' : '') + (d.l ? ' leg' : '') + (d.of ? ' gv' : '') + (can ? ' can' : '') + (sel?.a === m.u ? ' sel' : '') + (p === V.act && m.s && !can ? ' sick' : '');
@@ -2944,7 +2964,7 @@ function menuBox() {
 const FOE_LV = ['Flâneur', 'Solide', 'Redoutable'];
 async function launch(o) {
   ctx = { mode: o.mode, lvl: o.lvl, foeName: o.foeName || '', setup: o }; G = newGame({ ...o, seed: undefined, first: undefined }); log = []; busy = true; file = []; depart = true; sel = null; aiMulligan(G, 1); const g0 = G, cam = /dive|boss/.test(o.mode) ? null : Entree.prise(); stage(); preload([...(o.d0 || DECKS[o.h0]), ...(o.d1 || DECKS[o.h1])]); if (o.mode === 'dive') { show('<i></i>', 'veil'); await Plongee.intro(o); if (G !== g0) return; } if (o.mode === 'boss') { show('<i></i>', 'veil'); await Archipel.intro(o); if (G !== g0) return; }
-  show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); await Entree.va(cam, opt.fast); if (G !== g0) return; } const out = new Set(), H = G.P[0].hand;
+  show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); await Entree.va(cam, opt.fast); if (G !== g0) return; await new Promise(r => requestAnimationFrame(() => setTimeout(r))); if (G !== g0) return; } const out = new Set(), H = G.P[0].hand;
   const m = box('Main de départ', `${DefisUI.nomRegle(o)}<p>${G.first === 0 ? RULES[o.rule]?.eq ? 'Vous commencez, avec 1 perle de Réserve.' : 'Vous commencez.' : `Vous jouez en second, avec une carte${RULES[o.rule]?.eq ? '' : ' et 1 perle de Réserve'} en plus.`} Touchez les cartes à remplacer.</p><div class="trio">${H.map(c => `<button data-u="${c.u}">${card(c.id)}</button>`).join('')}</div>`, [['Garder', async () => { depart = false; mulligan(G, 0, [...out]); const g = G; render(clone(G)); say(1, 0); G.ev = []; begin(G); const ev = G.ev; G.ev = []; await playEv(ev); await suite(g); if (G !== g) return; busy = false; render(clone(G)); save(); next(); }, 'pri']]);
   m.querySelectorAll('.trio button').forEach((b, i) => Dos.tire(b, 200 + i * 130));
   m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { const u = +b.dataset.u; out.has(u) ? out.delete(u) : out.add(u); b.classList.toggle('sel'); m.querySelector('.btn').textContent = out.size ? `Remplacer ${out.size} carte${out.size > 1 ? 's' : ''}` : 'Garder'; sfx.click(); });
@@ -3004,7 +3024,7 @@ async function transfert() {
 const cap = (h, s) => `<button class="cap ${s ? 'on' : ''}" data-h="${h}"><div class="pic">${art('hero_' + h, h)}</div><div class="d"><h3>${HEROES[h].n}</h3><i>${HEROES[h].ti}</i>${HEROES[h].style}</div></button>`;
 const pick = store.get('pick', { h: 'recif', e: '', l: 1 });
 const myDeck = h => { const d = store.get('deck.' + h); return d && Arch.legal(col, d) && d.every(i => !C[i].sec || known(C[i])) ? d : DECKS[h]; };
-function choose() {
+function choose() { Son.prepare('plage');
   store.set('pick', pick); const y = $('#screen').scrollTop;
   show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Votre capitaine</h2></div><div class="pick">${Object.keys(HEROES).map(h => cap(h, h === pick.h)).join('')}</div><h3>Adversaire</h3><div class="seg" id="fo"><button data-v="" class="${pick.e ? '' : 'on'}">Au hasard</button>${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${pick.e === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div><h3>Niveau</h3><div class="seg" id="lv">${FOE_LV.map((l, i) => `<button data-v="${i}" class="${pick.l === i ? 'on' : ''}">${l}</button>`).join('')}</div><div class="act"><button class="btn pri" id="go">Descendre sur la plage</button></div></div>`, 'shade clair'); $('#screen').scrollTop = y;
   $$('.cap').forEach(b => b.onclick = () => { pick.h = b.dataset.h; choose(); }); $$('#fo button').forEach(b => b.onclick = () => { pick.e = b.dataset.v; choose(); }); $$('#lv button').forEach(b => b.onclick = () => { pick.l = +b.dataset.v; choose(); });
@@ -3082,7 +3102,7 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => ({ duel: !!G })); hot?.rea
 window.UI = { dkNet: () => { dk = { h: 'recif', c: '', r: '', q: '', p: 0 }; },
   bac: { ouvre() { store.bac = {}; this.col = structuredClone(col); }, mets(o) { Object.assign(store.bac, structuredClone(o)); }, collection(o) { const n = Object.assign(Arch.fresh(), o); Object.keys(col).forEach(k => delete col[k]); Object.assign(col, n); keepCol(); }, ferme() { const c = this.col; store.bac = null; this.col = null; if (c) { Object.keys(col).forEach(k => delete col[k]); Object.assign(col, c); syncCol(); } } }, pose, vie, conseilsVus: k => { seenT.push(...k); store.set('conseils', seenT); }, premiere: () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: 0, first1: 1 }),
   prise: { get G() { return G; }, set G(v) { G = v; if (!v) { busy = false; file = []; } }, copie: () => clone(G), remet(S) { G = S; G.ev = []; file = []; busy = false; sel = null; clearAim(); zoom(); render(clone(G)); }, pose(S, c) { ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); resume({ G: S, ctx: c, log: [] }); } },
-  jeu, rules, vibre, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
+  jeu, rules, vibre, get fige() { return fige(performance.now()); }, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
 window.__estran = { get G() { return G; }, get busy() { return busy; }, launch, doAct, think, sync: () => render(clone(G)) };
 }
 
@@ -3229,8 +3249,8 @@ const Faune = (() => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, S = Math.sin, rn = (a, b) => a + Math.random() * (b - a), im = {}, $ = s => document.querySelector(s);
   for (const k in FAUNE_IMG) { im[k] = new Image(); im[k].src = FAUNE_IMG[k]; }
   // Dessine k debout, pied en (x, y), hauteur h. sort : part visible (0 à 1). plie : courbure de base ; amp : ondulation, plus forte vers la pointe.
-  function dresse(c, k, x, y, h, t, { sort = 1, plie = 0, amp = .5, tour = 0, al = 1, dir = 1, v = 0 } = {}) {
-    const f = k === 'tentacule' && FX3.src(k, v), m = f ? f[0] : im[k]; if (!m.complete || !m.naturalWidth || sort <= 0) return; const N = 34, X = f ? f[1] : 0, Y = f ? f[2] : 0, W = f ? f[3] : m.naturalWidth, H = f ? f[4] : m.naturalHeight, w = h * W / H, d = h / N; let a = tour, px = x, py = y + h * (1 - sort);
+  function dresse(c, k, x, y, h, t, { sort = 1, plie = 0, amp = .5, tour = 0, al = 1, dir = 1, v = 0, N = 34, src } = {}) {
+    const f = k === 'tentacule' && FX3.src(k, v), m = f ? f[0] : src || im[k]; if (!src && (!m.complete || !m.naturalWidth) || sort <= 0) return; const X = f ? f[1] : 0, Y = f ? f[2] : 0, W = f ? f[3] : m.naturalWidth || m.width, H = f ? f[4] : m.naturalHeight || m.height, w = h * W / H, d = h / N; let a = tour, px = x, py = y + h * (1 - sort);
     c.save(); if (sort < 1) { c.beginPath(); c.rect(x - h * 1.5, y - h * 2, h * 3, h * 2 + 1); c.clip(); } c.globalAlpha = al;
     if (f) { const Q = []; let o = a, X = px, Y = py; for (let i = 0; i <= N; i++) { const u = i / N; Q.push([X, Y]); X += S(o) * d; Y -= Math.cos(o) * d; o += (plie * u * 2 + amp * S(t * 1.7 - u * 5.2) * (.25 + u * 1.5)) / N * 2.2; } FX3.ombreRuban(c, Q, w * .8, al, 9 + h * .07); c.globalAlpha = al; }
     for (let i = 0; i < N; i++) { const u = i / N, sy = H * (1 - (i + 1) / N); c.save(); c.translate(px, py); c.rotate(a); c.scale(dir, 1); c.drawImage(m, X, Y + Math.max(0, sy - 1), W, i ? H / N + 1 : H / N, -w / 2, -d - 1, w, d + 2.5); c.restore(); px += S(a) * d; py -= Math.cos(a) * d; a += (plie * u * 2 + amp * S(t * 1.7 - u * 5.2) * (.25 + u * 1.5)) / N * 2.2; }
@@ -3242,18 +3262,20 @@ const Faune = (() => {
   }
   /* ---------- le calque vivant, entre le décor et les cartes ---------- */
   const cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.id = 'faune'; cv.setAttribute('aria-hidden', 'true'); $('#sea').after(cv);
+  const petites = {}; function petite(n, h) { // l'algue à sa taille d'affichage
+    const m = im.algue, H = Math.min(m.naturalHeight, Math.round(h * k)); if (!H) return; const q = petites[n]; if (q?.height === H) return q; const c = document.createElement('canvas'); c.height = H; c.width = Math.max(1, Math.round(H * m.naturalWidth / m.naturalHeight)); c.getContext('2d').drawImage(m, 0, 0, c.width, H); return petites[n] = c; }
   let vus = [], prochain = 0, plein = false, W = 0, H = 0, k = 1, der = 0;
   function tick(t) {
-    if (calm || t - der < 30) return; der = t; const s = t / 1000, jeu = !$('#game').hidden, mer = jeu && Scene.mer, sous = Scene.spot && !Scene.spot.isle && !Scene.spot.ph && !Scene.spot.off;
-    if (W !== innerWidth || H !== innerHeight) { W = innerWidth; H = innerHeight; k = Math.min(1.5, devicePixelRatio || 1); cv.width = W * k; cv.height = H * k; }
+    if (calm || t - der < (vus.length || !$('#game').hidden ? 30 : 48) || UI.fige) return; der = t; const s = t / 1000, jeu = !$('#game').hidden, mer = jeu && Scene.mer, sous = Scene.spot && !Scene.spot.isle && !Scene.spot.ph && !Scene.spot.off;
+    const k1 = Math.min(jeu ? 1.5 : 1.1, devicePixelRatio || 1); if (W !== innerWidth || H !== innerHeight || k !== k1) { W = innerWidth; H = innerHeight; k = k1; cv.width = W * k; cv.height = H * k; }
     if (!mer) vus = vus.filter(v => v.k === 'm' && sous);
     if (mer && mer.front > .6 && s > prochain && vus.length < 2) { // marée haute : une bête passe, jamais deux fois au même endroit
       const g = Math.random() < .5 ? 0 : 1; if (prochain) vus.push(Math.random() < .55 ? { k: 't', t0: s, d: rn(6, 8.5), x: g ? W - rn(.02, .07) * W : rn(.02, .07) * W, y: H * rn(.5, .66), g, h: H * rn(.17, .24) } : { k: 'm', t0: s, d: 17, x: rn(.15, .85) * W, y: H * .72, vx: rn(-.012, .012) * W, h: H * rn(.12, .17) }); prochain = s + rn(5, 11);
     }
     if (sous && s > prochain && vus.length < 1) { if (prochain) vus.push({ k: 'm', t0: s, d: 26, x: rn(.1, .9) * W, y: H * 1.12, vx: rn(-.01, .01) * W, h: H * rn(.14, .22), sous: 1 }); prochain = s + rn(9, 18); }
     const vert = sous && Scene.spot.z === 1 && !jeu; if (!vus.length && !vert) { if (plein) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); plein = false; } return; }
-    plein = true; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H);
-    if (vert) for (let i = 0; i < 6; i++) { const g = i % 2, j = i >> 1; dresse(c, 'algue', (g ? W + 6 : -6) + (g ? -1 : 1) * j * Math.min(46, W * .075), H + 14, H * (.36 - j * .085), s * .55 + i * 1.7, { plie: g ? -.5 : .5, amp: .55, al: .85, dir: g ? -1 : 1 }); }
+    c.setTransform(k, 0, 0, k, 0, 0); const haut = vus.length || plein === 2 ? 0 : H * .55; c.clearRect(0, haut, W, H - haut); plein = vus.length ? 2 : 1;
+    if (vert) for (let i = 0; i < 6; i++) { const g = i % 2, j = i >> 1; dresse(c, 'algue', (g ? W + 6 : -6) + (g ? -1 : 1) * j * Math.min(46, W * .075), H + 14, H * (.36 - j * .085), s * .55 + i * 1.7, { plie: g ? -.5 : .5, amp: .55, al: .85, dir: g ? -1 : 1, N: 14, src: petite(j, H * (.36 - j * .085)) }); }
     vus = vus.filter(v => s - v.t0 < v.d); for (const v of vus) { const a = s - v.t0, q = a / v.d;
       if (v.k === 't') { const e = Math.min(1, a / 1.3) * Math.min(1, (v.d - a) / 1.1), sort = e * e * (3 - 2 * e) * (mer && mer.front < .5 ? Math.max(0, mer.front * 2 - .4) : 1), sg = v.g ? -1 : 1; dresse(c, 'tentacule', v.x, v.y, v.h, s * 1.25 + v.t0, { sort, plie: sg * (1.1 + .5 * S(s * .9)), amp: 1.15, tour: sg * .12, dir: sg, v: v.t0 * 7 });
         c.globalAlpha = .55 * sort; c.strokeStyle = '#eafaf4'; for (const o of [0, .5]) { const r = (s * .7 + o) % 1; c.lineWidth = 2.2 * (1 - r); c.beginPath(); c.ellipse(v.x, v.y, v.h * (.14 + r * .22), v.h * (.05 + r * .08), 0, 0, 7); c.stroke(); } const f = c.createRadialGradient(v.x, v.y, 0, v.x, v.y, v.h * .2); f.addColorStop(0, '#f4fffb'); f.addColorStop(1, '#f4fffb00'); c.save(); c.translate(0, v.y * .7); c.scale(1, .3); c.fillStyle = f; c.globalAlpha = .75 * sort; c.beginPath(); c.arc(v.x, v.y, v.h * .2, 0, 7); c.fill(); c.restore(); c.globalAlpha = 1;
@@ -3736,7 +3758,8 @@ void main(){
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; }); cv.addEventListener('webglcontextrestored', () => { lost = false; init(); if (geo) envoyer(); });
 
   /* ---------- relief : une grille de hauteurs, faite une fois par carte ---------- */
-  const hs = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const memo = new Float64Array(1 << 18), cles = new Float64Array(1 << 18).fill(NaN);
+  const hs = (x, y) => { const c = x * 65536 + y, i = (x & 511) << 9 | y & 511; if (cles[i] === c) return memo[i]; const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; cles[i] = c; return memo[i] = v - Math.floor(v); };
   const ns = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hs(i, j) * (1 - u) + hs(i + 1, j) * u) * (1 - v) + (hs(i, j + 1) * (1 - u) + hs(i + 1, j + 1) * u) * v; };
   const fbm = (x, y) => ns(x, y) * .5 + ns(x * 2.03 + 7, y * 2.03) * .27 + ns(x * 4.1, y * 4.1 + 3) * .15 + ns(x * 8.2 + 1, y * 8.2) * .08;
   function relief(g) { // g : { W, H, s, terres: [x, y, rayon, sommet, étirement, angle], bancs: [...] }
@@ -3808,7 +3831,7 @@ const Traversee = (() => {
   const MAREE = [['Marée basse', 'Les raz se calment, les bancs de sable affleurent.'], ['Marée haute', 'Les bancs de sable sont couverts, les raz tourbillonnent.']];
   const plus = () => r.plus ? `Prochain adversaire : ${r.plus > 0 ? '+' : '−'}${Math.abs(r.plus)} PV.` : '';
   function carte() {
-    const id = ++gen, g = lieux(), M = r.map, R = CarteR.routes(r), o = Object.fromEntries(R.map(x => [x.k, x])), P = g.P; pos = g; Scene.set({ z: 1, off: 1 }); Son.play('accueil'); const y0 = $('.mer') ? $('#screen').scrollTop : -1, cote = Math.max(44, 48 * Math.min(g.s, 1.35));
+    const id = ++gen, g = lieux(), M = r.map, R = CarteR.routes(r), o = Object.fromEntries(R.map(x => [x.k, x])), P = g.P; pos = g; Scene.set({ z: 1, off: 1 }); Son.prepare('plage'); Son.play('accueil'); const y0 = $('.mer') ? $('#screen').scrollTop : -1, cote = Math.max(44, 48 * Math.min(g.s, 1.35));
     show(`<div class="mer ${g.vert ? 'haute' : ''}" style="height:${g.H}px;--e:${cote}px"><svg class="cap-r" viewBox="0 0 ${g.W} ${g.H}" aria-hidden="true">${g.L.map(l => { const c = l.a === r.at && o[l.b] ? o[l.b].ok ? 'ouv' : 'fer' : r.faits.includes(l.a) && (r.faits.includes(l.b) || l.b === r.at) && Math.abs(M[l.b].r - M[l.a].r) === 1 ? 'fait' : M[l.a].r < M[r.at].r || M[l.a].r === M[r.at].r && l.a !== r.at ? 'loin' : ''; return `<path class="om" d="${l.d}"/><path class="${c}" data-l="${l.a}>${l.b}" d="${l.d}"/>`; }).join('')}</svg>${g.L.filter(l => l.p !== 'c').map(l => { const ok = CarteR.passe(r, l.p); return `<button class="pas-m p-${l.p} ${ok ? 'ok' : ''} ${M[l.a].r < M[r.at].r ? 'loin' : ''}" data-p="${l.p}" style="left:${l.mi[0]}px;top:${l.mi[1]}px" aria-label="${l.p === 'h' ? 'Banc de sable, à passer à marée haute' : 'Raz, à passer à marée basse'} : ${ok ? 'ouvert' : 'fermé'}"></button>`; }).join('')}${Object.keys(M).filter(k => k !== 'port').map(k => { const n = M[k], a = CarteR.lutte(n) && CarteR.adversaire(r, k), e = o[k], fait = r.faits.includes(k); return `<button class="esc ${n.t} ${e ? e.ok ? 'ouv' : 'fer' : ''} ${fait ? 'fait' : ''} ${!fait && !e && n.r <= M[r.at].r && k !== r.at ? 'loin' : ''}" data-k="${k}" style="left:${P[k][0]}px;top:${P[k][1]}px" aria-label="${CarteR.nom(n)}, ${GENRE[n.t]}${e ? e.ok ? ', route ouverte' : ', route fermée' : ''}">${a ? pic(a.art, a.h) : ICONE[n.t]}</button>`; }).join('')}<div class="nav" style="left:${P[r.at][0]}px;top:${P[r.at][1]}px">${NAVIRE(r.h)}</div></div>
 <div class="top mer-h"><button class="btn sm" id="bk">Retour</button><h2>Traversée ${/^[AEIOUYÉÈH]/.test(HEROES[r.h].n) ? 'd’' : 'de '}${HEROES[r.h].n}</h2></div>
 <div class="mer-b"><div class="mar m${r.mer}"><i aria-hidden="true"></i><div><b>${MAREE[r.mer][0]}</b><span>${r.pend ? 'Le navire est à quai.' : r.pilote ? 'Vous connaissez la passe : toutes les routes sont ouvertes.' : MAREE[r.mer][1]} ${plus()}</span></div></div><div class="btns">${r.pend ? `<button class="btn pri" id="go">${r.pend.perdu ? 'Retenter' : 'Accoster'}</button>` : `<button class="btn" id="at" ${r.nuit || r.pilote ? 'disabled' : ''}>Attendre la marée</button>`}<button class="btn" id="ca">La cale</button></div></div>`, 'mer-e');
