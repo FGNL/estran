@@ -624,3 +624,13 @@ body:has(.lec.efface) #zoom{opacity:1}
 .regle,.engs button{background:linear-gradient(#0a1a20b0,#050d12c8) padding-box,var(--wood);border-image:var(--pan) 74 122/26px 43px/4px stretch}
 #game.enigme #swap svg{width:62%;height:62%}#game.enigme #k1,#game.enigme .backs{visibility:hidden}
 @media(max-width:700px){.mtr.quatre,.defis .mtr.deux{max-width:none;grid-template-columns:1fr;margin:0}.engs{grid-template-columns:1fr;gap:8px}}
+
+/* ---------- descriptif des boutons ronds, paramètres ---------- */
+#pow,#swap{-webkit-touch-callout:none}
+#zoom .pib{display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,#2f6a72,#0a2226 72%)}#zoom .pib .v3{--iv:5.6em;margin:0 auto 1.2em}
+.param .btns{grid-template-columns:1fr 1fr;gap:9px}.param .btns .btn{min-height:52px;font-size:17px;padding-inline:4px}.param .btns .fin,.param .btns .rz:nth-child(odd){grid-column:1/-1}.param .vol input{height:38px}
+body:has(#zoom:not([hidden]) .pib) .say{opacity:0}
+.btn.rz{filter:grayscale(.55) brightness(.82) drop-shadow(0 5px 6px #0008)}
+.duo #vo{font-size:min(1em,17px)}
+@media(max-height:500px){#zoom:not([hidden]):has(.pib){display:flex;gap:10px;align-items:flex-start}#zoom:has(.pib) .gl{margin:0}.param{gap:4px}.param .vol{max-width:none}.param .vol input{height:28px}.param .btns{grid-template-columns:repeat(4,1fr)}.param .btns .btn{min-height:42px;font-size:15px}.param .btns .rz{grid-column:span 2!important}.param .btns .fin{grid-column:auto}}
+@media(max-width:400px) and (max-height:700px){.param{gap:5px}.param .vol input{height:32px}.param .btns{gap:6px}.param .btns .btn{min-height:46px;font-size:15px;line-height:1}}

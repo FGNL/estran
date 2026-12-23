@@ -2505,14 +2505,21 @@ function gloss(id, m) {
   if (m?.z) L.push(['Gelée', GLOSS['Gèle']]); if (m?.x) L.push(['Tue', 'Ses effets ont été retirés.']);
   return `<div class="gl">${L.map(([a, b]) => `<div><b>${a}</b> : ${b}</div>`).join('')}</div>`;
 }
+function infoBouton(k) { // carte de sort dessinée à partir du bouton : ce qu'il fait, ce qu'il coûte, pourquoi il attend
+  const q = V.P[0], S = G || V, h = HEROES[q.hero], pow = k === 'pow', c = pow ? pcost(V, 0) : q.rel.includes('boussole') ? 0 : 1, [n, t] = pow ? q.up ? h.p2 : h.p1 : ['Repêcher', 'Glissez ici une carte de votre main : elle va sous la pioche et vous en tirez une autre.'], a = S.P[0], per = n => `${n} perle${n > 1 ? 's' : ''}`;
+  const etat = V.act !== 0 ? 'Attendez votre tour.' : (pow ? a.used : a.sw) ? 'Déjà utilisé ce tour-ci.' : (pow ? a.mana : a.mana + a.res) < c ? `Il vous faut ${per(c)}.` : (pow ? canPow(S, 0) : canSwap(S, 0)) ? `Prêt, pour ${c ? per(c) : '0 perle'}.` : pow ? 'Pas de cible, ou plage pleine.' : 'Votre pioche est vide.';
+  const L = [['Une fois par tour', etat]]; if (pow && h.p2 && h.goal) L.push(q.up ? ['Éveil', 'accompli, le pouvoir est à sa pleine force.'] : ['Éveil', `${h.qt} (${Math.min(q.q, h.goal)}/${h.goal}). Le pouvoir devient ${h.p2[0]} : ${h.p2[1]}`]); if (!pow) L.push(['Réserve', 'elle peut payer cette perle.']);
+  return `<div class="card so f-${q.hero}"><div class="pic pib">${pow ? PI[q.hero] : hook}</div><div class="co">${c}</div><div class="nm"><span>${n}</span></div><div class="tx"><p${t.length > 62 ? ' class="lng"' : ''}>${t}</p></div></div><div class="gl">${L.map(([a, b]) => `<div><b>${a}</b> : ${b}</div>`).join('')}</div>`;
+}
 function zoom(id, e, m) {
   const z = $('#zoom'); if (!id) { z.hidden = true; return; }
-  z.innerHTML = card(id) + gloss(id, m); z.hidden = false; Relief.scan(); const r = e.getBoundingClientRect(), w = z.offsetWidth, h = z.offsetHeight;
+  z.innerHTML = id === 'pow' || id === 'swap' ? infoBouton(id) : card(id) + gloss(id, m); z.hidden = false; Relief.scan(); const r = e.getBoundingClientRect(), w = z.offsetWidth, h = z.offsetHeight;
   z.style.left = Math.max(12, Math.min(W - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
   const up = r.top - h - 14, dn = r.bottom + 14; z.style.top = Math.max(12, up > 8 ? up : dn + h < H ? dn : 12) + 'px';
 }
 
 /* ---------- rendu du plateau ---------- */
+const neufHTML = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
 const E = t => isHero(t) ? $('#' + t) : $(`.tok[data-u="${t}"]`);
 const moonIcon = t => v3(t ? 0 : 1);
 const face = (h, p) => ctx?.mode === 'dive' && (!p || h === 'reflet') ? art('suit_' + ctx.setup.h0, ctx.setup.h0) : art('hero_' + h, h); // en plongée, le capitaine porte son scaphandre
@@ -2553,8 +2560,8 @@ function render(v) {
   old.forEach(e => e.remove()); layHand();
   $('#tide').innerHTML = moonIcon(V.tide) + `<span><b>${V.tide ? 'Haute' : 'Basse'}</b>${ctx.mode === 'enigme' ? 'ne bouge pas seule' : V.tl > 1 ? 'encore 2 manches' : 'change bientôt'}</span>`;
   const q = V.P[0], h = HEROES[q.hero], pw = $('#pow'), sw = $('#swap'), cp = mine && !R.pend && canPow(R, 0), cs = mine && !R.pend && canSwap(R, 0);
-  pw.className = cp ? 'on' : ''; pw.innerHTML = `<em>${pcost(V, 0)}</em>${PI[q.hero]}`; pw.style.color = h.col; pw.setAttribute('aria-label', 'Pouvoir : ' + (q.up ? h.p2 : h.p1)[0]);
-  sw.className = cs ? 'on' : ''; sw.innerHTML = `<em>${q.rel.includes('boussole') ? 0 : 1}</em>${hook}`; sw.setAttribute('aria-label', 'Repêcher une carte'); if (ctx.mode === 'enigme') { sw.className = mine ? 'on' : ''; sw.innerHTML = RECUL; sw.setAttribute('aria-label', 'Annuler le dernier coup'); $('#k0').textContent = '?'; $('#k0').setAttribute('aria-label', 'Indice'); } else $('#k0').removeAttribute('aria-label');
+  pw.className = cp ? 'on' : ''; neufHTML(pw, `<em>${pcost(V, 0)}</em>${PI[q.hero]}`); pw.style.color = h.col; pw.setAttribute('aria-label', 'Pouvoir : ' + (q.up ? h.p2 : h.p1)[0]);
+  sw.className = cs ? 'on' : ''; neufHTML(sw, `<em>${q.rel.includes('boussole') ? 0 : 1}</em>${hook}`); sw.setAttribute('aria-label', 'Repêcher une carte'); if (ctx.mode === 'enigme') { sw.className = mine ? 'on' : ''; neufHTML(sw, RECUL); sw.setAttribute('aria-label', 'Annuler le dernier coup'); $('#k0').textContent = '?'; $('#k0').setAttribute('aria-label', 'Indice'); } else $('#k0').removeAttribute('aria-label');
   const left = mine && (cp || R.P[0].hand.some(c => canPlay(R, 0, c)) || attackers(R, 0).length); $('#end').className = mine ? left ? 'go' : 'done' : ''; $('#end').textContent = V.act === 0 ? 'Fin du tour' : 'Adversaire';
   $('#hint').textContent = coach(mine, cp); $('#combo').hidden = !V.P[0].echo; if (V.P[0].echo) drawCombo(V.P[0]);
   Son.tide = V.tide; if (V.win == null) { const a = V.P[0], b = V.P[1], th = V.P[1].board.reduce((s, m) => s + m.a, 0); Son.tense(.12 + .34 * (1 - Math.max(0, a.hp) / a.max) + .3 * (1 - Math.max(0, b.hp) / b.max) + Math.min(.25, th / 40) + Math.min(.3, a.echo * a.mult / 160) + V.T * .008); if (ctx.mode === 'dive' && a.hp > 0 && a.hp <= 8 && V.act === 0 && !busy) sfx.heart(); }
@@ -2768,6 +2775,18 @@ function up(ev) {
   }
   tap(d.e, s); layHand();
 }
+/* Appui long sur les deux boutons ronds : leur descriptif reste tant que le doigt est posé, et le relâcher ne déclenche rien. */
+const aide = e => e.id !== 'swap' || ctx?.mode !== 'enigme'; // dans une énigme, ce bouton annule le dernier coup
+let appui = null, muet = 0;
+const lache = ev => { const a = appui; if (!a) return; clearTimeout(a.t); appui = null; if (!a.vu) return; zoom(); if (ev?.type === 'pointerup') muet = ev.timeStamp; if (drag && !drag.moved) { drag = null; clearAim(); if (V) render(V); } };
+addEventListener('pointerdown', ev => {
+  lache(); const e = ev.button > 0 ? null : ev.target.closest?.('#pow,#swap'); if (!e || !V || !$('#modal').hidden || !aide(e)) return;
+  const a = appui = { e, x: ev.clientX, y: ev.clientY, vu: 0 }; a.t = setTimeout(() => { if (appui !== a || drag?.moved || $('#game').hidden) return; a.vu = 1; zoom(e.id, e); vibre(8); }, 280);
+}, true);
+addEventListener('pointermove', ev => { const a = appui; if (!a) return; const d = Math.hypot(ev.clientX - a.x, ev.clientY - a.y); if (d > (a.vu ? 40 : 14) || drag?.moved && d > 11) { clearTimeout(a.t); appui = null; if (a.vu) { zoom(); muet = ev.timeStamp + 6e4; addEventListener('pointerup', e => { muet = e.timeStamp; }, { once: true, capture: true }); } } }, true);
+addEventListener('pointerup', lache, true); addEventListener('pointercancel', lache, true);
+addEventListener('click', ev => { if (muet && ev.timeStamp - muet < 350 && ev.target.closest?.('#pow,#swap')) { ev.stopPropagation(); ev.preventDefault(); } muet = 0; }, true);
+$('#game').addEventListener('contextmenu', ev => { if (ev.target.closest('#pow,#swap,.hc,.tok')) ev.preventDefault(); });
 addEventListener('pointerup', up); addEventListener('pointercancel', up);
 function tap(e, s) {
   const t = e.dataset.u && e.classList.contains('tok') ? +e.dataset.u : e.classList.contains('hero') ? e.id : null;
@@ -2779,7 +2798,7 @@ function tap(e, s) {
   if (e.classList.contains('hero')) return heroBox(+e.id[1]); if (t != null) { const m = find(V, t); m && zoom(m.id, e, m); }
 }
 $('#game').addEventListener('click', ev => { if (ev.target.closest('.tok,.hc,.hero,button') || presCarte(ev)) return; if (sel && !sel.need && sel.u != null && ready()) return void doAct(toA(sel)); sel = null; clearAim(); zoom(); if (V && !busy) render(V); });
-$('#game').addEventListener('pointerover', ev => { if (ev.pointerType !== 'mouse' || drag || sel || busy) return; const e = ev.target.closest('.hc,.tok'); if (!e) return zoom(); const u = +e.dataset.u; if (e.classList.contains('hc')) zoom(V.P[0].hand.find(c => c.u === u)?.id, e); else { const m = find(V, u); m && zoom(m.id, e, m); } });
+$('#game').addEventListener('pointerover', ev => { if (ev.pointerType !== 'mouse' || drag || sel || busy) return; const e = ev.target.closest('.hc,.tok,#pow,#swap'); if (!e) return zoom(); if (e.id) return aide(e) ? zoom(e.id, e) : zoom(); const u = +e.dataset.u; if (e.classList.contains('hc')) zoom(V.P[0].hand.find(c => c.u === u)?.id, e); else { const m = find(V, u); m && zoom(m.id, e, m); } });
 $('#game').addEventListener('pointerleave', ev => { if (!sel && ev.pointerType === 'mouse') zoom(); });
 $('#end').onclick = () => { if (ready()) { sfx.click(); doAct({ t: 'end' }); } };
 $('#swap').onclick = () => { if (ctx.mode === 'enigme') return DefisUI.annule(); if (!ready() || !canSwap(G, 0)) return swapBox(); sel = sel?.swap ? null : { swap: 1 }; clearAim(); render(V); };
@@ -2806,8 +2825,19 @@ function flotteurs(svg) { // les routes des cartes : une file de flotteurs posé
     const T = S[60], m = Math.max(1, Math.round((T - 72) / 17)); for (let k = 0, i = 0; k <= m; k++) { const s = 36 + (T - 72) * k / m; while (i < 60 && S[i] < s) i++; h += `<i class="${p.getAttribute('class') || ''}" style="left:${Z[i][0] / kx / v.width * 100}%;top:${Z[i][1] / ky / v.height * 100}%;--i:${k}"></i>`; } });
   d.className = 'flots'; d.setAttribute('aria-hidden', 'true'); d.innerHTML = h; svg.after(d);
 }
-function volBox(back) {
-  const m = box('Volume', [['vm', 'Musique'], ['vs', 'Bruitages'], ['va', 'Ambiance']].map(([k, l]) => `<label class="vol"><span>${l}</span><input type="range" style="--v:${opt[k]}" min="0" max="100" value="${opt[k] * 100 | 0}" data-k="${k}"><output>${opt[k] * 100 | 0}</output></label>`).join(''), [['Terminé', back || null, 'pri'], ['Crédits', () => credits(() => volBox(back))]]);
+const reglettes = () => [['vm', 'Musique'], ['vs', 'Bruitages'], ['va', 'Ambiance']].map(([k, l]) => `<label class="vol"><span>${l}</span><input type="range" style="--v:${opt[k]}" min="0" max="100" value="${opt[k] * 100 | 0}" data-k="${k}"><output>${opt[k] * 100 | 0}</output></label>`).join('');
+const volBox = back => glisse(box('Volume', reglettes(), [['Terminé', back || null, 'pri'], ['Crédits', () => credits(() => volBox(back))]]));
+function params() { // réglages de l'accueil
+  const tg = (k, l) => [`${l} : ${opt[k] ? 'oui' : 'non'}`, () => { opt[k] ^= 1; store.set('opt', opt); params(); }];
+  const m = box('Paramètres', reglettes(), [['Dos de cartes', () => Dos.menu(home)], tg('fast', 'Vitesse rapide'), ...(navigator.vibrate || inter ? [tg('vib', 'Vibrations')] : []), ['Transférer', transfert], ['Crédits', () => credits(params)], ['Réinitialiser le jeu', razBox, 'rz'], ['Terminé', null, 'pri fin']]);
+  glisse(m); m.firstChild.classList.add('param');
+}
+const razBox = () => box('Réinitialiser le jeu ?', '<p>Tout repart du tout début : votre collection, vos decks, vos casiers, vos victoires et vos parties en cours seront effacés de cet appareil.</p><p>Seuls le volume et les vibrations sont gardés.</p>', [['Garder ma partie', params, 'pri'], ['Continuer', () => box('Tout effacer ?', '<p><b>C’est définitif.</b> Une progression effacée ne peut pas être récupérée.</p>', [['Tout effacer', raz, 'rz'], ['Annuler', params, 'pri']])]]);
+function raz() {
+  G = null; const garde = Object.fromEntries(['vm', 'vs', 'va', 'vib', 'snd', 'mus', 'calme'].filter(k => opt[k] != null).map(k => [k, opt[k]]));
+  try { Object.keys(localStorage).filter(k => k.startsWith('estran.')).forEach(k => localStorage.removeItem(k)); } catch {} store.set('opt', garde); location.reload();
+}
+function glisse(m) {
   m.querySelectorAll('input').forEach(i => { i.oninput = () => { opt[i.dataset.k] = i.value / 100; i.style.setProperty('--v', i.value / 100); i.nextElementSibling.textContent = i.value; Son.vol(opt.vm, opt.vs, opt.va); store.set('opt', opt); }; i.onchange = () => i.dataset.k === 'vs' && sfx.buff(); });
 }
 function menuBox() {
@@ -2847,8 +2877,8 @@ function show(html, cls = '') { if (html && window.UI && typeof Tuto === 'object
 const on = (id, f) => { $('#' + id).onclick = () => { sfx.click(); f(); }; };
 function home() {
   Scene.set(null); Son.play('accueil'); const st = store.get('stats', { w: 0, n: 0 }), run = store.get('run'), d = store.get('duel'), nw = !st.n && !d && !run && !store.get('phare')?.n;
-  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map((c, i) => `<span style="animation-delay:${-i * .45}s">${c}</span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div><div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas ? `<em class="pas">${col.cas}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="df">Défis</button><button class="btn" id="rg">Règles</button></div></div><div class="pied">${st.n ? `<p>${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}<button class="lnk" id="dc">Dos de cartes</button>${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="vo">Volume</button><button class="lnk" id="tr">Transférer ma progression</button></div></div>`);
-  if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('pl', () => Tuto.porte('plongee', () => Plongee.phare())); on('vo', () => volBox()); on('df', () => (Tuto.porte || ((_, f) => f()))('defis', () => DefisUI.ecran())); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Tuto.porte('archipel', () => Archipel.map())); on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('ru', () => Tuto.porte('traversee', runHome)); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules()); on('tr', transfert); on('dc', () => Dos.menu(home));
+  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map((c, i) => `<span style="animation-delay:${-i * .45}s">${c}</span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div><div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas ? `<em class="pas">${col.cas}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="df">Défis</button><button class="btn" id="vo">Paramètres</button></div></div><div class="pied">${st.n ? `<p>${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="rg">Règles</button></div></div>`);
+  if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('pl', () => Tuto.porte('plongee', () => Plongee.phare())); on('vo', params); on('df', () => (Tuto.porte || ((_, f) => f()))('defis', () => DefisUI.ecran())); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Tuto.porte('archipel', () => Archipel.map())); on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('ru', () => Tuto.porte('traversee', runHome)); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules());
 }
 /* Progression : un code à copier d'une adresse du jeu à l'autre. Préfixe E1z = compressé, E1j = simple. */
 const passe = async (b, F) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new F('deflate-raw'))).arrayBuffer());
