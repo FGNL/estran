@@ -2320,7 +2320,7 @@ function size() { W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixel
 function shore(y, amp, t, k) { sc.beginPath(); for (let x = -10; x <= W + 10; x += 14) { const v = y + Math.sin(x * .011 + k) * amp + Math.sin(x * .027 + k * 2 + t * .0009) * amp * .42 + Math.sin(t * .0012 + k) * 5; x < 0 ? sc.moveTo(x, v) : sc.lineTo(x, v); } }
 function drawSea(t) {
   const goal = V && !$('#game').hidden ? V.tide : .35; tideA += (goal - tideA) * (glOn ? .028 : .035);
-  if (glOn) { const k = (t - surgeT) / 1900; Scene.draw(t, tideA, $('#game').hidden, k > 0 && k < 1 ? k : 0, $('#game').hidden ? [] : $$('.tok').map(e => e.getBoundingClientRect())); return; }
+  if (glOn) { const k = (t - surgeT) / 1900; Scene.draw(t, tideA, $('#game').hidden, k > 0 && k < 1 ? k : 0, $('#game').hidden ? [] : $$('#game:not(.coule0) #b0 .tok, #game:not(.coule1) #b1 .tok').map(e => e.getBoundingClientRect())); return; }
   const mix = (a, b) => `rgb(${a.map((v, i) => v + (b[i] - v) * tideA | 0)})`, g = sc.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, mix([18, 98, 110], [10, 48, 92])); g.addColorStop(.5, mix([44, 158, 158], [22, 98, 142])); g.addColorStop(1, mix([14, 84, 98], [9, 42, 82]));
   sc.fillStyle = g; sc.fillRect(0, 0, W, H);
@@ -2531,7 +2531,7 @@ function hero(p) {
   $('#k' + p).textContent = q.deck.length;
 }
 function render(v) {
-  V = v; const mine = V.act === 0 && (!busy || libre()) && V.win == null, R = busy && mine ? G : V; hero(0); hero(1);
+  V = v; const mine = V.act === 0 && (!busy || libre()) && V.win == null, R = busy && mine ? G : V; if (V.win == null) $('#game').classList.remove('coule0', 'coule1'); hero(0); hero(1);
   $('#backs').innerHTML = '<i></i>'.repeat(V.P[1].hand.length);
   for (const p of [0, 1]) {
     const row = $('#b' + p), old = new Map([...row.children].map(e => [e.dataset.u, e])), pos = new Map([...old].map(([u, e]) => [u, e.getBoundingClientRect().left]));
@@ -2674,7 +2674,8 @@ async function playEv(L) {
       case 'swap': sfx.card(); render(e.v); log.push(`${who(e.p)} : carte repêchée`); await sleep(150); break;
       case 'fatigue': log.push(`${who(e.p)} : pioche vide`); await banner(`Pioche vide : ${e.n}`, '#5b1a1a', 600); break;
       case 'full': if (e.p === 0) await banner('Main pleine', '#48666c', 500); break;
-      case 'win': { render(e.v); Son.hush(1); setTimeout(() => Son.hush(0), 2600); if (e.w < 2) { vie(e.w, 'gagne'); vie(1 - e.w, 'perd'); spoke = 0; talk(1 - e.w, 'lose'); const l = $('#h' + (1 - e.w)), c = ctr(l); flash('#fff', 30); rays(c.x, c.y, '#fff3dc', 420, 80); shatter(l); ring(c.x, c.y, '#f0573c', 300); burst(c.x, c.y, ['#f0573c', '#ffcf5a', '#fff'], 80, 15); shake(18); sfx.die(); l.style.visibility = 'hidden'; await sleep(1100); l.style.visibility = ''; $$('.say').forEach(x => x.remove()); spoke = 0; talk(e.w, 'win'); await sleep(900); } break; }
+      case 'win': { render(e.v); Son.hush(1); setTimeout(() => Son.hush(0), 2600); const KO = e.w < 2 ? [1 - e.w] : [0, 1], g = G; KO.forEach(p => vie(p, 'perd')); if (e.w < 2) { vie(e.w, 'gagne'); $$('.say').forEach(x => x.remove()); spoke = 0; talk(1 - e.w, 'lose'); await sleep(620); }
+        await Promise.all(KO.map(p => Naufrage.coule(p, e.w < 2 && FXC[HEROES[V.P[e.w].hero].f || V.P[e.w].hero] || FXC.n, opt.fast))); if (G !== g) return; $$('.say').forEach(x => x.remove()); if (e.w < 2) { spoke = 0; talk(e.w, 'win'); await sleep(900); } break; }
       default: render(e.v);
     }
   }
@@ -2861,6 +2862,7 @@ function resume(s = store.get('duel')) { if (!s) return home(); G = s.G; ctx = s
 // Décor et musique du combat en cours
 function stage() { const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
 function finish() {
+  $('#game').classList.add(...(G.win === 2 ? ['coule0', 'coule1'] : ['coule' + (1 - G.win)])); // le vaincu ne revient pas derrière le résultat, même après un abandon
   if (ctx.mode === 'lecon') { const w = G.win === 0; G = null; busy = false; zoom(); clearAim(); return Tuto.fin(w); }
   store.set('duel', null); zoom(); clearAim(); const w = G.win === 0; if (ctx.mode === 'dive') { const q = G.P[0], T = G.T; G = null; busy = false; return Plongee.end(w, q, T, ctx.setup); }
   if (ctx.mode === 'boss') { const T = G.T, left = G.P[0].hp; G = null; busy = false; return Archipel.end(w, ctx.setup, T, left); }
@@ -3039,6 +3041,91 @@ const Dos = (() => {
     }; });
   }
   pose(); return { menu, tire, adverse, mien, L };
+})();
+
+;
+// ESTRAN, défaite d'un capitaine : son portrait se fêle, la lumière passe par les fentes, il éclate, puis un tourbillon avale les morceaux.
+// Naufrage.coule(p, couleurs, rapide) : p = 0 (vous) ou 1 (en face). La promesse se termine quand la mer s'est refermée.
+const Naufrage = (() => {
+  const S = Math.sin, C = Math.cos, lim = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = k => k * k * (3 - 2 * k), sort = k => 1 - (1 - k) ** 3, rn = (a, b) => a + Math.random() * (b - a);
+  const image = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; setTimeout(() => r(null), 600); });
+
+  // le portrait et son cadre, réunis en une seule image de w x h pixels, marge comprise
+  async function photo(e, m, q) {
+    const r = e.getBoundingClientRect(), w = r.width + m * 2, h = r.height + m * 2, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w * q; c.height = h * q; x.scale(q, q);
+    const pic = e.querySelector('.pic'), b = pic.getBoundingClientRect(), im = pic.querySelector('img'), L = b.left - r.left + m, T = b.top - r.top + m, W = b.width, H = b.height;
+    x.save(); x.beginPath(); x.moveTo(L, T + H * .48); x.bezierCurveTo(L, T - H * .06, L + W, T - H * .06, L + W, T + H * .48); x.lineTo(L + W, T + H * .92); x.quadraticCurveTo(L + W, T + H, L + W * .92, T + H); x.lineTo(L + W * .08, T + H); x.quadraticCurveTo(L, T + H, L, T + H * .92); x.closePath(); x.clip();
+    x.fillStyle = '#123038'; x.fillRect(L, T, W, H);
+    if (im?.complete && im.naturalWidth) { const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * 1.04, a = im.naturalWidth * k, d = im.naturalHeight * k; if (e.classList.contains('inv')) { x.translate(L * 2 + W, 0); x.scale(-1, 1); x.filter = 'invert(1) hue-rotate(170deg)'; } x.drawImage(im, L + (W - a) / 2, T + (H - d) * .3, a, d); }
+    x.restore();
+    const s = getComputedStyle(e, '::after'), u = /url\("?(.*?)"?\)/.exec(s.backgroundImage), cadre = u && await image(u[1]);
+    if (cadre) x.drawImage(cadre, m - r.width * .04, m - r.height * .06, r.width * 1.08, r.height * 1.09);
+    return { c, w, h, x: r.left - m, y: r.top - m, r };
+  }
+
+  // découpe en morceaux irréguliers, plus petits près de l'impact (cellules de Voronoï)
+  function morceaux(w, h, n) {
+    const ix = w * rn(.42, .58), iy = h * rn(.4, .56), G = []; for (let i = 0; i < n; i++) { const a = i * 2.4 + rn(-.3, .3), d = Math.pow((i + .6) / n, .72); G.push([ix + C(a) * d * w * .62, iy + S(a) * d * h * .62]); }
+    return { ix, iy, L: G.map((g, i) => { let P = [[0, 0], [w, 0], [w, h], [0, h]];
+      G.forEach((o, j) => { if (i === j || !P.length) return; const mx = (g[0] + o[0]) / 2, my = (g[1] + o[1]) / 2, nx = o[0] - g[0], ny = o[1] - g[1], f = p => (p[0] - mx) * nx + (p[1] - my) * ny, R = []; P.forEach((p, k) => { const z = P[(k + 1) % P.length], A = f(p), B = f(z); if (A <= 0) R.push(p); if (A < 0 !== B < 0 && A !== B) { const t = A / (A - B); R.push([p[0] + (z[0] - p[0]) * t, p[1] + (z[1] - p[1]) * t]); } }); P = R; });
+      return P; }).filter(P => P.length > 2) };
+  }
+  const trace = (x, P) => { x.beginPath(); P.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); };
+
+  // un morceau, épais comme de la nacre : face peinte à tranche claire, dos de bois, et sa silhouette pour l'ombre
+  function eclat(ph, P, q) {
+    const X = P.map(p => p[0]), Y = P.map(p => p[1]), x0 = Math.min(...X) - 2, y0 = Math.min(...Y) - 2, w = Math.max(...X) - x0 + 2, h = Math.max(...Y) - y0 + 2, Q = P.map(p => [p[0] - x0, p[1] - y0]);
+    const toile = f => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = Math.ceil(w * q); c.height = Math.ceil(h * q); x.scale(q, q); trace(x, Q); x.clip(); f(x); return c; };
+    const bord = x => { x.lineWidth = 2.4; x.save(); x.translate(1, 1); trace(x, Q); x.strokeStyle = '#fff3d0c0'; x.stroke(); x.restore(); x.save(); x.translate(-1, -1); trace(x, Q); x.strokeStyle = '#1a0d05b0'; x.stroke(); x.restore(); };
+    const peint = x => x.drawImage(ph.c, -x0, -y0, ph.w, ph.h), face = toile(x => { peint(x); x.globalCompositeOperation = 'source-atop'; bord(x); });
+    const dos = toile(x => { peint(x); x.globalCompositeOperation = 'source-in'; const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#7a4a26'); g.addColorStop(.5, '#4a2a14'); g.addColorStop(1, '#2c180b'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'source-atop'; bord(x); });
+    const nuit = toile(x => { peint(x); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#04141a'; x.fillRect(0, 0, w, h); });
+    return { face, dos, nuit, w, h, cx: x0 + w / 2, cy: y0 + h / 2 };
+  }
+
+  async function coule(p, cs = ['#fff3dc', '#ffcf5a'], vite = false) {
+    const fx = UI.fx, fc = fx.fc, e = UI.$('#h' + p), jeu = UI.$('#game'), fini = () => jeu.classList.add('coule' + p), q = vite ? .6 : 1;
+    if (UI.calm || !e || document.hidden) { fini(); return; }
+    const R0 = e.getBoundingClientRect(); if (!R0.width) { fini(); return; }
+    const gros = e.classList.contains('boss'), dpr = Math.min(2.5, devicePixelRatio || 1) * 1.3, m = R0.width * .1, ph = await photo(e, m, dpr), D = morceaux(ph.w, ph.h, gros ? 30 : 23), T0 = performance.now(), FELE = 820 * q, VOL = 560 * q, ASPIRE = 1250 * q;
+    const X = R0.left + R0.width / 2, Y = R0.top + R0.height / 2, vx = Math.sign(innerWidth / 2 - X) * Math.min(80, Math.abs(innerWidth / 2 - X)) * .5, vy = Math.sign(innerHeight / 2 - Y) * 46, t = () => performance.now() - T0, img = (ms, f) => fx.paint(() => f(t()), ms / 16.7 * 1.6);
+    const ecl = D.L.map(P => { const s = eclat(ph, P, dpr), dx = s.cx - D.ix, dy = s.cy - D.iy, a = Math.atan2(dy, dx) + rn(-.25, .25), d = rn(.55, 1.25) * R0.width * (gros ? 1.35 : 1.15); return { ...s, a, d, r: rn(-2.6, 2.6), fx: rn(2.4, 5.5), f0: 0, z: rn(1.1, 1.5), haut: rn(24, 70), tard: rn(0, .22) }; });
+    const aretes = []; D.L.forEach(P => P.forEach((a, i) => { const b = P[(i + 1) % P.length], d = Math.hypot((a[0] + b[0]) / 2 - D.ix, (a[1] + b[1]) / 2 - D.iy) / Math.hypot(ph.w, ph.h) * 1.7; if (a[0] < b[0] || a[0] === b[0] && a[1] < b[1]) aretes.push([a, b, d]); })); // chaque fente une seule fois
+
+    // 1. le portrait se fêle : les fentes courent depuis l'impact, la lumière passe au travers
+    e.classList.add('fele'); e.querySelectorAll('.hp,.arm').forEach(b => b.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.5)', opacity: 1, offset: .35 }, { transform: 'scale(.2)', opacity: 0 }], { duration: 380 * q, easing: 'ease-in', fill: 'forwards' }));
+    const tremble = e.animate(Array.from({ length: 19 }, (_, i) => ({ transform: i ? `translate(${rn(-1, 1) * i * .22}px,${rn(-1, 1) * i * .22}px) rotate(${rn(-1, 1) * i * .09}deg)` : 'none' })), { duration: FELE, fill: 'forwards' });
+    UI.sfx.crack(); setTimeout(() => UI.sfx.creak(), 180 * q); setTimeout(() => UI.sfx.crack(), 470 * q);
+    img(FELE, ms => {
+      if (ms > FELE) return; const k = ms / FELE, av = sort(lim(k * 1.25)) * 1.15, lum = lisse(lim(k * 1.3 - .3)), bat = .8 + .2 * S(ms / 34); fc.translate(ph.x, ph.y); fc.lineCap = 'round'; fc.lineJoin = 'round';
+      const passe = (w, st, al, add) => { fc.globalCompositeOperation = add ? 'lighter' : 'source-over'; fc.globalAlpha = al; fc.strokeStyle = st; fc.lineWidth = w; fc.beginPath(); for (const [a, b, d] of aretes) if (d < av && a[0] > 1 && b[0] > 1 && a[0] < ph.w - 1 && b[0] < ph.w - 1 && a[1] > 1 && b[1] > 1 && a[1] < ph.h - 1 && b[1] < ph.h - 1) { fc.moveTo(a[0], a[1]); fc.lineTo(b[0], b[1]); } fc.stroke(); };
+      fc.save(); fc.beginPath(); fc.ellipse(ph.w / 2, ph.h * .5, ph.w * .44, ph.h * .47, 0, 0, 7); fc.clip(); passe(3, '#120904', .85); passe(12, cs[0], .16 * lum * bat, 1); passe(6, cs[1] || cs[0], .4 * lum * bat, 1); passe(1.6, '#fffbe8', (.35 + .65 * lum) * bat, 1); fc.restore();
+      fc.globalCompositeOperation = 'lighter'; fc.globalAlpha = .75 * lum * lum; const g = fc.createRadialGradient(D.ix, D.iy, 0, D.ix, D.iy, ph.w * (.3 + .55 * lum)); g.addColorStop(0, '#fffbe8'); g.addColorStop(.3, (cs[1] || cs[0]) + '88'); g.addColorStop(1, (cs[1] || cs[0]) + '00'); fc.fillStyle = g; fc.fillRect(-ph.w, -ph.h, ph.w * 3, ph.h * 3);
+    });
+    for (let i = 0; i < 4; i++) setTimeout(() => fx.bubbles(X, Y, 5, R0.width * .4), (200 + i * 150) * q);
+    await new Promise(r => setTimeout(r, FELE)); tremble.cancel(); e.classList.remove('fele'); fini();
+
+    // 2. il éclate, 3. la mer s'ouvre à sa place et aspire les morceaux
+    const T1 = performance.now(), dt = () => performance.now() - T1, FIN = VOL + ASPIRE, O = ecl.map((_, i) => i).sort((a, b) => ecl[a].z - ecl[b].z);
+    fx.flash('#fff3dc', 26); fx.shake(gros ? 24 : 17); fx.rays(X, Y, cs[1] || cs[0], R0.width * 3.4, 60); fx.ring(X, Y, '#fff3dc', R0.width * 2.4); fx.ring(X, Y, '#7fe0e0', R0.width * 1.6); fx.light(X, Y, cs[1] || cs[0], R0.width * 1.5, 26);
+    UI.sfx.canon(); UI.sfx.crack(); UI.vibre(40); setTimeout(() => UI.sfx.dive(), 120 * q);
+    UI.$$('.tok').forEach(c => { const b = c.getBoundingClientRect(), dx = b.left + b.width / 2 - X, dy = b.top + b.height / 2 - Y, l = Math.hypot(dx, dy) || 1, f = Math.max(3, 24 - l * .035); if (c.closest('#b' + p)) return; c.animate([{ translate: '0 0' }, { translate: `${dx / l * f}px ${dy / l * f}px`, offset: .3 }, { translate: '0 0' }], { duration: 520 * q, delay: l * .35 * q, easing: 'ease-out' }); }); // le souffle passe sur la table
+    setTimeout(() => FX3.tente('tourbillon', [X, Y + R0.height * .06, R0.width * .95, (FIN + 260 * q) / 16.7]), 90 * q);
+    fx.splash(X, Y, gros ? 1.5 : 1.15); fx.bubbles(X, Y, 30, R0.width * .7);
+    fx.paint(() => {
+      const ms = dt(); if (ms > FIN) return;
+      for (const i of O) { const s = ecl[i], u = sort(lim(ms / VOL)), v = lim((ms - VOL * .62 - s.tard * ASPIRE) / (ASPIRE * .84)), a = lisse(v), px = s.cx + ph.x - X, py = s.cy + ph.y - Y;
+        let x = px + C(s.a) * s.d * u + vx * u, y = py + S(s.a) * s.d * u + vy * u + 10 * u * u; if (v > 0) { const d = Math.hypot(x, y) * (1 - a) ** 1.05, g = Math.atan2(y, x) + 5.4 * v * v; x = C(g) * d; y = S(g) * d * (1 - .3 * a); }
+        const h = s.haut * S(Math.min(1, ms / VOL * .62) * Math.PI * .8) * (1 - a), z = (1 + (s.z - 1) * S(lim(ms / (VOL * 1.5)) * Math.PI * .72)) * (1 - .82 * a), tour = (ms / 1000) * s.fx / q, al = v > .86 ? (1 - v) / .14 : 1, ec = C(tour * .8), im = ec >= 0 ? s.face : s.dos, ap = Math.max(.14, Math.abs(ec)), rot = s.r * u + 4 * v * v;
+        if (al <= 0) continue; const pose = (I, X1, Y1, al1, z1) => { fc.save(); fc.translate(X1, Y1); fc.rotate(rot); fc.scale(z1, z1 * ap); fc.globalAlpha = al1; fc.drawImage(I, -s.w / 2, -s.h / 2, s.w, s.h); fc.restore(); };
+        fc.globalCompositeOperation = 'source-over'; pose(s.nuit, X + x + h * .3 + 3, Y + y + h * .85 + 5, al * .34 / (1 + h / 60), z * 1.04); pose(im, X + x, Y + y, al, z);
+        const eclair = Math.max(0, C(tour * .8 - .5)) ** 26; if (eclair > .05 && ec > 0) { fc.globalCompositeOperation = 'lighter'; pose(s.face, X + x, Y + y, al * eclair * .8, z); } // la tranche accroche la lumière en tournant
+      }
+    }, FIN / 16.7 * 1.6);
+    for (let i = 1; i < 6; i++) setTimeout(() => fx.bubbles(X + rn(-20, 20), Y, 7, R0.width * .5), (VOL + i * 150 * q));
+    await new Promise(r => setTimeout(r, FIN - 60 * q)); fx.splash(X, Y, .7); fx.ring(X, Y, '#bff3ec', R0.width * 1.1); fx.bubbles(X, Y, 16, R0.width * .35); UI.sfx.bub(); await new Promise(r => setTimeout(r, 260 * q));
+  }
+  return { coule };
 })();
 
 ;

@@ -634,3 +634,10 @@ body:has(#zoom:not([hidden]) .pib) .say{opacity:0}
 .duo #vo{font-size:min(1em,17px)}
 @media(max-height:500px){#zoom:not([hidden]):has(.pib){display:flex;gap:10px;align-items:flex-start}#zoom:has(.pib) .gl{margin:0}.param{gap:4px}.param .vol{max-width:none}.param .vol input{height:28px}.param .btns{grid-template-columns:repeat(4,1fr)}.param .btns .btn{min-height:42px;font-size:15px}.param .btns .rz{grid-column:span 2!important}.param .btns .fin{grid-column:auto}}
 @media(max-width:400px) and (max-height:700px){.param{gap:5px}.param .vol input{height:32px}.param .btns{gap:6px}.param .btns .btn{min-height:46px;font-size:15px;line-height:1}}
+
+/* ---------- capitaine vaincu (naufrage.js) : sa place reste vide, ses créatures sombrent ---------- */
+.hero.fele{animation:none;z-index:7}
+.coule0 #h0,.coule1 #h1{visibility:hidden}
+.coule0 .bar.me>:not(.hero),.coule1 .bar.foe>:not(.hero,#menuB),.coule0 #hand{opacity:0;pointer-events:none;transition:opacity .5s}
+.coule0 #b0 .tok,.coule1 #b1 .tok{animation:sombre .9s both cubic-bezier(.5,0,.8,.4)}@keyframes sombre{30%{transform:translateY(-4px) rotate(-3deg)}to{transform:translateY(26px) rotate(7deg) scale(.55);opacity:0;filter:brightness(.4) saturate(.5)}}
+@media(prefers-reduced-motion:reduce){.coule0 #b0 .tok,.coule1 #b1 .tok{animation:none;opacity:0}}
