@@ -776,4 +776,4 @@ body:has(#lgd) :is(.tip,#hint,#zoom,#banner){visibility:hidden}
 .leger :is(.tok .cad,.gem,.v3,.trf i,.nav,.pearls i,.jauge,.card .nm,#tide,.stat,#zoom,.flots i,.hc .card,.hero::after,.case,.btn:not(:disabled,.rz)):not(.off *,.att *){filter:none}
 .leger :is(.hp,.arm,.co)::before{filter:none}
 .leger .tok.rempart .cad{filter:drop-shadow(0 0 2px #e8f4f4)}
-.leger .lock .card .pic>*{filter:none}.leger .lock .card{filter:grayscale(.85) brightness(.7)}
+.leger .lock .card .pic>*{filter:none}.leger .lock .card{filter:none;opacity:.42}.leger .slot :is(.qt,.nw){filter:none}

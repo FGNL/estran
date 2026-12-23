@@ -1300,14 +1300,14 @@ const Mouvement = (() => {
 const Allure = (() => {
   const JOURS = 4, CLE = 'estran.allure', lis = () => { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch { return {}; } }, ecris = o => { try { localStorage.setItem(CLE, JSON.stringify(o)); } catch {} };
   const R = { // finesse de départ et plancher, par niveau
-    mer: [1, .74, .54], merMin: [.6, .42, .34], pasMer: [30, 40, 46], carte: [950000, 430000, 250000], fx: [2, 1.25, 1], scene: [2, 1, .62], sceneMin: [1, .62, .42], casier: [1, .62, .45], casierMin: [.5, .36, .3], relief: [2, 0, 0], faune: [1.5, 1, .75], vignettes: [24, 12, 8],
+    mer: [1, .74, .54], merMin: [.6, .42, .34], pasMer: [30, 40, 46], carte: [950000, 430000, 180000], fx: [2, 1.25, 1], scene: [2, 1, .52], sceneMin: [1, .62, .36], leg: [2, .9, .42], legMin: [1, .55, .28], casier: [1, .62, .38], casierMin: [.5, .36, .24], relief: [2, 0, 0], faune: [1.5, 1, .75], vignettes: [24, 12, 8],
   };
-  let n = 0, auto = true, S = [], cout = 0, plafond = false, prets = [];
+  let n = 0, auto = true, S = [], cout = 0, plafond = false, essai = null, prets = [];
   { const s = lis(); if (s.n > 0) { n = Math.min(2, s.n); if (Date.now() - (s.t || 0) > JOURS * 864e5) ecris({ n: --n, t: Date.now() }); } } // de temps en temps, on retente un cran plus fin
   const pose = () => { document.documentElement.classList.toggle('leger', n > 0); document.documentElement.classList.toggle('leger2', n > 1); }; pose();
   const change = v => { n = v; S = []; pose(); for (const f of prets) f(n); };
 
-  // Étalon : combien de temps la puce graphique met-elle à remplir une petite image chargée de calculs ? Quelques dizaines de millisecondes, à la demande.
+  // Étalon, pour la page de test seulement : une carte graphique au repos répond lentement, donc le jeu ne s'en sert pas pour décider.
   function etalon() {
     if (cout) return cout; try {
       const c = document.createElement('canvas'), N = 384; c.width = c.height = N; const g = c.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' }), p = g.createProgram();
@@ -1319,12 +1319,14 @@ const Allure = (() => {
   }
   // une durée d'image, donnée par la boucle du jeu ; rend vrai quand la finesse vient de baisser
   function image(ms) {
-    if (!auto || ms > 200 || n > 1 && S.length > 400) return false; S.push(ms); if (S.length < 90) return false; const L = S; S = []; const moy = L.reduce((a, b) => a + b, 0) / L.length; if (moy < 23 || n > 1) return false;
-    if (plafond || L.filter(x => x > 30 && x < 37).length > L.length * .93 && etalon() < SEUIL) { plafond = true; if (moy < 36) return false; } // bridé à 30, pas à la peine
-    change(n + 1); ecris({ n, t: Date.now() }); return true;
+    if (!auto || ms > 200) return false; S.push(ms); if (S.length < 90) return false; const L = S; S = []; const moy = L.reduce((a, b) => a + b, 0) / L.length; if (moy < 23) { if (essai !== null) { essai = null; ecris({ n, t: Date.now() }); } return false; } if (n > 1 && essai === null) return false;
+    const regulier = L.filter(x => x > 30 && x < 37).length > L.length * .93;
+    if (plafond) { if (regulier) return false; plafond = false; } // bridé à 30 par l'économie d'énergie, pas à la peine
+    if (essai !== null) { const a = essai; essai = null; if (regulier) { plafond = true; change(a); return true; } } // alléger n'a rien changé : c'est un plafond, on rend sa finesse à l'image
+    else if (regulier) { essai = n; change(2); return true; } // 30 images bien régulières : on allège à fond, juste pour voir
+    if (n > 1) { ecris({ n, t: Date.now() }); return false; } change(n + 1); ecris({ n, t: Date.now() }); return true;
   }
-  const SEUIL = .25; // iPhone 14 : 0,1 ; iPad lent : 0,4
-  function regle(v) { const av = auto; auto = !v; plafond = false; if (v) change(v === 1 ? 0 : 2); else if (!av) change(Math.min(2, lis().n || 0)); } // réglage du joueur : 0 automatique, 1 belle, 2 légère
+  function regle(v) { const av = auto; auto = !v; plafond = false; essai = null; if (v) change(v === 1 ? 0 : 2); else if (!av) change(Math.min(2, lis().n || 0)); } // réglage du joueur : 0 automatique, 1 belle, 2 légère
   return { image, etalon, regle, quand: f => prets.push(f), v: k => R[k][n], get bride() { return plafond; }, get n() { return n; }, get auto() { return auto; }, get cout() { return cout; } };
 })();
 
@@ -1693,8 +1695,8 @@ void main(){
   Allure.quand(() => { level = Allure.v('relief'); allege(); });
   function tick(t, cache) { // cache : une fenêtre couvre le jeu, seules ses images vivent
     if (still) return; const dt = Math.min(200, t - prev); prev = t; if (dt < 190) slow += (dt - slow) * .03; if (slow > 44 && level) { level--; slow = 20; allege(); }
-    if (t - scanT > 220) { scanT = t; scan(); } hover(t); if (!gl || Allure.n && tour++ % 2) return; // appareil modeste : une fois sur deux
-    neuve = 0; try { const L = [...list].filter(([p, o]) => p.isConnected && (level || !o.tok) && (!cache || p.closest('#modal,#zoom,.cine')) && vue(p, t, o)), B = L.filter(([p, o]) => o.big || o.anime || o.box === ptr.el), R = L.filter(x => !B.includes(x)); if (Allure.n > 1 && B.length > 1) one(...B[(tour >> 1) % B.length], t); else for (const x of B) one(...x, t); const n = Math.min(R.length, level > 1 ? 4 : 2); for (let i = 0; i < n; i++) one(...R[(turn + i) % R.length], t); turn += n; verse(); }
+    if (t - scanT > 220) { scanT = t; scan(); } hover(t); if (!gl || Allure.n && tour++ % (Allure.n + 1)) return; // appareil modeste : une fois sur deux
+    neuve = 0; try { const L = [...list].filter(([p, o]) => p.isConnected && (level || !o.tok) && (!cache || p.closest('#modal,#zoom,.cine')) && vue(p, t, o)), B = L.filter(([p, o]) => o.big || o.anime || o.box === ptr.el), R = L.filter(x => !B.includes(x)); if (Allure.n > 1 && B.length > 1) one(...B[(tour / 3 | 0) % B.length], t); else for (const x of B) one(...x, t); const n = Math.min(R.length, level > 1 ? 4 : 2); for (let i = 0; i < n; i++) one(...R[(turn + i) % R.length], t); turn += n; verse(); }
     catch (e) { console.warn('relief', e.message); off(); } // image non lisible par WebGL : on garde l'illustration simple
   }
   init(); return { tick, scan, get on() { return !!gl; }, get level() { return level; }, get count() { return list.size; } };
@@ -3688,7 +3690,7 @@ const Fin = (() => {
   let cv = null, planches = null, etat = 0, attente = null; // 0 rien, 1 en cours, 2 prête, 3 impossible
   const image = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
   function charge() { // le fichier 3D est lourd : il arrive pendant la partie, jamais au lancement
-    if (window.Fin3) return Promise.resolve(); return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fin3.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+    if (window.Fin3) return Promise.resolve(); return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'test5-fin3.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
   }
   let pertes = 0, derniers = [];
   function perdue() { // l'appareil a repris la carte graphique (mémoire, page mise de côté) : la scène en cours s'arrête, puis tout est rebâti au calme
@@ -3698,7 +3700,7 @@ const Fin = (() => {
   function chauffe(heros = []) { // prépare la scène et ses matières pour les vainqueurs possibles : rien à compiler au coup fatal
     if (UI.calm) return false; if (heros.length) derniers = heros; if (etat === 0) { etat = 1; attente = (async () => {
       try {
-        await charge(); const I = { ...Fin3.IMAGES }; await Promise.all(['prof', 'feu', 'boum', 'encre'].map(async k => { I[k] = await image(I[k]); })); cv = document.createElement('canvas'); cv.className = 'c3'; { const moi = cv; cv.addEventListener('webglcontextlost', () => { if (moi === cv) perdue(); }); } Fin3.monte(cv, I); const R = Fin3.etat?.().R; if (R) R.debug.checkShaderErrors = false; planches = I; etat = 2;
+        await charge(); const I = { ...Fin3.IMAGES }; await Promise.all(['prof', 'feu', 'boum', 'encre'].map(async k => { I[k] = await image(I[k]); })); cv = document.createElement('canvas'); cv.className = 'c3'; { const moi = cv; cv.addEventListener('webglcontextlost', () => { if (moi === cv) perdue(); }); } Fin3.monte(cv, I); const R = Fin3.etat?.().R; if (R) R.debug.checkShaderErrors = false; if (Allure.n > 1) Fin3.etat().sc.traverse(o => { if (o.isLight) o.castShadow = false; }); /* ombres portées : trop chères pour une ancienne tablette */ planches = I; etat = 2;
       } catch (e) { console.warn('fin', e?.message || 'fin3.js absent'); etat = 3; } })(); }
     if (heros.length) attente.then(async () => { for (const m of new Set(heros.map(h => QUI[h] || 0))) if (etat === 2 && !faits.has(m) && !enScene) { faits.add(m); await Fin.occupe; await repos(() => {}); if (enScene) faits.delete(m); else await essai(m); } }); return etat === 2;
   }
@@ -3831,7 +3833,7 @@ const Legendes = (() => {
     Fin.presse = 1; await queue; await Fin.occupe; Fin.presse = 0; if (Fin.pris || calme()) return false; const d = carteDe(id), L = Fin3.Leg, T = L.TPS, g = UI.prise.G; if (vues.g !== g) vues = { g, L: new Set() };
     const e = place(); if (!e) return true; const im = e.querySelector('.pic img'); if (!im) return false; for (const o of e.parentElement.children) o.getAnimations().forEach(a => { if (a.constructor === Animation) a.finish(); }); // chacun à sa place définitive
     const W = innerWidth, H = innerHeight, B = Math.min(W * .78, H * .46, 560), X0 = W / 2, Y0 = H * .45, r = im.parentElement.getBoundingClientRect(), f = parseFloat(getComputedStyle(im).getPropertyValue('--f')) || .4, z = 1.17, cote = Math.max(r.width, r.height) * z, cy = r.top + r.height / 2 + (.5 - f) * (z - 1) * r.height, tk = r.width; // l'illustration, carrée, déborde de la case : on arrive exactement sur elle
-    const cible = { x: (r.left + r.width / 2 - X0) / B, y: (Y0 - cy) / B, s: cote / B }, fen = [r.width / cote, r.height / cote, 0, (cy - r.top - r.height / 2) / cote, tk * 1.15 / cote, (r.height + tk * .17) / cote]; const bas = Allure.v('sceneMin'); let dpr = Math.min(Allure.v('scene'), devicePixelRatio || 1);
+    const cible = { x: (r.left + r.width / 2 - X0) / B, y: (Y0 - cy) / B, s: cote / B }, fen = [r.width / cote, r.height / cote, 0, (cy - r.top - r.height / 2) / cote, tk * 1.15 / cote, (r.height + tk * .17) / cote]; const bas = Allure.v('legMin'); let dpr = Math.min(Allure.v('leg'), devicePixelRatio || 1);
     Fin.pris = 1; let q; e.style.visibility = 'hidden'; const lache = () => { e.style.visibility = ''; Fin.pris = 0; };
     try { await im.decode?.().catch(() => { }); q = L.prepare(id, { cle: d.art, img: im, fen }); Fin3.taille(W, H, dpr, B, Y0); } catch (x) { console.warn('legendes', x); lache(); return false; }
     const nomEl = L.RECETTES[id]?.[0] || 'or', [monte, choc] = SONS[nomEl] || SONS.or, box = document.createElement('div'), mots = Arch.L[id]; box.id = 'lgd'; if (plan) box.style.zIndex = plan; box.style.setProperty('--v', VOILE[nomEl] || VOILE.or); box.style.setProperty('--b', L.EL[nomEl].b); box.innerHTML = '<i></i><b></b><p></p>'; const [voile, flash, dit] = box.children, h = document.createElement('strong'); h.textContent = d.n; dit.append(h); if (mots) { const s = document.createElement('span'); s.textContent = `« ${mots} »`; dit.append(s); }
@@ -3885,7 +3887,7 @@ const Faune = (() => {
     const m = im.algue, H = Math.min(m.naturalHeight, Math.round(h * k)); if (!H) return; const q = petites[n]; if (q?.height === H) return q; const c = document.createElement('canvas'); c.height = H; c.width = Math.max(1, Math.round(H * m.naturalWidth / m.naturalHeight)); c.getContext('2d').drawImage(m, 0, 0, c.width, H); return petites[n] = c; }
   let vus = [], prochain = 0, plein = false, W = 0, H = 0, k = 1, der = 0;
   function tick(t) {
-    if (calm || t - der < (vus.length || !$('#game').hidden ? 30 : 48) || UI.fige) return; der = t; const s = t / 1000, jeu = !$('#game').hidden, mer = jeu && Scene.mer, sous = Scene.spot && !Scene.spot.isle && !Scene.spot.ph && !Scene.spot.off;
+    if (calm || t - der < (vus.length || !$('#game').hidden ? 30 : 48) * [1, 1.3, 2][Allure.n] || UI.fige) return; der = t; const s = t / 1000, jeu = !$('#game').hidden, mer = jeu && Scene.mer, sous = Scene.spot && !Scene.spot.isle && !Scene.spot.ph && !Scene.spot.off;
     const k1 = Math.min(jeu ? Allure.v('faune') : 1.1, Allure.v('faune'), devicePixelRatio || 1); if (W !== innerWidth || H !== innerHeight || k !== k1) { W = innerWidth; H = innerHeight; k = k1; cv.width = W * k; cv.height = H * k; }
     if (!mer) vus = vus.filter(v => v.k === 'm' && sous);
     if (mer && mer.front > .6 && s > prochain && vus.length < 2) { // marée haute : une bête passe, jamais deux fois au même endroit
@@ -4357,7 +4359,7 @@ void main(){float m=texture2D(N,M.xy+M.zw*t).r,al=smoothstep(.36,.62,m);if(al<.0
   const moitie = i => { const c = document.createElement('canvas'); c.width = i.naturalWidth / 2; c.height = i.naturalHeight / 2; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c; }; // appareil modeste : quatre fois moins de mémoire
   function* bati() {
     const cv = document.createElement('canvas'); let gl; cv.id = 'casse'; cv.setAttribute('aria-hidden', 'true');
-    try { gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); } catch {} Z = { cv, gl, mort: !gl }; if (!gl) return; Z.X = gl.getExtension('KHR_parallel_shader_compile'); const moi = Z; cv.addEventListener('webglcontextlost', () => { moi.mort = 1; cv.remove(); if (Z === moi) Z = etapes = enRoute = null; }); // le prochain casier reprend de zéro
+    try { gl = cv.getContext('webgl', { antialias: Allure.n < 2, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); } catch {} Z = { cv, gl, mort: !gl }; if (!gl) return; Z.X = gl.getExtension('KHR_parallel_shader_compile'); const moi = Z; cv.addEventListener('webglcontextlost', () => { moi.mort = 1; cv.remove(); if (Z === moi) Z = etapes = enRoute = null; }); // le prochain casier reprend de zéro
     const lien = ([v, f]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return p; };
     Z.P = []; for (const c of [[VS, FS], [VB, FB], [VC, FC], [VD, FD], [VP, FP]]) { Z.P.push(lien(c)); } yield;
     const prog = p => { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('casse', gl.getProgramInfoLog(p)); Z.mort = 1; } const U = {}, A = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; U[n] = gl.getUniformLocation(p, n); } for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const n = gl.getActiveAttrib(p, i).name; A[n] = gl.getAttribLocation(p, n); } return { p, U, A }; };
