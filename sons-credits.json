@@ -448,5 +448,12 @@
   "auteur": "Thimras",
   "id": "https://opengameart.org/content/battle-at-sea",
   "licence": "CC0"
+ },
+ {
+  "cle": "tinte",
+  "titre": "coin sounds",
+  "auteur": "syncopika",
+  "id": "https://opengameart.org/content/coin-sounds",
+  "licence": "CC0"
  }
 ]

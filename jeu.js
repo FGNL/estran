@@ -1841,7 +1841,7 @@ const Son = (() => {
     lamp: () => { smp('lampe', .22); note('glock', 91, .13, 0, .6); }, dial: () => smp('lampe', .5, 1.3), heart: () => smp('coeur', .9), open: () => { smp('cloche', .7, .8, .2, .6); arp('harpe', [53, 60, 65, 71], .6, .3, 0, .7); smp('gong', .35, .5, 0, .7); smp('galets', .4, .6, 0, .4); },
   };
   for (const k in sfx) { const f = sfx[k]; sfx[k] = (...a) => { if (!late) f(...a); else if (AC) late.push([performance.now(), () => f(...a)]); }; }
-  sfx.roar = k => smp({ bernard: 'monstre1', varech: 'monstre2', veilleur: 'monstre3', reflet: 'verre' }[k], 1, 1, 0, .5); sfx.slash = () => smp('lame', .6); sfx.creak = () => smp('grince', .45, .9, 0, .5); sfx.canon = () => smp('canon', .7, 1, 0, .3);
+  sfx.roar = k => smp({ bernard: 'monstre1', varech: 'monstre2', veilleur: 'monstre3', reflet: 'verre' }[k], 1, 1, 0, .5); sfx.slash = () => smp('lame', .6); sfx.toupie = (v, r) => smp('tinte', v, r, 0, .25); sfx.creak = () => smp('grince', .45, .9, 0, .5); sfx.canon = () => smp('canon', .7, 1, 0, .3);
   setTimeout(() => file('sons.js'), 800); // prêt avant le premier geste, si possible
   return {
     sfx, get rec() { return { sons: Object.keys(buf), musique: loopM?.g ? loopM.k : '', fond: loopA ? ambK : '' }; },
@@ -2990,7 +2990,7 @@ function show(html, cls = '') { if (html && window.UI && typeof Tuto === 'object
 const on = (id, f) => { $('#' + id).onclick = () => { sfx.click(); f(); }; };
 function home() {
   Scene.set(null); Son.play('accueil'); const st = store.get('stats', { w: 0, n: 0 }), run = store.get('run'), d = store.get('duel'), nw = !st.n && !d && !run && !store.get('phare')?.n;
-  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map((c, i) => `<span style="animation-delay:${-i * .45}s">${c}</span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div><div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas ? `<em class="pas">${col.cas}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="df">Défis</button><button class="btn" id="vo">Paramètres</button></div></div><div class="pied">${st.n ? `<p>${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="rg">Règles</button></div></div>`);
+  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map(c => `<span${c === 'a' ? ' class="compas"' : ''}></span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div><div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas ? `<em class="pas">${col.cas}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="df">Défis</button><button class="btn" id="vo">Paramètres</button></div></div><div class="pied">${st.n ? `<p>${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="rg">Règles</button></div></div>`);
   if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('pl', () => Tuto.porte('plongee', () => Plongee.phare())); on('vo', params); on('df', () => (Tuto.porte || ((_, f) => f()))('defis', () => DefisUI.ecran())); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Tuto.porte('archipel', () => Archipel.map())); on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('ru', () => Tuto.porte('traversee', runHome)); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules());
 }
 /* Progression : un code à copier d'une adresse du jeu à l'autre. Préfixe E1z = compressé, E1j = simple. */
@@ -3105,6 +3105,49 @@ window.UI = { dkNet: () => { dk = { h: 'recif', c: '', r: '', q: '', p: 0 }; },
   jeu, rules, vibre, get fige() { return fige(performance.now()); }, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
 window.__estran = { get G() { return G; }, get busy() { return busy; }, launch, doAct, think, sync: () => render(clone(G)) };
 }
+
+;
+/* Logo de l'accueil : le compas de marine qui remplace le A tourne comme une toupie quand on le touche.
+   Il est identique devant et derrière : 36 images font un demi-tour, la lumière reste fixe.
+   Pendant la rotation, une toile fond chaque image dans la suivante : le mouvement reste continu même au ralenti. */
+window.Compas = (() => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, N = 36, PAS = 180 / N, COL = 9, LIG = 4,
+    AMP = calm ? 0 : 38, OM = 5, AM = 1.4, T2 = calm ? .01 : 3.2;   // balancement final : amplitude en degrés, pulsation, amortissement, durée
+  let a = 0, but = 0, dep = 0, sg = 1, v0 = 0, T = 1, t0 = 0, va = 0, el = null, cv = null, g = null, tour = 0, tourne = false, img = null;
+  function charge() {   // la planche est dans le style : on la garde décodée, prête à dessiner
+    const u = getComputedStyle(document.documentElement).getPropertyValue('--lg_compas').match(/url\(["']?([^"')]+)/)?.[1]; if (!u || img) return;
+    const i = new Image(); i.onload = () => { img = i; self.createImageBitmap?.(i).then(b => { img = b; }, () => {}); }; i.src = u;
+  }
+  if (document.readyState === 'complete') charge(); else addEventListener('load', charge);
+  function pose() {
+    const f = ((a / PAS) % N + N) % N, i = Math.floor(f), k = f - i, w = img.width / COL, h = img.height / LIG;
+    const un = (n, o) => { n %= N; g.globalAlpha = o; g.drawImage(img, n % COL * w, (n / COL | 0) * h, w, h, 0, 0, cv.width, cv.height); };
+    g.globalCompositeOperation = 'copy'; un(i, 1 - k); if (k > .004) { g.globalCompositeOperation = 'lighter'; un(i + 1, k); }
+  }
+  function fin() { tourne = false; a = but = tour = va = 0; el?.classList.remove('va'); cv?.remove(); cv = null; }
+  function pas(t) {
+    if (!el?.isConnected) return fin();
+    const s = Math.max(0, t - t0) / 1000, ve = AMP * OM, x = s - T, av = tour;
+    if (x < 0) { a = dep + sg * (v0 * s + (ve - v0) * s * s / (2 * T)); va = v0 + (ve - v0) * s / T; }   // freinage régulier, il arrive de face avec un reste d'élan
+    else if (x < T2) { const e = Math.exp(-AM * x) * (1 - (x / T2) ** 3); a = but + sg * AMP * e * Math.sin(OM * x); va = ve * e * Math.cos(OM * x); }   // l'élan l'emporte un peu trop loin, il revient et se balance
+    else return fin();
+    tour = x < 0 ? Math.round(a / 90) : 'pose'; if (tour !== av) { const f = Math.min(1, va / 1200); if (av !== 'pose') UI.sfx.toupie(.28 + .5 * f, .88 + .2 * f); }   // un tintement par quart de tour, un dernier quand il passe de face
+    pose(); requestAnimationFrame(pas);
+  }
+  /* sens : 1 ou -1 ; plusieurs touches de suite le font tourner plus vite */
+  function lance(e, sens = 1) {
+    if (!img) { charge(); return; }
+    if (el !== e) { fin(); el = e; }
+    const t = performance.now(), v = Math.min(2600, (tourne ? Math.max(0, va * sg * sens) : 0) + (calm ? 300 : 1150)), ve = AMP * OM;   // degrés par seconde
+    dep = a; sg = sens; v0 = v; but = Math.round((a + sens * v * (calm ? .62 : 1.05)) / 180) * 180; if ((but - a) * sens < 90) but += 180 * sens;
+    T = 2 * Math.abs(but - a) / (v + ve); t0 = t; tour = Math.round(a / 90);   // la vitesse de départ est celle du doigt, la durée en découle
+    if (tourne) return;
+    tourne = true; cv = document.createElement('canvas'); el.append(cv); const b = cv.getBoundingClientRect(), z = Math.min(devicePixelRatio || 1, img.width / COL / b.width);
+    cv.width = Math.round(b.width * z); cv.height = Math.round(b.height * z); g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; pose(); el.classList.add('va'); requestAnimationFrame(pas);
+  }
+  addEventListener('pointerdown', e => { const r = e.target.closest?.('.home h1 .compas'); if (!r) return; const b = r.getBoundingClientRect(); lance(r, e.clientX < b.left + b.width / 2 ? -1 : 1); UI.sfx.toupie(.85, 1.08); }, { passive: true });
+  return { lance, etat: () => ({ a, but, T, va, tourne }) };
+})();
 
 ;
 // ESTRAN, dos de cartes : choix du joueur, dos des adversaires, cartes qui se retournent en arrivant. Une seule planche, art/v_dos.webp, 4 par rangée.
@@ -4442,7 +4485,7 @@ const Oeufs = (() => {
     const o = L.find(o => Math.hypot(o.x - x, o.y - y) < Math.max(34, o.h * .62)); if (o) { const mot = o.d.touche(o, x, y); trouve(o.k, mot); return; }
     if (l === 'plage') { const q = creuse; if (Math.hypot(q.x - x, q.y - y) > 46 || e.timeStamp - q.t > 1600) q.n = 0; Object.assign(q, { n: q.n + 1, x, y, t: e.timeStamp }); const mer = y < Scene.mer.front * innerHeight - 6; if (mer) { fx.splash(x, y, .35 + q.n * .12); Scene.goutte(x, y, .5); } else Faune.nuage(x, y, .35 + q.n * .1); son.tic(q.n); if (q.n >= 5) { q.n = 0; mer ? dessous(x, y) : trou(x, y); } }
   }, { passive: true });
-  function lettre(e) { const L = [...e.parentNode.children], i = L.indexOf(e), r = e.getBoundingClientRect(); e.animate([{ transform: 'none' }, { transform: 'perspective(400px) translateY(-16px) rotateY(180deg) scale(1.15)', offset: .4 }, { transform: 'perspective(400px) rotateY(360deg)' }], { duration: 900, easing: 'cubic-bezier(.3,1.3,.5,1)' }); son.combo(i, 1); fx.splash(r.left + r.width / 2, r.bottom - 8, .5);
+  function lettre(e) { const L = [...e.parentNode.children], i = L.indexOf(e), r = e.getBoundingClientRect(); if (i !== 4) e.animate([{ transform: 'none' }, { transform: 'perspective(400px) translateY(-16px) rotateY(180deg) scale(1.15)', offset: .4 }, { transform: 'perspective(400px) rotateY(360deg)' }], { duration: 900, easing: 'cubic-bezier(.3,1.3,.5,1)' }); if (i !== 4) { son.combo(i, 1); fx.splash(r.left + r.width / 2, r.bottom - 8, .5); } // le compas (i = 4) tourne, voir compas.js
     gamme.push(i); if (gamme.length > 6) gamme.shift(); if (gamme.join('') === '012345') { gamme.length = 0; setTimeout(() => { son.win(); L.forEach((s, j) => s.animate([{ transform: 'none' }, { transform: 'translateY(-22px) scale(1.12)' }, { transform: 'none' }], { duration: 700, delay: j * 90, easing: 'ease-in-out' })); fx.surge?.(1); for (let j = 0; j < 3; j++) setTimeout(() => { if (ici() === 'menu') { const o = fais('meduse', innerWidth * (.2 + j * .3), innerHeight * .98); o.vy = -.09; } }, j * 500); trouve('titre'); }, 500); } }
   function navire(x, y) { $('.nav svg, .nav img')?.animate([{ translate: '0 0', rotate: '0deg' }, { translate: '0 -14px', rotate: '-9deg', offset: .3 }, { translate: '0 3px', rotate: '6deg', offset: .65 }, { translate: '0 0', rotate: '0deg' }], { duration: 1100, easing: 'ease-in-out' }); fx.splash(x, y + 12, .8); son.creak(); trouve('navire', any(['« Terre ! » crie la vigie. C’était un crabe.', 'L’équipage salue. Quelqu’un salue trop longtemps.', 'Le mousse demande si on arrive bientôt.', 'La corne de brume enroue tout le monde.'])); }
   function dessous(x, y) { Faune.bras(x, y + 20, innerHeight * .3, 130); son.roar('varech'); setTimeout(() => { fx.splash(x, y, 1.5); fx.shake(9); }, 900); trouve('eau'); }

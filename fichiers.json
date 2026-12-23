@@ -1,5 +1,5 @@
 {
-"./": "4d32b4b3ab1e48dc",
+"./": "dc9cfda0e4be8c4c",
 "art/anemone.jpg": "86d341014c2cb3f0",
 "art/angler.jpg": "d801fcba80ff870b",
 "art/antenna.jpg": "894cec51c9a8501a",
@@ -498,7 +498,7 @@
 "art/z3_p.jpg": "a69de82366738df4",
 "icone-180.png": "2500d9d98a89a3b4",
 "icone-512.png": "a9937eb36c9910c7",
-"jeu.js": "dec63ff88c545cca",
+"jeu.js": "7a3fc4983e4b2f5c",
 "manifest.webmanifest": "c63b74b3a58ea7ab",
 "musique-accueil.js": "5a5436282f861508",
 "musique-auberge.js": "3f851ed9e8577e1a",
@@ -524,7 +524,7 @@
 "polices/Almendra-700-latin.woff2": "2a7027702a8f6f31",
 "polices/polices.css": "f6d38df9e54086e5",
 "site.js": "6717741d0da2ad4e",
-"sons-credits.json": "80f00238f63c593c",
-"sons.js": "0ea59389ffc34cff",
-"style.css": "83eb1da1a3fa6d5c"
+"sons-credits.json": "049cd43d1188c9dc",
+"sons.js": "e770b640bfa32be0",
+"style.css": "7362ecd3d116d54e"
 }
