@@ -61,26 +61,22 @@
   }
   const recharge = v => { if (!v || v === ICI || sessionStorage.getItem('estran.saut') === v) return false; sessionStorage.setItem('estran.saut', v); location.reload(); return true; };
 
-  // ---------- finesse de l'image : la puce graphique est mesurée une fois, quand rien d'autre ne travaille (fonction reprise d'allure.js) ----------
-  function mesure() {
-    try { if (localStorage.getItem('estran.allure') || JSON.parse(localStorage.getItem('estran.opt') || '{}').img) return;
-      const c = document.createElement('canvas'), N = 384; c.width = c.height = N; const g = c.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' }), p = g.createProgram();
-      for (const [t, s] of [[g.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'], [g.FRAGMENT_SHADER, 'precision highp float;uniform float u;void main(){vec2 p=gl_FragCoord.xy*.013+u;float s=0.;for(int i=0;i<48;i++){p=fract(p*vec2(1.234,1.456)+.17);p+=dot(p,p+4.32);s+=fract(p.x*p.y);}gl_FragColor=vec4(fract(s));}']]) { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); g.attachShader(p, o); }
-      g.linkProgram(p); g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.viewport(0, 0, N, N);
-      const u = g.getUniformLocation(p, 'u'), px = new Uint8Array(4), tour = k => { const t = performance.now(); for (let i = 0; i < k; i++) { g.uniform1f(u, i * .37); g.drawArrays(g.TRIANGLES, 0, 3); } g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t; };
-      tour(1); let k = 4, t = tour(k); while (t < 12 && k < 256) { k *= 2; t = tour(k); } if (t < 60) t = Math.min(t, tour(k), tour(k)); g.getExtension('WEBGL_lose_context')?.loseContext(); const m = t / k * 1e6 / (N * N);
-      localStorage.setItem('estran.allure', JSON.stringify({ n: m < .25 ? 0 : m < .8 ? 1 : 2, t: Date.now() })); // iPhone 14 : 0,1 ; iPad lent : 0,4 ; 0,8 est estimé
-    } catch {}
-  }
+  // ---------- finesse de l'image : le premier lancement laisse l'accueil tourner derrière le panneau, et le jeu (allure.js) s'allège s'il traîne ----------
+  // Un calcul test de la puce graphique ne suffit pas : au repos, une carte de PC rapide paraît dix fois plus lente (mesuré le 23/12/2026).
+  const NOTE = 'estran.mesure', jauger = async () => {
+    try { if (localStorage.getItem(NOTE) === '2' || JSON.parse(localStorage.getItem('estran.opt') || '{}').img || typeof Allure === 'undefined' || document.hidden) return; } catch { return; }
+    for (let tour = 0; tour < 2; tour++) { const m = await new Promise(r => { let n = 0, t0 = 0; const pas = t => { if (t < 4100) return requestAnimationFrame(pas); /* allure.js ne compte pas avant */ t0 ||= t; if (n++ < 100 && t - t0 < 3500) requestAnimationFrame(pas); else r((t - t0) / Math.max(1, n - 1)); }; requestAnimationFrame(pas); setTimeout(() => r(0), 9000); }); if (m < 23 || Allure.n > 1) break; }
+    try { localStorage.setItem(NOTE, '2'); } catch {}
+  };
   /* L'accueil tourne derrière le panneau : on attend que ses images s'enchaînent bien avant de proposer « Jouer ». */
   const stable = max => new Promise(r => { const t0 = performance.now(); let l = t0, bon = 0; const pas = t => { bon = t - l < 40 ? bon + 1 : 0; l = t; if (bon > 24 || t - t0 > max) r(); else requestAnimationFrame(pas); }; requestAnimationFrame(pas); setTimeout(r, max + 500); });
 
   // ---------- lancement ----------
   let lance = null; const ajoute = (t, o) => new Promise((ok, no) => { const e = Object.assign(document.createElement(t), o); e.onload = ok; e.onerror = () => { e.remove(); no(Error(o.src || o.href)); }; (t === 'link' ? document.head : document.body).append(e); });
   const jeu = depart => lance ||= (async () => {
-    lien(); dis('', ''); const p = v => avance(depart + (100 - depart) * v); p(.1); await W(60); mesure(); p(.25);
+    lien(); dis('', ''); const p = v => avance(depart + (100 - depart) * v); p(.1); await W(60); try { if (localStorage.getItem(NOTE) !== '2') localStorage.removeItem('estran.allure'); } catch {} p(.25);
     try { await ajoute('link', { rel: 'stylesheet', href: 'style.css?' + ICI }); p(.55); await ajoute('script', { src: 'jeu.js?' + ICI }); } catch { lance = null; dis('La mer est coupée. Le jeu n’a pas pu se charger.', 'Vérifiez le réseau'); lien('Réessayer', () => { lien(); jeu(depart); }); return; }
-    new MutationObserver(affiche).observe($('#screen'), { childList: true }); affiche(); p(.8); await stable(1800); pret = bouton; p(1);
+    new MutationObserver(affiche).observe($('#screen'), { childList: true }); affiche(); p(.8); await stable(1800); p(.9); await jauger(); pret = bouton; p(1);
   })();
   function bouton() {
     const b = q('.cg'), n = q('.cn'); clearInterval(tp); n.style.opacity = 0; b.hidden = false; let maj = ''; try { maj = sessionStorage.getItem('maj'); sessionStorage.removeItem('maj'); sessionStorage.removeItem('estran.saut'); } catch {}
