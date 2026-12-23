@@ -79,7 +79,7 @@
   let lance = null; const ajoute = (t, o) => new Promise((ok, no) => { const e = Object.assign(document.createElement(t), o); e.onload = ok; e.onerror = () => { e.remove(); no(Error(o.src || o.href)); }; (t === 'link' ? document.head : document.body).append(e); });
   const jeu = depart => lance ||= (async () => {
     lien(); dis('', ''); const p = v => avance(depart + (100 - depart) * v); p(.1); await W(60); mesure(); p(.25);
-    try { await ajoute('link', { rel: 'stylesheet', href: 'style.css' }); p(.55); await ajoute('script', { src: 'jeu.js' }); } catch { lance = null; dis('La mer est coupée. Le jeu n’a pas pu se charger.', 'Vérifiez le réseau'); lien('Réessayer', () => { lien(); jeu(depart); }); return; }
+    try { await ajoute('link', { rel: 'stylesheet', href: 'style.css?' + ICI }); p(.55); await ajoute('script', { src: 'jeu.js?' + ICI }); } catch { lance = null; dis('La mer est coupée. Le jeu n’a pas pu se charger.', 'Vérifiez le réseau'); lien('Réessayer', () => { lien(); jeu(depart); }); return; }
     new MutationObserver(affiche).observe($('#screen'), { childList: true }); affiche(); p(.8); await stable(1800); pret = bouton; p(1);
   })();
   function bouton() {
@@ -91,7 +91,7 @@
 
   // ---------- pendant le jeu : la suite arrive en fond, jamais appliquée au milieu d'une partie ----------
   let neuve = '', etat = '', mot = 'Mettre à\u00a0jour', prise = false, vuA = 0;
-  const st = document.createElement('style'); st.textContent = '#maj{position:absolute;z-index:5;top:calc(14px + var(--st));right:var(--mg);width:104px;min-height:54px;padding:0;font-size:16px;line-height:1.05;white-space:normal;animation:maj .6s cubic-bezier(.2,1.3,.4,1)}@media(max-height:760px){#maj{top:calc(4px + var(--st))}}@keyframes maj{from{opacity:0;transform:translateY(-20px)}}'; document.head.append(st);
+  const st = document.createElement('style'); st.textContent = '#maj{position:absolute;z-index:5;top:calc(14px + var(--st));right:var(--mg);width:104px;min-height:54px;padding:0;font-size:16px;line-height:1.05;white-space:normal;animation:maj .6s cubic-bezier(.2,1.3,.4,1)}@media(max-height:760px){#maj{top:calc(4px + var(--st))}}@media(min-width:600px){#maj{right:calc(var(--mg) + 142px)}}@keyframes maj{from{opacity:0;transform:translateY(-20px)}}'; document.head.append(st);
   function affiche() {
     const h = $('#screen .home'); let b = $('#maj'); if (!neuve || !h) b?.remove(); else { if (!b) { b = document.createElement('button'); b.id = 'maj'; b.className = 'btn sm pri'; b.onclick = installe; h.style.position = 'relative'; h.append(b); } if (b.textContent !== mot) b.textContent = mot; b.disabled = prise; }
     const p = $('#screen .pied'); if (!p || !etat) return; let e = $('#garde'); if (!e) { e = document.createElement('p'); e.id = 'garde'; e.style.width = '100%'; p.append(e); } if (e.textContent !== etat) e.textContent = etat;
