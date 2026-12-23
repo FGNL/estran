@@ -1838,6 +1838,7 @@ const Son = (() => {
     legende: id => { const L = LEG[id.replace('+', '')]; if (!L) return sfx.awake(); smp('cloche', .3, 1.2, 0, .4); jouer(L, .16); },
     fele: q => smp('k_fele', .85, 1 / q, 0, .1), eclate: gros => { smp('k_eclat', 1, gros ? .88 : 1, 0, .3); smp('m_gros', .8, .9, .02, .3); }, gouffre: q => smp('k_gouffre', .85, 1 / q, 0, .15),
     impact: (k, v = 1) => { if (smp('im_' + k, .9 * v, 1, 0, .14)) choque = AC.currentTime; else if (v < 1) smp('lame', .6); }, // ce que fait la flèche en touchant : déflagration, glace qui éclate, morsure…
+    joue: (k, v, r, at, wet) => smp(k, v, r, at, wet), // une prise précise, pour fin.js
     lamp: () => { smp('lampe', .22); note('glock', 91, .13, 0, .6); }, dial: () => smp('lampe', .5, 1.3), heart: () => smp('coeur', .9), open: () => { smp('cloche', .7, .8, .2, .6); arp('harpe', [53, 60, 65, 71], .6, .3, 0, .7); smp('gong', .35, .5, 0, .7); smp('galets', .4, .6, 0, .4); },
   };
   for (const k in sfx) { const f = sfx[k]; sfx[k] = (...a) => { if (!late) f(...a); else if (AC) late.push([performance.now(), () => f(...a)]); }; }
@@ -2643,7 +2644,7 @@ function drawP(p, dt) {
 let slow = 16, eased = 4000, defile = -1e9, voile = 0;
 addEventListener('scroll', e => { if (e.target.id === 'screen') defile = performance.now(); }, { capture: true, passive: true });
 // Le décor se fige sous une fenêtre presque opaque et pendant un défilement de menu ; sous l'eau, dans les menus, 20 images par seconde suffisent.
-function fige(t) { if ($('#modal').hidden) voile = 0; else voile ||= t; return voile && t - voile > 400 || $('#game').hidden && t - defile < 130; }
+function fige(t) { if ($('#modal').hidden && !$('#fin')) voile = 0; else voile ||= t; return voile && t - voile > 400 || $('#game').hidden && t - defile < 130; }
 function frame(t) {
   if (t - seaT > 30 && !calm && !document.hidden) { seaT = t; const f = fige(t); if (!f && (t - merT > 45 || !$('#game').hidden || !Scene.spot?.z)) { merT = t; drawSea(t); } if (t - defile > 130) Relief.tick(t, voile && f); if (t - ambT > 170) { ambT = t; ambient(); } }
   if (t - last < 200) { slow += (t - last - slow) * .02; if (slow > 27 && t - eased > 5000 && glOn && Scene.ease()) { eased = t; size(); } } const dt = Math.min(40, t - last) / 16.7; last = t;
@@ -2944,7 +2945,7 @@ async function playEv(L) {
       case 'buff': { sfx.buff(); const c = ctr(at); burst(c.x, c.y, ['#ffcf5a', '#fff'], 9, 3, -.08); render(e.v); await sleep(same ? 70 : 150); break; }
       case 'armor': { sfx.shield(); const c = ctr($('#h' + e.p)); ring(c.x, c.y, '#cfe0e4'); render(e.v); await sleep(150); break; }
       case 'shield': { sfx.shield(); const c = ctr(at); ring(c.x, c.y, '#bff6ff'); burst(c.x, c.y, ['#bff6ff', '#fff'], 16, 6); render(e.v); await sleep(150); break; }
-      case 'freeze': { sfx.ice(); const c = ctr(at); shards(c.x, c.y, ['#dff8ff', '#7fd0ff'], 14); ring(c.x, c.y, '#dff8ff'); render(e.v); await sleep(120); break; }
+      case 'freeze': { sfx.ice(); const c = ctr(at); ring(c.x, c.y, '#dff8ff'); Fin.givre(at); render(e.v); await sleep(120); break; }
       case 'silence': { sfx.ice(); const c = ctr(at); ring(c.x, c.y, '#fff'); render(e.v); await sleep(250); break; }
       case 'bounce': case 'die': { if (e.t === 'die') sfx.die(e.us.map(u => C[find(V, u)?.id]).filter(Boolean)); else sfx.card(); const els = e.us.map(E).filter(Boolean); els.forEach(x => { const c = ctr(x); if (e.t === 'die') { smoke(c.x, c.y, '#4a3b30', 9, 40, .6, .6); burst(c.x, c.y, ['#ff9a4a', '#ffd48a'], 16, 6); land(c.x, c.y + 34, .8); if (deep()) bubbles(c.x, c.y, 22, 30); } if (e.t === 'die') { shatter(x); x.style.visibility = 'hidden'; } else { swirl(c.x, c.y, ['#fff', '#7fe0e0'], 60, 20); x.animate([{ transform: 'none' }, { transform: 'translateY(-90px) scale(.2) rotate(200deg)', opacity: 0 }], { duration: 270, fill: 'forwards' }); } }); await sleep(260); render(e.v); break; }
       case 'wreck': log.push(`Épave de ${C[e.id].n}`); await sleep(110); break;
@@ -2959,8 +2960,8 @@ async function playEv(L) {
       case 'swap': sfx.card(); render(e.v); log.push(`${who(e.p)} : carte repêchée`); await sleep(150); break;
       case 'fatigue': log.push(`${who(e.p)} : pioche vide`); await banner(`Pioche vide : ${e.n}`, '#5b1a1a', 600); break;
       case 'full': if (e.p === 0) await banner('Main pleine', '#48666c', 500); break;
-      case 'win': { render(e.v); Son.hush(1); setTimeout(() => Son.hush(0), 2600); const KO = e.w < 2 ? [1 - e.w] : [0, 1], g = G; KO.forEach(p => vie(p, 'perd')); if (e.w < 2) { vie(e.w, 'gagne'); $$('.say').forEach(x => x.remove()); spoke = 0; talk(1 - e.w, 'lose'); await sleep(620); }
-        await Promise.all(KO.map(p => Naufrage.coule(p, e.w < 2 && FXC[HEROES[V.P[e.w].hero].f || V.P[e.w].hero] || FXC.n, opt.fast))); if (G !== g) return; $$('.say').forEach(x => x.remove()); if (e.w < 2) { spoke = 0; talk(e.w, 'win'); await sleep(900); } break; }
+      case 'win': { render(e.v); Son.hush(1); setTimeout(() => Son.hush(0), 2600); const KO = e.w < 2 ? [1 - e.w] : [0, 1], g = G; KO.forEach(p => vie(p, 'perd')); if (e.w < 2) { vie(e.w, 'gagne'); $$('.say').forEach(x => x.remove()); spoke = 0; if (!Fin.chauffe()) { talk(1 - e.w, 'lose'); await sleep(620); } }
+        await Fin.coule(KO, e.w < 2 ? V.P[e.w].hero === 'reflet' ? V.P[1 - e.w].hero : V.P[e.w].hero : '', { vite: opt.fast, mots: e.w < 2 ? Arch.V[V.P[1 - e.w].hero]?.lose || '' : '' }); if (G !== g) return; $$('.say').forEach(x => x.remove()); if (e.w < 2) { spoke = 0; talk(e.w, 'win'); await sleep(900); } break; }
       default: render(e.v);
     }
   }
@@ -3145,7 +3146,7 @@ async function launch(o) {
 }
 function resume(s = store.get('duel')) { if (!s) return home(); G = s.G; ctx = s.ctx; log = s.log || []; busy = true; file = []; depart = true; sel = null; const g = G, cam = /dive|boss/.test(ctx.mode) ? null : Entree.prise(); stage(); show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); Entree.va(cam, opt.fast).then(() => { if (G === g) { depart = false; busy = false; render(clone(G)); next(); } }); } else { depart = false; busy = false; render(clone(G)); next(); } }
 // Décor et musique du combat en cours
-function stage() { const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
+function stage() { { const g = G; setTimeout(() => G === g && Fin.chauffe([G.P[0].hero, G.P[1].hero]), 6000); } const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
 function finish() {
   $('#game').classList.add(...(G.win === 2 ? ['coule0', 'coule1'] : ['coule' + (1 - G.win)])); // le vaincu ne revient pas derrière le résultat, même après un abandon
   if (ctx.mode === 'lecon') { const w = G.win === 0; G = null; busy = false; zoom(); clearAim(); return Tuto.fin(w); }
@@ -3256,10 +3257,10 @@ async function grab(k) { // l'image d'origine, sinon une copie redessinée si la
 }
 async function buildOffline(step) {
   if (!window.ESTRAN_PACK) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'hors-ligne.js'; s.onload = ok; s.onerror = () => no(Error('pack')); document.head.append(s); });
-  const K = [...new Set([...ART0, ...DECOR].map(planche)), ...VIS, 'wood', 'parchment'], img = {}; let n = 0; await Promise.all(Array.from({ length: 6 }, async () => { for (let k; (k = K[n++]);) { try { img[k] = await grab(k); } catch {} step(Math.min(n, K.length) / K.length); } }));
-  const son = await Son.pack();
+  const K = [...new Set([...ART0, ...DECOR].map(planche)), ...VIS, 'wood'], img = {}; let n = 0; await Promise.all(Array.from({ length: 6 }, async () => { for (let k; (k = K[n++]);) { try { img[k] = await grab(k); } catch {} step(Math.min(n, K.length) / K.length); } }));
+  const son = await Son.pack(), fin3 = await fetch('fin3.js').then(r => r.ok ? r.text() : '').catch(() => '');
   const p = window.ESTRAN_PACK, css = p.css.replace(/url\(art\/(\w+)\.(?:jpg|webp)\)/g, (m, k) => `url(${img[k] || 'data:,'})`), tag = (t, x) => `<${t}>${x}</${t}>`;
-  return new Blob([p.head, tag('style', css), '</head><body>', p.body, tag('script', 'window.ESTRAN_IMG=' + JSON.stringify(img)), ...Object.keys(son).map(k => tag('script', `window.${k}=${JSON.stringify(son[k])}`)), ...p.js.map(x => tag('script', x)), '</body></html>'], { type: 'text/html' });
+  return new Blob([p.head, tag('style', css), '</head><body>', p.body, tag('script', 'window.ESTRAN_IMG=' + JSON.stringify(img)), ...Object.keys(son).map(k => tag('script', `window.${k}=${JSON.stringify(son[k])}`)), fin3 && tag('script', fin3), ...p.js.map(x => tag('script', x)), '</body></html>'], { type: 'text/html' });
 }
 async function offlineBox() {
   const m = box('Jouer hors ligne', `<p>Le jeu complet tient dans un seul fichier, à garder sur votre appareil.</p>${HL_HELP}<p id="hlp" role="status">Préparation…</p>`), say = t => { const e = m.querySelector('#hlp'); if (e) e.textContent = t; };
@@ -3571,7 +3572,104 @@ const Naufrage = (() => {
     for (let i = 1; i < 6; i++) setTimeout(() => fx.bubbles(X + rn(-20, 20), Y, 7, R0.width * .5), (VOL + i * 150 * q));
     await new Promise(r => setTimeout(r, FIN - 60 * q)); fx.splash(X, Y, .7); fx.ring(X, Y, '#bff3ec', R0.width * 1.1); fx.bubbles(X, Y, 16, R0.width * .35); UI.sfx.bub(); await new Promise(r => setTimeout(r, 260 * q));
   }
-  return { coule };
+  return { coule, morceaux };
+})();
+
+;
+// ESTRAN, mort d'un capitaine : le temps s'arrête, son portrait est arraché au plateau et vient au centre, il dit ses derniers mots,
+// puis l'élément du VAINQUEUR l'emporte : feu, corail, abysse, foudre, glace ou noyade. Une trace reste à sa place jusqu'au résultat.
+// Fin.coule(KO, vainqueur, { vite, mots }) : KO = [0], [1] ou [0, 1]. L'image est une scène 3D (fin3.js, chargé en cours de partie) ; sans elle, naufrage.js prend le relais.
+const Fin = (() => {
+  const S = Math.sin, C = Math.cos, PI = Math.PI, lim = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = k => k * k * (3 - 2 * k), part = (v, a, b) => lim((v - a) / (b - a)), mix = (a, b, k) => a + (b - a) * k;
+  const MODES = ['noyade', 'corail', 'feu', 'abysse', 'foudre', 'glace'];
+  const QUI = { recif: 1, varech: 1, hippo: 1, braise: 2, chalut: 2, vulcaine: 2, generaloursin: 2, cendrelune: 2, abysse: 3, poulpe: 3, calmar: 3, veilleur: 3, minuit: 3, leviathan: 3, orage: 4, meduse: 4, banquise: 5, boreal: 5, divas: 5 }; // les autres noient
+  const TON = [['#062a33', '#8fe6e0'], ['#2a1a1c', '#ffb9a0'], ['#1f0d06', '#ff9a45'], ['#0b0618', '#9d78ff'], ['#060d20', '#9fd2ff'], ['#0c2232', '#d5f3ff']]; // couleur du voile, couleur de la lumière
+  const DUREE = [2000, 2500, 2300, 2500, 2100, 2000], CHUTE = [1350, 1150, 1450, 1150, 1650, 1150];
+
+  let cv = null, etat = 0, attente = null; // 0 rien, 1 en cours, 2 prête, 3 impossible
+  const image = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  function charge() { // le fichier 3D est lourd : il arrive pendant la partie, jamais au lancement
+    if (window.Fin3) return Promise.resolve(); return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fin3.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+  }
+  const repos = f => new Promise(r => (window.requestIdleCallback || (g => setTimeout(g, 60)))(() => { f(); r(); }, { timeout: 1500 }));
+  function chauffe(heros = []) { // prépare la scène et ses matières pour les vainqueurs possibles : rien à compiler au coup fatal
+    if (UI.calm) return false; if (etat === 0) { etat = 1; attente = (async () => {
+      try {
+        await charge(); const I = { ...Fin3.IMAGES }; await Promise.all(['prof', 'feu', 'boum', 'encre'].map(async k => { I[k] = await image(I[k]); })); cv = document.createElement('canvas'); cv.className = 'c3'; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); etat = 3; }); Fin3.monte(cv, I); etat = 2;
+      } catch (e) { console.warn('fin', e?.message || 'fin3.js absent'); etat = 3; } })(); }
+    if (heros.length) attente.then(async () => { for (const m of new Set(heros.map(h => QUI[h] || 0))) if (etat === 2 && !faits.has(m) && !enScene) { faits.add(m); await repos(() => { if (enScene) return faits.delete(m); Fin3.essai(m); }); } }); return etat === 2;
+  }
+  const faits = new Set(); let enScene = 0;
+
+  /* ---------- la scène ---------- */
+  async function coule(KO, qui, { vite = false, mots = '' } = {}) {
+    const jeu = UI.$('#game'), fini = () => { for (const p of KO) jeu.classList.add('coule' + p); }, m = KO.length > 1 ? 0 : QUI[qui] || 0;
+    if (UI.calm || document.hidden) { fini(); return; }
+    if (etat < 2) { chauffe(); await Promise.race([attente, new Promise(r => setTimeout(r, 1200))]); }
+    if (etat !== 2 || !FX3.ok) return Promise.all(KO.map(p => Naufrage.coule(p, TON[m].slice().reverse(), vite)));
+    const W = innerWidth, H = innerHeight, B = Math.min(W * (KO.length > 1 ? .4 : .66), H * .42, 400), X0 = W / 2, Y0 = H * (m === 3 || m === 0 ? .37 : .4), A = FX3.outils(), M = A.M, pl = A.im, L = A.L; let dpr = Math.min(2, devicePixelRatio || 1);
+    const box = document.createElement('div'); box.id = 'fin'; box.style.setProperty('--v', TON[m][0]); box.innerHTML = '<i></i><p></p><b></b>'; const voile = box.firstChild, dit = box.children[1], flash = box.lastChild;
+    const O = KO.map((p, i) => { const e = UI.$('#h' + p), r = e.getBoundingClientRect(), im = e.querySelector('.pic img'); return { p, e, rc: r, img: im, inv: +e.classList.contains('inv'), sx: r.left + r.width / 2, sy: r.top + r.height / 2, bx: X0 + (KO.length > 1 ? (i ? .24 : -.24) * W : 0), by: Y0, x: 0, y: 0, z: 0, r: 0, d: i ? 1 : -1 }; }); if (O.some(o => !o.img || !o.rc.width)) { fini(); return; }
+    enScene = 1; try { await Promise.all(O.map(o => o.img.decode?.().catch(() => { }))); Fin3.prepare(m, O.map(o => ({ cle: cleDe(o.e, o.img), img: o.img, inv: o.inv }))); Fin3.taille(W, H, dpr, B, Y0); } catch (e) { console.warn('fin', e); enScene = 0; return Promise.all(KO.map(p => Naufrage.coule(p, TON[m].slice().reverse(), vite))); }
+    box.insertBefore(cv, dit); cv.style.opacity = 1; document.body.append(box); UI.$$('.say,.trace').forEach(e => e.remove());
+    const ARRET = 260, LEVE = 1000, MOTS = LEVE + (mots ? Math.min(2100, 900 + mots.length * 20) : 350), EXE = MOTS + DUREE[m], TOMBE = EXE + CHUTE[m], BOUT = TOMBE + 500;
+    const J = UI.sfx.joue, secousse = (n, d = 320) => { sec = { n, t: ms, d }; UI.vibre(n > 9 ? 40 : 18); }; let sec = { n: 0, t: 0, d: 1 }, ms = 0, vit = vite ? 1.6 : 1, eclair = 0, coups = 0;
+    const frappe = v => { eclair = 1; coups++; secousse(6 + v * 9, 380); J('im_foudre', v, 1.25 - v * .35, 0, .25); J('tonnerre', v, 1.3 - v * .4, .05, .3); };
+
+    const acte = [ // les bruits de chaque élément, au fil de l'exécution (k de 0 à 1), puis celui du coup
+      { // NOYADE : le portrait est un hublot, la mer monte dedans, la vitre cède
+        sons: [[0, () => { J('glouglou', .8, .8, 0, .2); J('fl_eau', .5, .8); }], [.35, () => J('bulles', .8, .8, 0, .3)], [.62, () => { J('grince', .6, .7, 0, .3); J('glouglou', .7, .7); }], [.8, () => { J('k_fele', .9, 1.25, 0, .1); secousse(4); }]],
+        coup() { J('k_eclat', 1, .85, 0, .3); J('im_eau', 1, .8, 0, .3); J('plouf', 1, .8, .03, .3); } },
+      { // CORAIL : tout pousse, tout se fige, tout retourne au sable
+        sons: [[0, () => { J('fl_racine', .8, .8, 0, .2); J('harpe_60', .5, 1, 0, .6); }], [.18, () => { J('lg_feuilles', .7, .9, 0, .2); J('harpe_76', .4, 1, 0, .6); }], [.36, () => { J('im_racine', .6, .8, 0, .3); J('harpe_84', .4, 1, 0, .7); }], [.55, () => { J('lg_roche', .6, .8, 0, .3); secousse(4); }], [.7, () => { J('galets', .9, .7, 0, .4); J('b_sable', .8, .6); }], [.86, () => J('galets', .7, .6, 0, .5)]],
+        coup() { J('harpe_52', .6, 1, 0, .8); J('souffle', .5, .7, 0, .4); } },
+      { // FEU : la mèche arrive, la peinture brûle, le laiton fond, la soute saute
+        sons: [[0, () => { J('im_feu', .9, .9, 0, .2); J('fl_feu', .7, 1, .1); secousse(6); }], [.3, () => J('feu', .8, .9)], [.55, () => { J('feu', .9, .75, 0, .2); J('metal', .4, .55, 0, .4); }], [.88, () => J('fl_meche', .7, 1.4)]],
+        coup() { J('canon', 1, .8, 0, .4); J('im_feu', 1, .75, 0, .3); J('m_gros', .9, .8, .05, .4); } },
+      { // ABYSSE : la mer s'ouvre sous lui, on vient le chercher
+        sons: [[0, () => { J('gong', .5, .5, 0, .6); J('lg_visqueux', .6, .7, 0, .3); }], [.24, () => { J('lg_gouffre', .7, .8, 0, .4); }], [.42, () => { J('coupfort', .8, .7, 0, .4); J('lg_visqueux', .7, .6); secousse(8); }], [.6, () => { J('coupfort', 1, .6, 0, .5); J('grince', .6, .6, 0, .4); secousse(12); }], [.66, () => J('k_gouffre', 1, .8, 0, .3)]],
+        coup() { J('plouf', .8, .6, 0, .5); J('baleine', .8, .8, .25, .7); } },
+      { // FOUDRE : trois éclairs, comptez ; le sable frappé devient verre
+        sons: [[.08, () => frappe(.7)], [.34, () => frappe(.85)], [.62, () => { frappe(1); J('lf_foudre', 1, .8, 0, .3); }], [.7, () => { J('triangle', .5, .8, 0, .8); J('glock_96', .3, .7, .05, .8); }]],
+        coup() { J('verre', 1, .9, 0, .5); J('k_eclat', .7, 1.2, 0, .4); setTimeout(() => { J('verre', .8, 1.15, 0, .5); J('casse', .5, 1.2, 0, .3); }, 980 / vit); } },
+      { // GLACE : le givre prend tout, une pichenette suffit
+        sons: [[0, () => { J('vent', .5, .8, 0, .3); J('fl_glace', .7, .9, 0, .3); }], [.25, () => J('glace', .7, .8, 0, .3)], [.5, () => { J('lg_givre', .7, .8, 0, .4); J('glock_108', .2, .8, 0, .7); }], [.84, () => { J('k_fele', 1, 1.3, 0, .1); secousse(5); }]],
+        coup() { J('im_glace', 1, .8, 0, .3); J('verre', .7, .8, .04, .4); J('m_gros', .5, .9, .25, .2); } },
+    ][m];
+    const fleurs = ['petale4', 'petale1'].map(k => k in M ? k : L('petale')[0]);
+
+    /* ---------- déroulé ---------- */
+    const eclat = (al, c = '#fff', d = 150) => { flash.style.cssText = `background:${c};opacity:${al};transition:none`; requestAnimationFrame(() => requestAnimationFrame(() => { flash.style.cssText = `background:${c};opacity:0;transition:opacity ${d}ms ease-out`; })); };
+    const quand = [[0, () => { J('coupfort', 1, .65, 0, .5); J('m_gros', .7, .7, 0, .5); secousse(9, 260); eclat(.35, '#fff3dc', 220); }], [ARRET, () => J('souffle', .5, .6, 0, .4)], [LEVE - 60, () => { J('coeur', .9, .8); if (mots) { dit.textContent = '« ' + mots.replace(/^«\s*|\s*»$/g, '') + ' »'; dit.style.top = Y0 + B * .7 + 'px'; dit.classList.add('on'); } if (m === 2) J('fl_meche', .7, .9); if (m === 4) J('tonnerre', .3, .7, 0, .6); if (m === 3) J('baleine', .4, .6, 0, .8); }], [mix(LEVE, MOTS, .62), () => J('coeur', .7, .7)], [MOTS - 120, () => dit.classList.remove('on')],
+      ...acte.sons.map(([k, f]) => [MOTS + k * DUREE[m], f]), [EXE, () => { acte.coup(); secousse([14, 5, 22, 9, 15, 12][m], 420); const a = [.3, 0, .85, 0, .6, .25][m]; if (a) eclat(a, m === 2 ? '#fff0d0' : '#eefaff', m === 2 ? 260 : 170); }],
+      [TOMBE, () => { fini(); trace(); for (const o of O) o.e.style.visibility = ''; voile.style.opacity = cv.style.opacity = 0; }]].sort((a, b) => a[0] - b[0]);
+    const trace = () => { for (const o of O) { const c = document.createElement('canvas'), w = o.e.offsetWidth, q = dpr, y = c.getContext('2d'); if (!w) continue; c.className = 'trace t' + o.p; c.width = c.height = w * 1.5 * q; c.style.cssText = `left:${o.e.offsetLeft - w * .25}px;top:${o.e.offsetTop - w * .25}px;width:${w * 1.5}px;height:${w * 1.5}px`; y.scale(q, q); y.translate(w * .75, w * .75); y.scale(1.3, 1.3); const T = (k, X, Y, z, r = 0, al = 1, sy = 1) => { const b = M[k]; if (!b) return; const s = z / Math.max(b[2], b[3]); y.save(); y.translate(X, Y); y.rotate(r); y.scale(1, sy); y.globalAlpha = al; y.drawImage(pl, b[0], b[1], b[2], b[3], -b[2] * s / 2, -b[3] * s / 2, b[2] * s, b[3] * s); y.restore(); }, tache = (c1, R, sy = .6) => { y.save(); y.scale(1, sy); const g = y.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, c1); g.addColorStop(.55, c1 + 'b0'); g.addColorStop(1, c1 + '00'); y.fillStyle = g; y.beginPath(); y.arc(0, 0, R, 0, 7); y.fill(); y.restore(); };
+      if (m === 0) { tache('#0b4650', w * .52); T(L('gerbe')[0], 0, w * .02, w * .8, 0, .7); T('bulle', w * .2, -w * .12, w * .2); T('bulle', -w * .16, -w * .04, w * .12); } else if (m === 1) { tache('#e6c39a', w * .5, .5); T(L('racine')[1], -w * .06, -w * .16, w * .62, -.12); T(L('racine')[1], w * .12, -w * .05, w * .42, .3); T(fleurs[0], -w * .02, -w * .34, w * .3); T(fleurs[1], w * .22, w * .12, w * .15, 1); } else if (m === 2) { tache('#120a06', w * .58); tache('#120a06', w * .4); T(L('faille')[0], 0, 0, w * .72, .3); T(L('faille')[0], 0, w * .04, w * .5, 2.2); } else if (m === 3) { tache('#07040f', w * .6); T('tourbillon', 0, 0, w * .95, 0, .85, .62); tache('#07040f', w * .22); } else if (m === 4) { tache('#0c1626', w * .5); for (const a of [.4, 1.7, 2.9, 4, 5.3]) T(L('glacon')[0], C(a) * w * .2, S(a) * w * .12, w * .3, a + 1.57); T(L('glacon')[0], 0, -w * .12, w * .5, .1); } else { tache('#cfeeff', w * .5); T('givre', 0, 0, w * .8, .2, .9, .7); T(L('glacon')[1] || L('glacon')[0], w * .16, w * .06, w * .26, .5); }
+      (o.e.offsetParent || jeu).append(c); } };
+
+    await new Promise(res => {
+      let fait = 0; const stop = () => { if (fait) return; fait = 1; document.removeEventListener('visibilitychange', cache); clearTimeout(garde); while (quand.length) { const q = quand.shift(); if (q[0] === TOMBE) q[1](); } for (const o of O) o.e.style.visibility = ''; box.remove(); try { Fin3.libere(); Fin3.taille(8, 8, 1, 8, 4); } catch { } enScene = 0; res(); }, cache = () => document.hidden && stop(), garde = setTimeout(stop, BOUT / vit * 2.5 + 3000);
+      document.addEventListener('visibilitychange', cache); box.addEventListener('pointerdown', () => { if (ms > ARRET) vit = 3; }); // toucher l'écran presse la scène
+      let t0 = 0, lent = 0; const image1 = t => {
+        if (fait) return; if (etat !== 2) return stop(); const reel = t0 ? t - t0 : 16, dt = Math.min(110, reel) * vit; t0 = t; ms += dt; try {
+          while (quand.length && quand[0][0] <= ms) quand.shift()[1](); if (ms >= BOUT) return stop(); eclair = Math.max(0, eclair - dt / 230);
+          if (reel > 30 && ms > 120) { if (++lent === 9 && dpr > 1) { dpr = Math.max(1, dpr * .72); lent = 0; Fin3.taille(W, H, dpr, B, Y0); } } else lent = Math.max(0, lent - .34); // appareil à la peine : image un peu moins fine, mouvement gardé
+          const s = part(ms, sec.t, sec.t + sec.d), a = sec.n * (1 - s) ** 2, k = part(ms, MOTS, EXE), lev = part(ms, ARRET, LEVE), le = lisse(lev), tire = m === 3 ? part(k, .62, 1) : 0, f = ms > EXE ? (ms - EXE) / 1000 : -1; Fin3.tremble(S(ms * .11) * a / B, C(ms * .13) * a * .8 / B);
+          for (const o of O) { // place de chacun : arraché avec un sursaut, il tourne dans l'air, puis reste suspendu
+            const su = S(part(ms, ARRET, ARRET + 170) * PI) * -.05; o.x = mix(o.sx, o.bx, le); o.y = mix(o.sy, o.by, le) - S(le * PI) * H * .035 + (lev === 1 ? S(ms / 620) * 3 : 0); o.z = mix(o.rc.width, B, lisse(part(ms, ARRET, LEVE + 60))) * (1 + su) * (1 + .035 * S(part(ms, LEVE, LEVE + 260) * PI)); o.r = S(le * PI) * .16 * (o.sx < o.bx ? 1 : -1) + S(ms / 900) * .012; if (ms < ARRET) o.x += S(ms * .5) * 5 * (1 - ms / ARRET);
+          }
+          const pose = (g, i) => { const o = O[i], v = S(le * PI) * (o.sx < W / 2 ? -1 : 1); let y = 0, rx = 0; if (m === 3) { y = -.10 * lisse(part(k, .40, .47)) + .04 * lisse(part(k, .47, .56)) - .2 * lisse(part(k, .58, .65)) - 1.35 * tire * tire; rx = .4 * tire; } if (m === 0 && f > 0) { y = -1.55 * f * f; rx = -.3 * f; } g.position.set((o.x - X0) / B, (Y0 - o.y) / B + y, .25 * S(le * PI)); g.scale.setScalar(o.z / B); g.rotation.set(-.05 + S(ms / 950) * .07 * le + v * .25 + rx, S(ms / 1150 + .4) * .24 * le + v * .85, -o.r); };
+          Fin3.joue({ t: ms / 1000, k, f, dt: Math.min(.05, dt / 1000), pre: part(ms, LEVE - 300, MOTS), frappe: [Math.min(2, coups - 1), m === 4 ? eclair * (eclair > .8 || eclair < .62 ? 1 : .35) : 0], pose }); Fin3.rend();
+        } catch (e) { console.warn('fin', e); return stop(); } requestAnimationFrame(image1);
+      };
+      requestAnimationFrame(t => { voile.style.opacity = 1; image1(t); for (const o of O) o.e.style.visibility = 'hidden'; });
+    });
+  }
+  const cleDe = (e, img) => { const s = img.src, I = window.ESTRAN_IMG || {}, n = (s.match(/([\w-]+)\.(jpg|webp)$/) || [])[1] || Object.keys(I).find(k => I[k] === s) || '', L = [n, n.replace('hero_', ''), e.dataset.f || '']; return L.find(k => k && Fin3.IMAGES.noms.includes(k)) || ''; }; // quel relief va avec cette image
+  function givre(e) { // sort de glace sur une créature : le même givre que la fin « glace », court, sans casse
+    if (UI.calm || !e?.classList?.contains('tok')) return; e.querySelector('.givre')?.remove(); const g = document.createElement('i'); g.className = 'givre'; g.addEventListener('animationend', a => { if (a.target === g && !a.pseudoElement) g.remove(); }); e.append(g); UI.sfx.joue('lg_givre', .45, 1.1, .05, .3);
+  }
+  return { coule, chauffe, givre, MODES, QUI, get pret() { return etat === 2; } };
 })();
 
 ;
