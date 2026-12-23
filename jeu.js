@@ -254,7 +254,7 @@ const C = {
   nacriere: { n: 'Nacrière au berceau', f: 'recif', c: 4, a: 3, h: 4, x: '<b>Entrée</b> : soigne 3 PV à votre capitaine. <b>Accord</b> : à tous vos alliés.', i: (S, p) => { const o = S.P[p].pl; heal(S, 'h' + p, 3, p); if (o) for (const m of S.P[p].board.slice()) heal(S, m.u, 3, p); }, art: 'c_nacriere' },
   posidonie: { n: 'Jardin de posidonie', f: 'recif', c: 2, a: 0, h: 4, k: K.ancre, x: 'Fin de tour : votre autre créature la plus faible gagne +1/+1.', e: (S, p, m) => buff(S, S.P[p].board.filter(o => o !== m && o.h > 0).sort((a, b) => a.h - b.h || a.u - b.u)[0], 1, 1), art: 'c_posidonie', v: 2.5 },
   etrangleur: { n: 'Varech étrangleur', f: 'recif', c: 3, sp_: 1, t: 'ec', x: '2 dégâts et <b>Gèle</b> une créature ennemie.', i: (S, p, m, t) => { deal(S, t, spd(S, p, 2), { p }); freeze(S, find(S, t)); }, art: 'c_varech' },
-  bouture: { n: 'Bouture de corail', f: 'recif', c: 1, a: 1, h: 2, x: 'Fin de tour : +0/+1. <b>Flux</b> : +1/+1 à la place.', e: (S, p, m) => buff(S, m, hi(S) ? 1 : 0, 1), art: 'coral', v: 1.5 },
+  bouture: { n: 'Bouture de corail', f: 'recif', c: 1, a: 1, h: 2, mr: 'F', x: 'Fin de tour : +0/+1. <b>Flux</b> : +1/+1 à la place.', e: (S, p, m) => buff(S, m, hi(S) ? 1 : 0, 1), art: 'coral', v: 1.5 },
   seve: { n: 'Sève marine', f: 'recif', c: 1, sp_: 1, t: 'a', x: 'Soigne un allié de 4 PV. <b>Flux</b> : piochez une carte.', i: (S, p, m, t) => { heal(S, t, 4, p); if (hi(S)) draw(S, p); }, art: 'potion' },
   etoile: { n: 'Étoile recousue', f: 'recif', c: 2, a: 2, h: 3, x: 'Après un soin : +1/+1.', hl: (S, p, m) => buff(S, m, 1, 1), art: 'star', v: 1 },
   anemone: { n: 'Étreinte d’anémone', f: 'recif', c: 2, sp_: 1, t: 'ec', x: 'L’Attaque d’une créature ennemie devient 1.', i: (S, p, m, t) => { const x = find(S, t); buff(S, x, 1 - x.a, 0); }, art: 'anemone' },
@@ -364,7 +364,7 @@ function startTurn(S) {
   HEROES[q.hero].sta?.(S, p); trig(S, p, 'b'); deaths(S); if (S.win == null && S.T > 1) { draw(S, p); deaths(S); } // le premier joueur ne pioche pas à son premier tour
 }
 function endTurn(S) {
-  const p = S.act, q = S.P[p];
+  const p = S.act, q = S.P[p]; emit(S, { t: 'fin', p });
   trig(S, p, 'e'); wave(S, p); HEROES[S.P[other(p)].hero].adv?.(S, other(p)); q.echo = q.mult = 0; deaths(S); if (S.win != null) return;
   for (const m of q.board) if (m.z) m.z--;
   q.surge = 0; if (q.mana > 0) reserve(S, p, q.mana); q.mana = 0;
@@ -901,7 +901,7 @@ function parse(spec, spell, d) {
     if (!spell && (w[0] in TR || w[0] in TT || w[0] === 'hu' || w[0] === 'js') && !(w[0] === 'ti' && w.length === 1)) { tr = w.shift(); if (tr === 'js') fam = w.shift(); }
     let c = null; if (w[0] in COND) c = w.shift(); else if (w[0] in G_.FAMS && w.length > 1) c = '&' + w.shift();
     const k = w.shift(), at = A[k]; if (!at) throw Error('atome inconnu ' + k + ' dans ' + spec); const args = w.splice(0, at[0]); if (args.length < at[0]) throw Error('arguments : ' + spec); const kw = w[0] || '';
-    out.push({ tr, fam, c, k, at, args, kw }); if (at[4]) { d.t ??= args.at(-1); if (d.t !== args.at(-1)) throw Error('deux types de cible : ' + spec); if (c && !d.tset) d.tc = c; else delete d.tc; d.tset = 1; }
+    out.push({ tr, fam, c, k, at, args, kw }); if (!spell && tr !== 'i' && /^[FR]$/.test(c)) d.mr = (d.mr || '') + c; if (at[4]) { d.t ??= args.at(-1); if (d.t !== args.at(-1)) throw Error('deux types de cible : ' + spec); if (c && !d.tset) d.tc = c; else delete d.tc; d.tset = 1; }
   }
   delete d.tset; const T = []; let v = 0, prev = '';
   for (const o of out) { if (o.pw) { T.push(`${B('Puissance')} +1.`); v += 1.5; continue; }
@@ -2583,7 +2583,7 @@ const Carnet = (() => {
     ['cas', 'Collection', 'Pied-de-biche', 'Ouvrir {n} casiers', [10, 40, 120], x => x.col.open],
     ['nac', 'Collection', 'Reflets', 'Réunir {n} cartes nacrées', [1, 10, 40], x => Object.keys(x.col.ir || {}).length, 'Œil de nacre'],
     ['q', 'Collection', 'Parole tenue', 'Accomplir {n} quêtes', [5, 40, 150], x => x.e.nq || 0, 'Parole d’honneur'],
-    ['gq', 'Collection', 'Les grandes affaires', 'Accomplir {n} grandes quêtes', [1, 6, 20], x => x.e.ng || 0],
+    ['gq', 'Collection', 'Les grandes affaires', 'Accomplir {n} quêtes de la semaine', [1, 6, 20], x => x.e.ng || 0],
     ['rang', 'Collection', 'Sur le bout des pattes', 'Porter {n} capitaines au rang 10', [1, 2, 4], x => HS.filter(h => (x.e.m[h]?.x || 0) >= RANG[9]).length, 'Grand maître'],
     // secrets : le nom et la consigne restent cachés jusqu'à la réussite
     ['s_un', 'Secrets', 'Respirer par le nez', 'Gagner avec exactement 1 PV', [1], w('un'), 'Dernier souffle'],
@@ -2660,7 +2660,7 @@ const store = { bac: null, get(k, d) { if (store.bac && k in store.bac) return s
 const opt = store.get('opt', { snd: 1, mus: 1, fast: 0 });
 let file = []; // coups déjà joués dont l'animation attend son tour
 const sleep = ms => new Promise(r => setTimeout(r, (opt.fast ? ms * .5 : ms) * (file.length ? .55 : 1)));
-let depart = false, G = null, V = null, ctx = null, busy = false, sel = null, drag = null, log = [], tideA = 0, surgeT = -1e9;
+let depart = false, G = null, V = null, ctx = null, busy = false, sel = null, drag = null, tideA = 0, surgeT = -1e9;
 
 /* ---------- collection : cartes possédées, nacre, casiers (règles dans archipel.js) ---------- */
 const col = store.get('coll') ? Object.assign(Arch.fresh(), store.get('coll')) : Object.assign(Arch.fresh(), { cas: 3 + Math.min(10, store.get('stats')?.w || 0) }); // les victoires passées donnent déjà des casiers
@@ -2853,7 +2853,7 @@ function punch(c, k) { // coup de caméra : le plateau se resserre un instant su
 function shake(n) { if (!calm) $('#game').animate([0, 1, -1, .6, -.4, 0].map(k => ({ transform: `translate(${k * n}px,${-k * n * .7}px)` })), { duration: 260 }); }
 async function banner(t, c, ms = 750) { const b = $('#banner'), d = document.createElement('div'); d.textContent = t; if (c) d.style.setProperty('--b', c); b.replaceChildren(d); d.animate([{ transform: 'scaleX(0) rotate(-3deg)' }, { transform: 'scaleX(1.06) rotate(-2deg)', offset: .22 }, { transform: 'scaleX(1) rotate(-2deg)', offset: .8 }, { transform: 'scaleX(1) rotate(-2deg)', opacity: 0 }], { duration: ms + 250, fill: 'forwards' }); await sleep(ms); }
 const LINES0 = { ...Dive.LINES, recif: ['Tout repousse, même après moi.', 'Regardez-le fleurir !'], braise: ['J’ai apporté le feu. Vous, l’eau, j’espère ?', 'Toutes les pièces, FEU !'], abysse: ['Le fond vous a gardé une place.', 'Le cortège se met en marche.'], orage: ['Trois secondes entre l’éclair et le bruit. Comptez.', 'Le ciel est à moi.'] };
-const POIDS = [['.tok,.hero', 6], ['#pow,#swap,#end,#menuB,.deck,.bar.me .who', 5], ['.bar.foe .who,.backs', 2], ['#hand', 7], ['#tide,#combo:not([hidden])', 4], ['.say,.tip.on', 9], ['#hint', .15]];
+const POIDS = [['.tok,.hero', 6], ['#histo', 3], ['#pow,#swap,#end,#menuB,.deck,.bar.me .who', 5], ['.bar.foe .who,.backs', 2], ['#hand', 7], ['#tide,#combo:not([hidden])', 4], ['.say,.tip.on', 9], ['#hint', .15]];
 function pose(d, ancre, larg, Z = []) { // d est déjà dans la page ; ancre = élément concerné ; larg = largeurs possibles
   const haut = Math.max(0, parseFloat(getComputedStyle($('#game')).paddingTop) - 6); // jamais sous l'heure du téléphone
   const jeu = $('#game').getBoundingClientRect(), M = POIDS.flatMap(([q, k]) => $$(q).filter(e => e !== d).map(e => { if (e.matches('.tok')) { const x = jeu.left + e.offsetLeft, y = jeu.top + e.offsetTop; return [x - 3, y - 3, x + e.offsetWidth + 3, y + e.offsetHeight + 4, k]; } // la place finale, même si la créature tombe encore
@@ -2891,7 +2891,7 @@ function infoBouton(k) { // carte de sort dessinée à partir du bouton : ce qu'
 }
 function zoom(id, e, m) {
   const z = $('#zoom'); if (!id) { z.hidden = true; return; }
-  z.innerHTML = id === 'pow' || id === 'swap' ? infoBouton(id) : card(id) + gloss(id, m); z.hidden = false; Relief.scan(); const r = e.getBoundingClientRect(), w = z.offsetWidth, h = z.offsetHeight;
+  z.innerHTML = id === 'pow' || id === 'swap' ? infoBouton(id) : card(id) + (G && ctx && !$('#game').hidden ? Combat.glose(V, ctx, id, m) : '') + gloss(id, m); z.hidden = false; Relief.scan(); const r = e.getBoundingClientRect(), w = z.offsetWidth, h = z.offsetHeight;
   z.style.left = Math.max(12, Math.min(W - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
   const up = r.top - h - 14, dn = r.bottom + 14; z.style.top = Math.max(12, up > 8 ? up : dn + h < H ? dn : 12) + 'px';
 }
@@ -2904,7 +2904,7 @@ const face = (h, p) => ctx?.mode === 'dive' && (!p || h === 'reflet') ? art('sui
 function hero(p) {
   const q = V.P[p], h = HEROES[q.hero], e = $('#h' + p); if (e.dataset.k !== q.hero + ctx.mode) { e.dataset.k = q.hero + ctx.mode; e.dataset.f = q.hero; e.dataset.rig = ctx.mode === 'dive' && (!p || q.hero === 'reflet') ? 'suit_' + ctx.setup.h0 : q.hero; e.innerHTML = `<div class="pic">${face(q.hero, p)}</div><span class="arm"></span><span class="hp"></span><i class="lu"></i>`; e.setAttribute('aria-label', h.n); }
   e.querySelector('.hp').textContent = Math.max(0, q.hp); const a = e.querySelector('.arm'); a.textContent = q.armor; a.hidden = !q.armor; e.classList.toggle('up', !!q.up && !h.foe); e.classList.toggle('boss', !!h.boss); e.classList.toggle('inv', q.hero === 'reflet'); e.classList.toggle('vivant', Anime.a(e.dataset.rig));
-  const cap = resMax(V, p), pr = p ? ctx.mode === 'enigme' ? '' : `${q.mana}/${q.mx} perles, Réserve ${q.res}` : `<div class="pearls" title="Perles et Réserve">${Array.from({ length: Math.max(q.mx, q.mana) }, (_, i) => `<i class="${i < q.mana ? 'on' : ''}"></i>`).join('')}${Array.from({ length: cap }, (_, i) => `<i class="res ${i < q.res ? 'on' : ''}"></i>`).join('')}</div>`;
+  const cap = resMax(V, p), nb = `<span class="np"><i class="on"></i><b>${q.mana}</b>/${Math.max(q.mx, q.mana)}</span><span class="np or"><i class="res on"></i><b>${q.res}</b>/${cap}</span>`, pr = p && ctx.mode === 'enigme' ? '' : `<div class="pearls" title="Perles et Réserve">${nb}${p ? '' : Array.from({ length: Math.max(q.mx, q.mana) }, (_, i) => `<i class="${i < q.mana ? 'on' : ''}"></i>`).join('') + Array.from({ length: cap }, (_, i) => `<i class="res ${i < q.res ? 'on' : ''}"></i>`).join('')}</div>`; e.classList.toggle('bas', q.hp > 0 && q.hp <= Math.max(7, q.max * .3) && V.win == null);
   $('#w' + p).innerHTML = `<b>${p && ctx.foeName || h.n}</b>${pr}${h.foe ? h.rule ? `<div class="rl1">${h.rule[0]}${h.cd ? ` : ${h.cd(V)}` : ''}</div>` : '' : `<div class="quest" title="${q.up ? 'Éveil accompli' : 'Éveil : ' + h.qt}"><i style="width:${q.up ? 100 : q.q / h.goal * 100}%"></i></div>`}`;
   $('#k' + p).textContent = q.deck.length;
 }
@@ -2936,10 +2936,10 @@ function render(v) {
     e.className = 'hc' + (on ? ' on' : mine ? ' off' : '') + (on && t.includes(V.tide ? '<b>Flux' : '<b>Reflux') ? ' tideon' : '') + (acc ? ' acc' : '') + (sel?.u === c.u ? ' up' : '') + (gc ? '' : ' att') + (drag?.e === e && drag.moved && !drag.s?.view ? ' drag' : '');
   }
   old.forEach(e => e.remove()); layHand();
-  $('#tide').innerHTML = moonIcon(V.tide) + `<span><b>${V.tide ? 'Haute' : 'Basse'}</b>${ctx.mode === 'enigme' ? 'ne bouge pas seule' : V.tl > 1 ? 'encore 2 manches' : 'change bientôt'}</span>`;
+  $('#tide').innerHTML = moonIcon(V.tide) + `<span><b>${V.tide ? 'Haute' : 'Basse'}</b>${ctx.mode === 'enigme' ? 'ne bouge pas seule' : Combat.compte(V)}</span>`;
   const q = V.P[0], h = HEROES[q.hero], pw = $('#pow'), sw = $('#swap'), cp = mine && !R.pend && canPow(R, 0), cs = mine && !R.pend && canSwap(R, 0);
-  pw.className = cp ? 'on' : ''; neufHTML(pw, `<em>${pcost(V, 0)}</em>${PI[q.hero]}`); pw.style.color = h.col; pw.setAttribute('aria-label', 'Pouvoir : ' + (q.up ? h.p2 : h.p1)[0]);
-  sw.className = cs ? 'on' : ''; neufHTML(sw, `<em>${q.rel.includes('boussole') ? 0 : 1}</em>${hook}`); sw.setAttribute('aria-label', 'Repêcher une carte'); if (ctx.mode === 'enigme') { sw.className = mine ? 'on' : ''; neufHTML(sw, RECUL); sw.setAttribute('aria-label', 'Annuler le dernier coup'); $('#k0').textContent = '?'; $('#k0').setAttribute('aria-label', 'Indice'); } else $('#k0').removeAttribute('aria-label');
+  pw.className = cp ? 'on' : ''; neufHTML(pw, `<em>${pcost(V, 0)}</em>${PI[q.hero]}<small>${mine && R.P[0].used ? 'Utilisé' : 'Pouvoir'}</small>`); pw.style.color = h.col; pw.setAttribute('aria-label', 'Pouvoir : ' + (q.up ? h.p2 : h.p1)[0]);
+  sw.className = cs ? 'on' : ''; neufHTML(sw, `<em>${q.rel.includes('boussole') ? 0 : 1}</em>${hook}<small>${mine && R.P[0].sw ? 'Utilisé' : 'Repêcher'}</small>`); sw.setAttribute('aria-label', 'Repêcher une carte'); if (ctx.mode === 'enigme') { sw.className = mine ? 'on' : ''; neufHTML(sw, RECUL + '<small>Annuler</small>'); sw.setAttribute('aria-label', 'Annuler le dernier coup'); $('#k0').textContent = '?'; $('#k0').setAttribute('aria-label', 'Indice'); } else $('#k0').removeAttribute('aria-label');
   const left = mine && (cp || R.P[0].hand.some(c => canPlay(R, 0, c)) || attackers(R, 0).length); $('#end').className = mine ? left ? 'go' : 'done' : ''; $('#end').textContent = V.act === 0 ? 'Fin du tour' : 'Adversaire';
   $('#hint').textContent = coach(mine, cp); $('#combo').hidden = !V.P[0].echo; if (V.P[0].echo) drawCombo(V.P[0]);
   Son.tide = V.tide; if (V.win == null) { const a = V.P[0], b = V.P[1], th = V.P[1].board.reduce((s, m) => s + m.a, 0); Son.tense(.12 + .34 * (1 - Math.max(0, a.hp) / a.max) + .3 * (1 - Math.max(0, b.hp) / b.max) + Math.min(.25, th / 40) + Math.min(.3, a.echo * a.mult / 160) + V.T * .008); if (ctx.mode === 'dive' && a.hp > 0 && a.hp <= 8 && V.act === 0 && !busy) sfx.heart(); }
@@ -2947,8 +2947,9 @@ function render(v) {
     const f = V.P[1].hero, B = V.P[0].board.filter(m => m.h > 0), m = V.win != null ? 0 : f === 'varech' ? B.sort((a, b) => b.a - a.a || a.u - b.u)[0] : f === 'veilleur' && V.tl < 2 ? weakest(V, 0) : 0;
     $$('#b0 .proie').forEach(e => e.classList.remove('proie')); const e = m && E(m.u); if (e) { e.classList.add('proie'); e.dataset.pr = f === 'varech' ? 'Étreinte' : 'Leurre'; }
   }
+  Combat.annonce(V, ctx); Combat.peint(V, ctx);
   $('#game').classList.toggle('danger', V.P[0].hp > 0 && V.P[0].hp + V.P[0].armor <= 8 && V.win == null);
-  if (ctx.mode === 'lecon') Tuto.suis(mine && !busy); else tips(mine && !busy, cp, cs); vise();
+  if (ctx.mode === 'lecon') Tuto.suis(mine && !busy); else if (ctx.mode === 'guide') Guide.suis(mine && !busy); else tips(mine && !busy, cp, cs); vise();
 }
 /* ---------- conseils : chacun paraît une seule fois, au moment où il sert, et ne bloque aucun geste ---------- */
 const TIPS = [ // [clé, condition, élément montré, texte]
@@ -2976,7 +2977,7 @@ function tips(mine, cp, cs) {
 }
 addEventListener('pointerdown', () => { if (tipOn && performance.now() - tipOn.at > 250) tipOff(); }, true);
 function coach(mine, cp) {
-  if (V.act) return 'L’adversaire réfléchit…'; if (ctx.mode === 'enigme' && !sel) return DefisUI.consigne(); if (!mine) return '…';
+  if (V.act) return Combat.phrase() || 'L’adversaire réfléchit…'; if (ctx.mode === 'enigme' && !sel) return DefisUI.consigne(); if (!mine) return '…';
   if (sel?.swap) return 'Touchez la carte à remettre sous la pioche.'; if (sel) return sel.need ? 'Choisissez une cible en surbrillance.' : 'Touchez la plage pour jouer la carte.';
   if (attackers(V, 0).length) return 'Glissez une créature verte sur sa cible.'; if (V.P[0].hand.some(c => canPlay(V, 0, c))) return 'Glissez une carte sur la plage pour la jouer.';
   if (cp) return 'Votre pouvoir de capitaine est disponible.'; return V.P[0].mana ? 'Terminez : vos perles iront en Réserve pour vos sorts.' : 'Tout est joué, terminez le tour.';
@@ -3015,25 +3016,25 @@ async function waveEv(e) { // l'onde de choc quitte le plateau et frappe le capi
 
 /* ---------- lecture des événements ---------- */
 const vie = (p, m) => { const e = $('#h' + p); Anime.humeur('h' + p, m); if (!e.classList.contains('vivant') || calm || m === 'coup') return; e.classList.add('vif'); clearTimeout(e.vif); e.vif = setTimeout(() => e.classList.remove('vif'), m === 'parle' ? 2900 : 1900); }; // le portrait s'avance quand il parle ou agit
-const nm = t => isHero(t) ? HEROES[V.P[+t[1]].hero].n : C[find(V, t)?.id]?.n || '…';
-const who = p => p ? 'Adversaire' : 'Vous';
+const nm = t => isHero(t) ? +t[1] ? ctx.foeName || HEROES[V.P[1].hero].n : 'vous' : C[find(V, t)?.id]?.n || '…';
 async function playEv(L) {
-  if (!/lecon|enigme/.test(ctx.mode)) Carnet.suit(ctx.sv ??= {}, L, V?.P);
+  if (!/lecon|enigme|guide/.test(ctx.mode)) Carnet.suit(ctx.sv ??= {}, L, V?.P);
   for (let i = 0; i < L.length; i++) try { // un effet qui échoue ne doit jamais bloquer la partie
-    const e = L[i], nx = L[i + 1], same = nx && nx.t === e.t; const at = e.tg != null ? E(e.tg) : null;
+    const e = L[i], nx = L[i + 1], same = nx && nx.t === e.t; Combat.note(e, V); const at = e.tg != null ? E(e.tg) : null;
     { const x = at || (e.us && E(e.us[0])); Son.place(x ? ctr(x).x / W * 2 - 1 : null); } // au casque, le bruit vient de l'endroit où il se passe
     if (/^(play|pow|atk|turn|onde)$/.test(e.t)) { const k = e.t === 'play' ? Fleches.pour(e.id) : e.t === 'pow' && e.tg != null ? Fleches.pour(0, e.v.P[e.p].hero) : ''; choc = k && (e.tg != null || e.spell && k !== 'corde') ? { k, tg: e.tg } : null; }
     else if (choc && (choc.tg == null ? /^(dmg|freeze|heal|die)$/.test(e.t) : e.tg === choc.tg || e.us?.includes(choc.tg))) touche(); // sorts à mise en scène et créatures qui visent en arrivant : au premier effet sur la cible
     switch (e.t) {
-      case 'turn': render(e.v); if (e.p === 1 && e.v.T > 4) talk(1, 'prov', .16); if (e.p === 0) { sfx.turn(); await banner('À vous', 0, 650); } else await sleep(250); log.push(`— ${who(e.p)}, manche ${Math.ceil(e.v.T / 2)}`); break;
+      case 'turn': render(e.v); if (e.p === 1 && e.v.T > 4) talk(1, 'prov', .16); if (e.p === 0) { sfx.turn(); await banner('À vous', 0, 650); } else await sleep(250); break;
+      case 'fin': break;
       case 'draw': render(e.v); sfx.card(); await sleep(same ? 90 : 170); break;
       case 'play': {
-        log.push(`${who(e.p)} : ${C[e.id].n}${e.tg != null ? ' → ' + nm(e.tg) : ''}`); const from = ctr($('#h' + e.p));
-        if (e.p) { const z = $('#zoom'); z.innerHTML = card(e.id, { ir: 0 }) + gloss(e.id); z.hidden = false; z.style.left = W / 2 - z.offsetWidth / 2 + 'px'; z.style.top = H * .2 + 'px'; sfx.card(); if (!calm) z.animate([{ transform: `translate(${from.x - W / 2}px,${from.y - H * .4}px) rotateY(180deg) scale(.15)` }, { transform: 'rotateY(0) scale(1.08)', offset: .75 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); await sleep(1100); z.hidden = true; }
+        const from = ctr($('#h' + e.p));
+        if (e.p) { const z = $('#zoom'); z.innerHTML = card(e.id, { ir: 0 }) + (e.tg != null ? `<div class="cible">Cible : <b>${nm(e.tg)}</b></div>` : '') + gloss(e.id); z.hidden = false; z.style.left = W / 2 - z.offsetWidth / 2 + 'px'; z.style.top = H * .2 + 'px'; sfx.card(); if (!calm) z.animate([{ transform: `translate(${from.x - W / 2}px,${from.y - H * .4}px) rotateY(180deg) scale(.15)` }, { transform: 'rotateY(0) scale(1.08)', offset: .75 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); await sleep(1100); z.hidden = true; }
         render(e.v); if (e.spell) { const f = C[e.id].f || 'n'; if (!await FX2.spell(e.id, from, e.tg != null ? ctr(at) : null, e.p)) { sfx.spell(f); if (e.tg != null) await cast(f, from, ctr(at)); else await castAll(f, e.p); } } break; }
       case 'summon': if (C[e.id].l && await Legendes.entre(e.id, () => { render(e.v); return E(e.tg); })) { shake(13); await sleep(same ? 200 : 420); break; } if (C[e.id].l) await legend(e.id); render(e.v); sfx.unit(C[e.id]); { const c = ctr(E(e.tg)), f = C[e.id].f || 'n'; setTimeout(() => { land(c.x, c.y + 34, C[e.id].l ? 1.7 : C[e.id].c >= 5 ? 1.3 : .9); FX2.summon(C[e.id], c); if (f !== 'n') burst(c.x, c.y + 20, FXC[f], 10, 4, -.04); shake(C[e.id].l ? 13 : C[e.id].c >= 5 ? 7 : 2); }, 190); if (C[e.id].l) { rays(c.x, c.y, '#ffcf5a'); burst(c.x, c.y, ['#ffcf5a', '#fff'], 44, 11); } } await sleep(same ? 110 : 230); break;
       case 'atk': {
-        const a = E(e.a), b = E(e.tg); log.push(`${nm(e.a)} attaque ${nm(e.tg)}`); if (a && b && !calm) { const A = ctr(a), B = ctr(b), dx = (B.x - A.x) * .8, dy = (B.y - A.y) * .8; a.style.zIndex = 20; FX3.bond(a, opt.fast ? 300 : 460); await a.animate([{ transform: 'none' }, { transform: `translate(${-dx * .1}px,${-dy * .12}px) scale(1.14)`, offset: .45, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: `translate(${dx}px,${dy}px) scale(1.1)` }], { duration: opt.fast ? 220 : 330 }).finished; a.animate([{ transform: `translate(${dx}px,${dy}px) scale(1.1)` }, { transform: `translate(${dx}px,${dy}px) scale(1.1)`, offset: .2 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }).onfinish = () => a.style.zIndex = ''; burst(B.x, B.y, ['#fff', '#ffcf5a'], 12, 8); const fm = C[find(V, e.a)?.id]; if (fm) sfx.impact(Fleches.attaque(fm.id), .8); else sfx.slash(); if (fm?.fam) FX2.strike(fm, A, B); else { slash(B.x, B.y, Math.atan2(dy, dx) + 1); slash(B.x, B.y, Math.atan2(dy, dx) + 2.2); } } break; }
+        const a = E(e.a), b = E(e.tg); if (a && b && !calm) { const A = ctr(a), B = ctr(b), dx = (B.x - A.x) * .8, dy = (B.y - A.y) * .8; a.style.zIndex = 20; FX3.bond(a, opt.fast ? 300 : 460); await a.animate([{ transform: 'none' }, { transform: `translate(${-dx * .1}px,${-dy * .12}px) scale(1.14)`, offset: .45, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: `translate(${dx}px,${dy}px) scale(1.1)` }], { duration: opt.fast ? 220 : 330 }).finished; a.animate([{ transform: `translate(${dx}px,${dy}px) scale(1.1)` }, { transform: `translate(${dx}px,${dy}px) scale(1.1)`, offset: .2 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }).onfinish = () => a.style.zIndex = ''; burst(B.x, B.y, ['#fff', '#ffcf5a'], 12, 8); const fm = C[find(V, e.a)?.id]; if (fm) sfx.impact(Fleches.attaque(fm.id), .8); else sfx.slash(); if (fm?.fam) FX2.strike(fm, A, B); else { slash(B.x, B.y, Math.atan2(dy, dx) + 1); slash(B.x, B.y, Math.atan2(dy, dx) + 2.2); } } break; }
       case 'dmg': { sfx.hit(e.n); if (isHero(e.tg)) vie(+e.tg[1], 'coup'); num(at, '-' + e.n); const c = ctr(at); Scene.goutte(c.x, c.y, Math.min(1.6, .4 + e.n * .15)); light(c.x, c.y, '#ff6a3c', 46 + e.n * 9, 14); burst(c.x, c.y, ['#ff7a48', '#ffd9a0'], 8 + e.n * 2, 4 + e.n * .7); if (deep()) { bubbles(c.x, c.y, 5 + e.n * 2, 22); if (e.n >= 3) Scene.shock(c.x, c.y, .22 + e.n * .07); if (e.tg === 'h0' && e.n >= 4) visor(c.x + 30, c.y - H * .16, Math.min(1, .45 + e.n * .07)); } if (e.n >= 5) { punch(c, Math.min(.07, .02 + e.n * .005)); } if (e.n >= 4 || isHero(e.tg)) shake(Math.min(14, 3 + e.n * 1.4)); at?.animate([{ filter: 'brightness(3)' }, { filter: 'none' }], 200); render(e.v); if (isHero(e.tg)) { const p = +e.tg[1], q = e.v.P[p]; if (q.hp > 0 && q.hp <= 7 && !(q.hp + e.n <= 7)) { spoke = 0; talk(p, 'low'); } else if (e.n >= 4) Math.random() < .5 ? talk(p, 'hit') : talk(1 - p, 'big'); } await sleep(same ? 60 : 210); break; }
       case 'retour': { render(e.v); await FX2.revive(ctr(at)); break; }
       case 'fureur': { FX2.fury(at, ctr(at)); await sleep(90); break; }
@@ -3044,17 +3045,17 @@ async function playEv(L) {
       case 'freeze': { sfx.ice(); const c = ctr(at); ring(c.x, c.y, '#dff8ff'); Fin.givre(at); render(e.v); await sleep(120); break; }
       case 'silence': { sfx.ice(); const c = ctr(at); ring(c.x, c.y, '#fff'); render(e.v); await sleep(250); break; }
       case 'bounce': case 'die': { if (e.t === 'die') sfx.die(e.us.map(u => C[find(V, u)?.id]).filter(Boolean)); else sfx.card(); const els = e.us.map(E).filter(Boolean); els.forEach(x => { const c = ctr(x); if (e.t === 'die') { smoke(c.x, c.y, '#4a3b30', 9, 40, .6, .6); burst(c.x, c.y, ['#ff9a4a', '#ffd48a'], 16, 6); land(c.x, c.y + 34, .8); if (deep()) bubbles(c.x, c.y, 22, 30); } if (e.t === 'die') { shatter(x); x.style.visibility = 'hidden'; } else { swirl(c.x, c.y, ['#fff', '#7fe0e0'], 60, 20); x.animate([{ transform: 'none' }, { transform: 'translateY(-90px) scale(.2) rotate(200deg)', opacity: 0 }], { duration: 270, fill: 'forwards' }); } }); await sleep(260); render(e.v); break; }
-      case 'wreck': log.push(`Épave de ${C[e.id].n}`); await sleep(110); break;
-      case 'tide': sfx.tide(); surge(e.tide); render(e.v); log.push(`Marée ${e.tide ? 'haute' : 'basse'}`); await banner(e.tide ? 'Marée haute' : 'Marée basse', 0, 900); break;
-      case 'awake': { sfx.awake(); render(e.v); const c = ctr($('#h' + e.p)); ring(c.x, c.y, '#ffcf5a', 220); rays(c.x, c.y, '#ffcf5a', 340, 90); burst(c.x, c.y, ['#ffcf5a', '#fff'], 50, 12, 0); say(e.p, 1); log.push(`Éveil : ${HEROES[e.v.P[e.p].hero].p2[0]}`); await banner('Éveil !', '#c98a10', 900); break; }
-      case 'pow': { const q = e.v.P[e.p], h = HEROES[q.hero]; log.push(`${who(e.p)} : ${(q.up ? h.p2 : h.p1)[0]}`); render(e.v); vie(e.p, 'joue'); sfx.spell(q.hero); if (e.tg != null) await cast(FXC[q.hero] ? q.hero : 'n', ctr($('#h' + e.p)), ctr(at)); else { const c = ctr($('#h' + e.p)); ring(c.x, c.y, h.col, 90); await sleep(130); } break; }
+      case 'wreck': await sleep(110); break;
+      case 'tide': sfx.tide(); surge(e.tide); render(e.v); await banner(e.tide ? 'Marée haute' : 'Marée basse', 0, 900); break;
+      case 'awake': { sfx.awake(); render(e.v); const c = ctr($('#h' + e.p)); ring(c.x, c.y, '#ffcf5a', 220); rays(c.x, c.y, '#ffcf5a', 340, 90); burst(c.x, c.y, ['#ffcf5a', '#fff'], 50, 12, 0); say(e.p, 1); await banner('Éveil !', '#c98a10', 900); break; }
+      case 'pow': { const q = e.v.P[e.p], h = HEROES[q.hero]; render(e.v); vie(e.p, 'joue'); sfx.spell(q.hero); if (e.tg != null) await cast(FXC[q.hero] ? q.hero : 'n', ctr($('#h' + e.p)), ctr(at)); else { const c = ctr($('#h' + e.p)); ring(c.x, c.y, h.col, 90); await sleep(130); } break; }
       case 'combo': await comboEv(e); break;
       case 'onde': await waveEv(e); break;
-      case 'regle': { const h = HEROES[e.v.P[e.p].hero], c = ctr($('#h' + e.p)); log.push(`${h.n} : ${h.rule[0]}`); ring(c.x, c.y, h.col, 130); smoke(c.x, c.y, h.col, 5, 40, .1, .35); vie(e.p, 'joue'); $('#w' + e.p + ' .rl1')?.animate([{ filter: 'brightness(3)', transform: 'scale(1.3)' }, { filter: 'none', transform: 'none' }], 700); if (e.v.P[e.p].hero === 'bernard' && !e.v.P[e.p].armor) sfx.crack(); FX2.rule(e.v.P[e.p].hero, c); await sleep(260); break; }
+      case 'regle': { const h = HEROES[e.v.P[e.p].hero], c = ctr($('#h' + e.p)); ring(c.x, c.y, h.col, 130); smoke(c.x, c.y, h.col, 5, 40, .1, .35); vie(e.p, 'joue'); $('#w' + e.p + ' .rl1')?.animate([{ filter: 'brightness(3)', transform: 'scale(1.3)' }, { filter: 'none', transform: 'none' }], 700); if (e.v.P[e.p].hero === 'bernard' && !e.v.P[e.p].armor) sfx.crack(); FX2.rule(e.v.P[e.p].hero, c); await sleep(260); break; }
       case 'phase': render(e.v); if (HEROES[e.v.P[e.p].hero].arch) await Archipel.phase(e.p); else await Plongee.phase(e.p); break;
       case 'secours': { render(e.v); sfx.awake(); sfx.bub(); const c = ctr($('#h' + e.p)); rays(c.x, c.y, '#8fe8ff', 300, 70); await banner('Bouteille de secours !', '#14535a', 900); break; }
-      case 'swap': sfx.card(); render(e.v); log.push(`${who(e.p)} : carte repêchée`); await sleep(150); break;
-      case 'fatigue': log.push(`${who(e.p)} : pioche vide`); await banner(`Pioche vide : ${e.n}`, '#5b1a1a', 600); break;
+      case 'swap': sfx.card(); render(e.v); await sleep(150); break;
+      case 'fatigue': await banner(`Pioche vide : ${e.n}`, '#5b1a1a', 600); break;
       case 'full': if (e.p === 0) await banner('Main pleine', '#48666c', 500); break;
       case 'win': { render(e.v); Son.hush(1); setTimeout(() => Son.hush(0), 2600); const KO = e.w < 2 ? [1 - e.w] : [0, 1], g = G; KO.forEach(p => vie(p, 'perd')); if (e.w < 2) { vie(e.w, 'gagne'); $$('.say').forEach(x => x.remove()); spoke = 0; if (!Fin.chauffe()) { talk(1 - e.w, 'lose'); await sleep(620); } }
         await Fin.coule(KO, e.w < 2 ? V.P[e.w].hero === 'reflet' ? V.P[1 - e.w].hero : V.P[e.w].hero : '', { vite: opt.fast, mots: e.w < 2 ? Arch.V[V.P[1 - e.w].hero]?.lose || '' : '' }); if (G !== g) return; $$('.say').forEach(x => x.remove()); if (e.w < 2) { spoke = 0; talk(e.w, 'win'); await sleep(900); } break; }
@@ -3077,14 +3078,14 @@ async function next() {
   while (G === g && g.act === 1 && g.win == null) { render(clone(g)); await sleep(420); if (G !== g) return; const A = ctx.mode === 'lecon' ? Tuto.adverse(g) : think(g, ctx.lvl); g.ev = []; if (!act(g, A)) act(g, { t: 'end' }); const ev = g.ev; g.ev = []; await playEv(ev); await suite(g); }
   if (G !== g) return; busy = false; render(clone(g)); save(); if (g.win != null) finish(); else if (g.pend) sondeBox();
 }
-const save = () => !/lecon|enigme/.test(ctx.mode) && store.set('duel', G && G.win == null ? { G: { ...G, ev: null }, ctx, log: log.slice(-80) } : null);
+const save = () => !/lecon|enigme|guide/.test(ctx.mode) && store.set('duel', G && G.win == null ? { G: { ...G, ev: null }, ctx, hist: Combat.garde() } : null);
 
 /* ---------- gestes ---------- */
 function clearAim() { $$('.tgt,.doom').forEach(e => e.classList.remove('tgt', 'doom')); $$('.fc').forEach(e => e.remove()); $('#arrow').style.display = 'none'; $('#b0').classList.remove('drop'); $('#swap').classList.remove('hot'); }
 const RECUL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5L4 10l5 5"/><path d="M4 10h10a5 5 0 0 1 0 10h-3"/></svg>';
 const jeu = { // prises pour defis-ui.js
   get G() { return G; }, set G(v) { G = v; }, get busy() { return busy; }, set busy(v) { busy = v; },
-  pose(S, c) { ctx = c; G = S; log = []; ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); stage(); $('#game').classList.add('enigme'); show(''); $('#game').hidden = false; jeu.remet(S); },
+  pose(S, c) { ctx = c; G = S; Combat.vide(); ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); stage(); $('#game').classList.add('enigme'); show(''); $('#game').hidden = false; jeu.remet(S); },
   remet(S) { G = S; file = []; busy = false; depart = false; sel = null; clearAim(); zoom(); render(clone(G)); }, async deroule(ev) { await playEv(ev); if (G) render(clone(G)); },
 };
 const legal = s => { if (s.a != null) { const m = find(G, s.a); return m && canAtk(G, m) ? atkTargets(G, m) : []; } if (s.pow) return powTargets(G, 0) || []; const c = s.u != null && s.need && G.P[0].hand.find(c => c.u === s.u); return c ? targets(G, 0, tspec(G, 0, C[c.id])) : []; };
@@ -3147,7 +3148,7 @@ function vibre(ms = 12) {
 if (inter) {
   const pose1 = () => { for (const b of $$('.btn,button.case,#end,#swap')) { const i = b.querySelector(':scope>.vib'), veut = !!opt.vib && !b.disabled; if (i) i.hidden = !veut; else if (veut) { const n = mkInter(); n.className = 'vib'; b.append(n); } } };
   let prevu = 0; new MutationObserver(() => { if (!prevu) prevu = requestAnimationFrame(() => { prevu = 0; pose1(); }); }).observe(document.body, { childList: true, subtree: true }); pose1();
-} else if (navigator.vibrate) addEventListener('click', ev => { if (ev.target.closest('.btn,.case,#end,#swap')) vibre(8); }, true);
+} else if (navigator.vibrate) addEventListener('click', ev => { if (ev.target.closest('.btn,.case,#end,#swap,#vo')) vibre(8); }, true);
 function up(ev) {
   if (!drag) return; const d = drag, s = d.s, x = ev.clientX, y = ev.clientY; drag = null; d.e.classList.remove('drag'); d.e.style.pointerEvents = d.e.style.opacity = '';
   if (ev.type === 'pointercancel') { clearAim(); zoom(); if (V) layHand(); return; }
@@ -3185,8 +3186,8 @@ $('#game').addEventListener('pointerover', ev => { if (ev.pointerType !== 'mouse
 $('#game').addEventListener('pointerleave', ev => { if (!sel && ev.pointerType === 'mouse') zoom(); });
 $('#end').onclick = () => { if (ready()) { sfx.click(); doAct({ t: 'end' }); } };
 $('#swap').onclick = () => { if (ctx.mode === 'enigme') return DefisUI.annule(); if (!ready() || !canSwap(G, 0)) return swapBox(); sel = sel?.swap ? null : { swap: 1 }; clearAim(); render(V); };
-$('#tide').onclick = () => box('La marée', `<p>La marée change ${V.rule === 'lune' ? 'à chaque manche' : 'toutes les 2 manches'}, pour les deux joueurs. Rien n’est caché : vous pouvez l’anticiper.</p><p>À marée <b>basse</b>, les effets <b>Reflux</b> sont actifs. À marée <b>haute</b>, ce sont les effets <b>Flux</b>. Une carte dorée dans votre main profite de la marée du moment.</p>`);
-$('#k0').onclick = () => ctx.mode === 'enigme' ? DefisUI.indice() : deckBox(0); $('#k1').onclick = () => box('Pioche adverse', `<p>${V.P[1].deck.length} cartes restantes, ${V.P[1].hand.length} en main.</p>`); $('#menuB').onclick = menuBox;
+$('#tide').onclick = () => Combat.maree(); $('#histo').onclick = () => { sfx.click(); Combat.histo(); };
+$('#k0').onclick = () => ctx.mode === 'enigme' ? DefisUI.indice() : deckBox(0); $('#k1').onclick = () => ctx.mode === 'guide' ? Guide.deck() : box('Pioche adverse', `<p>${V.P[1].deck.length} cartes restantes, ${V.P[1].hand.length} en main.</p>`); $('#menuB').onclick = menuBox;
 const SORTIE = [/^(Fermer|Retour|Annuler|Revenir|Rester|Laisser|Garder ma partie|Compris)/, /^(Terminé|Continuer|Remonter$)/]; // Échap ferme une fenêtre par son bouton le plus prudent, sinon revient en arrière
 addEventListener('keydown', ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat && /^(e|Escape)$/.test(ev.key)) return;
   if (ev.key === 'Escape' && !ev.defaultPrevented) { const s = $('.boss-in .skip'), M = $('#modal'); if (s) return s.click(); if (!M.hidden) { const B = [...M.querySelectorAll('.btns .btn:not(:disabled)')]; for (const r of SORTIE) { const b = B.find(b => r.test(b.textContent)); if (b) return b.click(); } return; } if ($('#screen').innerHTML) return void $('#screen #bk')?.click(); }
@@ -3201,7 +3202,7 @@ const emoWire = () => $$('.emo button').forEach(b => { b.onclick = () => { $('#m
 const relHTML = r => r.length ? `<div class="rel">${r.map(k => `<span><b>${RELICS[k][0]}</b> : ${RELICS[k][1]}</span>`).join('')}</div>` : '';
 const swapBox = () => box('Repêcher', '<p>Une fois par tour, pour 1 perle (ou 1 de Réserve), glissez une carte de votre main sur ce bouton : elle passe sous la pioche et vous en tirez une autre.</p>');
 function deckBox(p) { const n = {}; V.P[p].deck.forEach(i => n[i] = (n[i] || 0) + 1); box('Votre pioche', `<p>${V.P[p].deck.length} cartes, ordre inconnu.</p><div class="list">${Object.keys(n).sort((a, b) => C[a].c - C[b].c).map(i => `<div><b>${C[i].c}</b> ${C[i].n}${n[i] > 1 ? ' ×' + n[i] : ''}</div>`).join('')}</div>`, [['Fermer', null, 'pri'], ['Changer le dos', () => Dos.menu(() => { if (G) { show(''); $('#game').hidden = false; render(V); } else home(); })]]); }
-function sondeBox() { const m = box('Sonder', `<p>Prenez une carte. Les autres passent sous la pioche.</p><div class="trio">${G.pend.opts.map((i, k) => `<button data-i="${k}">${card(i)}</button>`).join('')}</div>`, []); m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { m.hidden = true; doAct({ t: 'pick', i: +b.dataset.i }); }); }
+function sondeBox() { const m = box('Sonder', `<p>Prenez une carte. Les autres passent sous la pioche.</p><div class="trio">${G.pend.opts.map((i, k) => `<button data-i="${k}">${card(i)}</button>`).join('')}</div>`, []); m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { m.hidden = true; doAct({ t: 'pick', i: +b.dataset.i }); }); if (ctx.mode === 'guide') Guide.sonde(m); }
 async function credits(back) { // les auteurs des sons et des musiques enregistrés
   await Son.credits(); const L = window.ESTRAN_CREDITS || [], esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
   box('Crédits', `<p>Musiques, trouvées sur opengameart.org, mises au même volume :</p><div class="list"><div><b>« Pirate Tavern Loop »</b>, Emma Andersson (Emma_MA) (CC BY 4.0) : l’accueil, la première île</div><div><b>« Pirate’s Orchestra »</b>, Dizzy Crow (CC0) : les duels sur la plage</div><div><b>« A Sailor’s Chant »</b>, Thimras (CC0) : le Phare</div><div><b>« The Old Tower Inn »</b>, RandomMind (CC0) : la carte de plongée, la première île</div><div><b>« Rejoicing »</b>, RandomMind (CC0) : les combats sous l’eau</div><div><b>« Tiny Swords Duel »</b>, Alexandr Zhelanov (CC BY 4.0) : les gardiens</div><div><b>« Creepy ambient loop »</b>, epb9000 (CC0) : ailleurs</div></div>${L.length ? `<div class="list">${L.map(c => `<div>${esc(c.titre)}, ${esc(c.auteur)} (${esc(c.licence)})</div>`).join('')}</div>` : ''}<p>Licence CC BY 4.0 : creativecommons.org/licenses/by/4.0 ; CC BY 3.0 : creativecommons.org/licenses/by/3.0. Aucun son du jeu n’est fabriqué par le code.</p>${window.Compteur ? '<p>Ce site compte les appareils, les ouvertures et les parties, sans nom ni identifiant, grâce au service Abacus.</p>' : ''}`, [...(window.Compteur ? [[`Me compter : ${Compteur.actif ? 'oui' : 'non'}`, () => { Compteur.bascule(); credits(back); }]] : []), ['Retour', back, 'pri']]);
@@ -3214,11 +3215,16 @@ function flotteurs(svg) { // les routes des cartes : une file de flotteurs posé
 }
 const reglettes = () => [['vm', 'Musique'], ['vs', 'Bruitages'], ['va', 'Ambiance']].map(([k, l]) => `<label class="vol"><span>${l}</span><input type="range" style="--v:${opt[k]}" min="0" max="100" value="${opt[k] * 100 | 0}" data-k="${k}"><output>${opt[k] * 100 | 0}</output></label>`).join('');
 const volBox = back => glisse(box('Volume', reglettes(), [['Terminé', back || null, 'pri'], ['Crédits', () => credits(() => volBox(back))]]));
-function params() { // réglages de l'accueil
-  Son.silencieux(opt.sil);
-  const tg = (k, l) => [`${l} : ${opt[k] ? 'oui' : 'non'}`, () => { opt[k] ^= 1; store.set('opt', opt); params(); }];
-  const m = box('Paramètres', reglettes(), [['Dos de cartes', () => Dos.menu(home)], tg('fast', 'Vitesse rapide'), [`Image : ${['automatique', 'belle', 'légère'][opt.img || 0]}`, () => { opt.img = ((opt.img || 0) + 1) % 3; store.set('opt', opt); Allure.regle(opt.img); params(); }], ...(Mouvement.reduit ? [[`Animations : ${opt.anim ? 'complètes' : 'réduites'}`, () => { opt.anim ^= 1; store.set('opt', opt); location.reload(); }]] : []), ...(navigator.vibrate || inter ? [tg('vib', 'Vibrations')] : []), ...(navigator.audioSession ? [tg('sil', 'Son en silencieux')] : []), ['Transférer', transfert], ['Crédits', () => credits(params)], ['Réinitialiser le jeu', razBox, 'rz'], ['Terminé', null, 'pri fin']]);
-  glisse(m); m.firstChild.classList.add('param');
+function params(back) { // réglages ; back : la pause d'une partie, où seuls le son et le jeu se règlent
+  Son.silencieux(opt.sil); const y = $('#modal .param') ? $('#modal').scrollTop : 0, enJeu = !!back;
+  const tg = (k, l) => [l, b => { opt[k] ^= 1; store.set('opt', opt); if (k === 'sil') Son.silencieux(opt.sil); b.setAttribute('aria-checked', !!opt[k]); }, !!opt[k]], va = (l, f, c) => [l, f, '›', c];
+  const S = [['Jeu', [tg('fast', 'Vitesse rapide'), ...(navigator.vibrate || inter ? [tg('vib', 'Vibrations')] : []), ...(navigator.audioSession ? [tg('sil', 'Son en silencieux')] : []),
+    ['Image', () => { opt.img = ((opt.img || 0) + 1) % 3; store.set('opt', opt); Allure.regle(opt.img); params(back); }, ['Automatique', 'Belle', 'Légère'][opt.img || 0]],
+    ...(!enJeu && typeof Mouvement !== 'undefined' && Mouvement.reduit ? [['Animations', () => { opt.anim ^= 1; store.set('opt', opt); location.reload(); }, opt.anim ? 'Complètes' : 'Réduites']] : []),
+    ...(enJeu ? [va('Revoir les conseils', () => { $('#modal').hidden = true; seenT = []; store.set('conseils', seenT); render(V); })] : [])]],
+    ...(enJeu ? [] : [['Ma partie', [va('Transférer ma progression', () => transfert()), ...(window.ESTRAN_IMG ? [] : [va('Jouer hors ligne', () => offlineBox())]), va('Crédits', () => credits(params)), va('Réinitialiser le jeu', () => razBox(), 'rz')]]])];
+  const m = box(enJeu ? 'Réglages' : 'Paramètres', `<div class="rgl"><section><h3>Son</h3>${reglettes()}</section>${S.map(([t, L], i) => `<section><h3>${t}</h3>${L.map(([l, , v, c], j) => `<button class="rgr ${c || ''}" data-i="${i}.${j}" ${typeof v === 'boolean' ? `role="switch" aria-checked="${v}"` : ''}><span>${l}</span>${typeof v === 'boolean' ? '<i class="itr"></i>' : `<em>${v}</em>`}</button>`).join('')}</section>`).join('')}</div>`, [['Terminé', back || null, 'pri']]);
+  m.querySelectorAll('.rgr').forEach(b => { const [i, j] = b.dataset.i.split('.'); b.onclick = () => { sfx.click(); S[i][1][j][1](b); }; }); glisse(m); m.firstChild.classList.add('param'); m.scrollTop = y;
 }
 const razBox = () => box('Réinitialiser le jeu ?', '<p>Tout repart du tout début : votre collection, vos decks, vos casiers, vos victoires et vos parties en cours seront effacés de cet appareil.</p><p>Seuls le volume et les vibrations sont gardés.</p>', [['Garder ma partie', params, 'pri'], ['Continuer', () => box('Tout effacer ?', '<p><b>C’est définitif.</b> Une progression effacée ne peut pas être récupérée.</p>', [['Tout effacer', raz, 'rz'], ['Annuler', params, 'pri']])]]);
 function raz() {
@@ -3229,28 +3235,28 @@ function glisse(m) {
   m.querySelectorAll('input').forEach(i => { i.oninput = () => { opt[i.dataset.k] = i.value / 100; i.style.setProperty('--v', i.value / 100); i.nextElementSibling.textContent = i.value; Son.vol(opt.vm, opt.vs, opt.va); store.set('opt', opt); }; i.onchange = () => i.dataset.k === 'vs' && sfx.buff(); });
 }
 function menuBox() {
-  if (ctx.mode === 'lecon') return Tuto.menu();
-  const tg = (k, l) => [`${l} : ${opt[k] ? 'oui' : 'non'}`, () => { opt[k] ^= 1; store.set('opt', opt); menuBox(); }];
+  if (ctx.mode === 'lecon') return Tuto.menu(); if (ctx.mode === 'guide') return Guide.menu();
   const fin = () => { G.win = 1; busy = false; file = []; finish(); G = null; }; // G vide : une animation encore en route ne compte pas la défaite deux fois
   if (ctx.mode === 'enigme') return DefisUI.menu();
-  box('Pause', DefisUI.nomRegle(ctx.setup), [['Continuer', null, 'pri'], ['Journal', () => { box('Journal', `<div class="list">${log.slice(-70).reverse().map(l => `<div>${l}</div>`).join('')}</div>`, [['Retour', menuBox, 'pri']]); }], ['Règles', () => rules(true)], ['Volume', () => volBox(menuBox)], tg('fast', 'Vitesse rapide'), ...(navigator.vibrate || inter ? [tg('vib', 'Vibrations')] : []), ['Revoir les conseils', () => { seenT = []; store.set('conseils', seenT); render(V); }], ['Quitter, partie gardée', () => { save(); G = null; home(); }], ['Abandonner', () => box('Abandonner ?', '<p>La partie comptera comme une défaite.</p>', [['Rester', menuBox, 'pri'], ['Abandonner', fin]])]]).firstChild.classList.add('pause');
+  box('Pause', DefisUI.nomRegle(ctx.setup), [['Continuer', null, 'pri'], ['Historique', () => Combat.histo(menuBox)], ['Règles', () => rules(true)], ['Réglages', () => params(menuBox)], ['Quitter, partie gardée', () => { save(); G = null; home(); }], ['Abandonner', () => box('Abandonner ?', '<p>La partie comptera comme une défaite.</p>', [['Rester', menuBox, 'pri'], ['Abandonner', fin]])]]).firstChild.classList.add('pause');
 }
 
 /* ---------- parties ---------- */
 const FOE_LV = ['Flâneur', 'Solide', 'Redoutable'];
 async function launch(o) {
-  ctx = { mode: o.mode, lvl: o.lvl, foeName: o.foeName || '', setup: o }; G = newGame({ ...o, seed: undefined, first: undefined }); dispatchEvent(new Event('estran:partie')); log = []; busy = true; file = []; depart = true; sel = null; aiMulligan(G, 1); const g0 = G, cam = /dive|boss/.test(o.mode) ? null : Entree.prise(); stage(); preload([...(o.d0 || DECKS[o.h0]), ...(o.d1 || DECKS[o.h1])]); if (o.mode === 'dive') { show('<i></i>', 'veil'); await Plongee.intro(o); if (G !== g0) return; } if (o.mode === 'boss') { show('<i></i>', 'veil'); await Archipel.intro(o); if (G !== g0) return; }
+  ctx = { mode: o.mode, lvl: o.lvl, foeName: o.foeName || '', setup: o }; G = newGame({ ...o, seed: undefined, first: undefined }); dispatchEvent(new Event('estran:partie')); Combat.vide(); busy = true; file = []; depart = true; sel = null; aiMulligan(G, 1); const g0 = G, cam = /dive|boss/.test(o.mode) ? null : Entree.prise(); stage(); preload([...(o.d0 || DECKS[o.h0]), ...(o.d1 || DECKS[o.h1])]); if (o.mode === 'dive') { show('<i></i>', 'veil'); await Plongee.intro(o); if (G !== g0) return; } if (o.mode === 'boss') { show('<i></i>', 'veil'); await Archipel.intro(o); if (G !== g0) return; }
   show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); await Entree.va(cam, opt.fast); if (G !== g0) return; await new Promise(r => requestAnimationFrame(() => setTimeout(r))); if (G !== g0) return; } const out = new Set(), H = G.P[0].hand;
   const m = box('Main de départ', `${DefisUI.nomRegle(o)}<p>${G.first === 0 ? RULES[o.rule]?.eq ? 'Vous commencez, avec 1 perle de Réserve.' : 'Vous commencez.' : `Vous jouez en second, avec une carte${RULES[o.rule]?.eq ? '' : ' et 1 perle de Réserve'} en plus.`} Touchez les cartes à remplacer.</p><div class="trio">${H.map(c => `<button data-u="${c.u}">${card(c.id)}</button>`).join('')}</div>`, [['Garder', async () => { depart = false; mulligan(G, 0, [...out]); const g = G; render(clone(G)); say(1, 0); G.ev = []; begin(G); const ev = G.ev; G.ev = []; await playEv(ev); await suite(g); if (G !== g) return; busy = false; render(clone(G)); save(); next(); }, 'pri']]);
-  m.querySelectorAll('.trio button').forEach((b, i) => Dos.tire(b, 200 + i * 130));
+  if (o.mode === 'guide') Guide.depart(m, H); m.querySelectorAll('.trio button').forEach((b, i) => Dos.tire(b, 200 + i * 130));
   m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { const u = +b.dataset.u; out.has(u) ? out.delete(u) : out.add(u); b.classList.toggle('sel'); m.querySelector('.btn').textContent = out.size ? `Remplacer ${out.size} carte${out.size > 1 ? 's' : ''}` : 'Garder'; sfx.click(); });
 }
-function resume(s = store.get('duel')) { if (!s) return home(); G = s.G; ctx = s.ctx; log = s.log || []; busy = true; file = []; depart = true; sel = null; const g = G, cam = /dive|boss/.test(ctx.mode) ? null : Entree.prise(); stage(); show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); Entree.va(cam, opt.fast).then(() => { if (G === g) { depart = false; busy = false; render(clone(G)); next(); } }); } else { depart = false; busy = false; render(clone(G)); next(); } }
+function resume(s = store.get('duel')) { if (!s) return home(); G = s.G; ctx = s.ctx; Combat.charge(s.hist); busy = true; file = []; depart = true; sel = null; const g = G, cam = /dive|boss/.test(ctx.mode) ? null : Entree.prise(); stage(); show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); Entree.va(cam, opt.fast).then(() => { if (G === g) { depart = false; busy = false; render(clone(G)); next(); } }); } else { depart = false; busy = false; render(clone(G)); next(); } }
 // Décor et musique du combat en cours
 function stage() { Coffre.libere(); { const g = G; setTimeout(() => G === g && Fin.chauffe([G.P[0].hero, G.P[1].hero]), 500); setTimeout(() => G === g && (Legendes.chauffe(G.P.flatMap(q => [...q.hand.map(c => c.id), ...q.deck]))), 6000); } const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
 function finish() {
   $('#game').classList.add(...(G.win === 2 ? ['coule0', 'coule1'] : ['coule' + (1 - G.win)])); // le vaincu ne revient pas derrière le résultat, même après un abandon
   if (ctx.mode === 'lecon') { const w = G.win === 0; G = null; busy = false; zoom(); clearAim(); return Tuto.fin(w); }
+  if (ctx.mode === 'guide') { const w = G.win === 0, h = G.P[1].hero; G = null; busy = false; zoom(); clearAim(); return Guide.fin(w, h); }
   store.set('duel', null); zoom(); clearAim(); CarnetUI.partie(G, ctx); const w = G.win === 0; if (ctx.mode === 'dive') { const q = G.P[0], T = G.T; G = null; busy = false; return Plongee.end(w, q, T, ctx.setup); }
   if (ctx.mode === 'boss') { const T = G.T, left = G.P[0].hp; G = null; busy = false; return Archipel.end(w, ctx.setup, T, left); }
   const gain = ctx.mode === 'duel' ? Archipel.gain(w ? [40, 100, 150][ctx.lvl] : 30, w && ctx.setup.h0) + (w && ctx.setup.defi ? DefisUI.prime(ctx.setup) : '') : '';
@@ -3265,10 +3271,10 @@ const centre = s => s.querySelectorAll('.seg,.ser').forEach(g => { const o = g.q
 function show(html, cls = '') { if (html && window.UI && typeof Tuto === 'object') Tuto.range(); if (tipOn && html) { tipOn.e.remove(); tipOn = null; } const s = $('#screen'); s.className = cls; s.innerHTML = insec(html); s.scrollTop = 0; centre(s); $$('.say').forEach(e => e.remove()); if (html) { $('#game').hidden = true; zoom(); } }
 const on = (id, f) => { $('#' + id).onclick = () => { sfx.click(); f(); }; };
 function home() {
-  if (typeof CarnetUI === 'undefined') return void setTimeout(home, 30); // scripts séparés : la suite n'est pas encore chargée
+  if (typeof Quete === 'undefined') return void setTimeout(home, 30); // scripts séparés : la suite n'est pas encore chargée
   setTimeout(() => col.cas && !calm && !Allure.n && $('.home') && Coffre.prepare(), 5000); Scene.set(null); Son.play('accueil'); const st = store.get('stats', { w: 0, n: 0 }), run = store.get('run'), d = store.get('duel'), nw = !st.n && !d && !run && !store.get('phare')?.n;
-  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map(c => `<span${c === 'a' ? ' class="compas"' : ''}></span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div>${CarnetUI.accueil()}<div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas || col.or ? `<em class="pas">${col.cas + (col.or || 0)}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="df">Défis</button><button class="btn" id="vo">Paramètres</button></div></div><div class="pied">${st.n ? `<p>${CarnetUI.titre()}${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="rg">Règles</button></div></div>`);
-  if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('pl', () => Tuto.porte('plongee', () => Plongee.phare())); on('vo', params); on('cb', () => Tuto.porte('carnet', () => CarnetUI.ecran())); on('df', () => (Tuto.porte || ((_, f) => f()))('defis', () => DefisUI.ecran())); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Tuto.porte('archipel', () => Archipel.map())); on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('ru', () => Tuto.porte('traversee', runHome)); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules());
+  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map(c => `<span${c === 'a' ? ' class="compas"' : ''}></span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div>${CarnetUI.accueil()}${Quete.onglet()}<div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="df"><i class="im defi"></i><span>Défis</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas || col.or ? `<em class="pas">${col.cas + (col.or || 0)}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button></div><div class="pied">${st.n ? `<p>${CarnetUI.titre()}${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}<span><button class="lnk" id="rg">Règles</button><button class="lnk" id="vo"><i class="v3" style="--c:3;--r:1" aria-hidden="true"></i>Paramètres</button></span></div></div>`);
+  if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('pl', () => Tuto.porte('plongee', () => Plongee.phare())); on('vo', params); on('cb', () => Tuto.porte('carnet', () => CarnetUI.ecran())); on('df', () => (Tuto.porte || ((_, f) => f()))('defis', () => DefisUI.ecran())); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Tuto.porte('archipel', () => Archipel.map())); on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('ru', () => Tuto.porte('traversee', runHome)); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules()); Quete.cable();
 }
 /* Progression : un code à copier d'une adresse du jeu à l'autre. Préfixe E1z = compressé, E1j = simple. */
 const passe = async (b, F) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new F('deflate-raw'))).arrayBuffer());
@@ -3303,7 +3309,7 @@ const pick = store.get('pick', { h: 'recif', e: '', l: 1 });
 const myDeck = h => { const d = store.get('deck.' + h); return d && Arch.legal(col, d) && d.every(i => !C[i].sec || known(C[i])) ? d : DECKS[h]; };
 function choose() { Son.prepare('plage');
   store.set('pick', pick); const y = $('#screen').scrollTop;
-  show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Votre capitaine</h2></div><div class="pick">${Object.keys(HEROES).map(h => cap(h, h === pick.h)).join('')}</div><h3>Adversaire</h3><div class="seg" id="fo"><button data-v="" class="${pick.e ? '' : 'on'}">Au hasard</button>${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${pick.e === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div><h3>Niveau</h3><div class="seg" id="lv">${FOE_LV.map((l, i) => `<button data-v="${i}" class="${pick.l === i ? 'on' : ''}">${l}</button>`).join('')}</div><div class="act"><button class="btn pri" id="go">Descendre sur la plage</button></div></div>`, 'shade clair'); $('#screen').scrollTop = y;
+  show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Votre capitaine</h2></div><div class="pick">${Object.keys(HEROES).map(h => cap(h, h === pick.h)).join('')}</div><div class="opts"><div><h3>Adversaire</h3><div class="seg" id="fo"><button data-v="" class="${pick.e ? '' : 'on'}">Au hasard</button>${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${pick.e === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div></div><div><h3>Niveau</h3><div class="seg" id="lv">${FOE_LV.map((l, i) => `<button data-v="${i}" class="${pick.l === i ? 'on' : ''}">${l}</button>`).join('')}</div></div></div><div class="act"><button class="btn pri" id="go">Descendre sur la plage</button></div></div>`, 'shade clair'); $('#screen').scrollTop = y;
   const choix = (s, f) => $$(s).forEach(b => { b.onclick = () => { sfx.click(); f(b); store.set('pick', pick); $$(s).forEach(x => x.classList.toggle('on', x === b)); }; }); choix('.cap', b => { pick.h = b.dataset.h; }); choix('#fo button', b => { pick.e = b.dataset.v; }); choix('#lv button', b => { pick.l = +b.dataset.v; }); // sans redessiner l'écran
   on('bk', home); on('go', () => { const o = Object.keys(HEROES); launch({ mode: 'duel', h0: pick.h, h1: pick.e || o[Math.random() * 4 | 0], d0: myDeck(pick.h), lvl: pick.l }); });
 }
@@ -3326,12 +3332,12 @@ function decks() {
   const courbe = `<div class="curve" aria-label="Courbe de coût">${cu.map((v, i) => `<i style="height:${v / mx * 100}%">${i + 1}${i === 6 ? '+' : ''}</i>`).join('')}</div>`, etat = bad ? 'Il vous manque des exemplaires de certaines cartes : le deck conseillé est joué à la place.' : plein ? 'Prêt à jouer.' : `Encore ${30 - L.length}. Un deck incomplet n’est pas joué : le deck conseillé le remplace.`;
   const actes = `${L.length < 30 ? '<button class="btn sm pri" data-z="plus">Compléter</button>' : ''}<button class="btn sm" data-z="base">Deck conseillé</button>`;
   const cout = `<div class="seg" id="cs">${[['', 'Toutes'], ['in', 'Dans le deck'], ...[1, 2, 3, 4, 5].map(i => [i, i]), [6, '6+']].map(([v, l]) => `<button data-v="${v}" class="${String(dk.c) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  show(`<div class="wrap deckw"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Mes decks</h2><b class="${plein ? 'bon' : ''}">${L.length}/30</b></div><div class="seg" id="ds">${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${dk.h === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div><button class="dosk" id="dd"><i class="dosm"></i><span>${Dos.mien()[1]}<br><em>Changer le dos</em></span></button><div class="duo2"><div class="gauche">${filters(dk, cout, dk.c !== '')}<div class="cards">${pool.slice(dk.p * PAGE(), dk.p * PAGE() + PAGE()).map(d => `<div class="slot ${n[d.id] ? '' : 'out'}" role="button" tabindex="0" data-i="${d.id}" aria-label="Ajouter ${d.n}">${card(d.id)}${n[d.id] ? `<span class="qt">×${n[d.id]}</span>` : ''}</div>`).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(dk.p, P)}</div><aside class="liste"><h3>Votre deck</h3>${courbe}<p>${etat}</p><div class="ligs">${lignes}</div><div class="btns">${actes}</div></aside></div><div class="act tel"><button class="btn pri" id="vd">Voir le deck, ${L.length}/30</button></div></div>`, 'shade'); $('#screen').scrollTop = y;
+  show(`<div class="wrap deckw"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Mes decks</h2><b class="${plein ? 'bon' : ''}">${L.length}/30</b></div><div class="seg" id="ds">${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${dk.h === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div><div class="duo2"><div class="gauche">${filters(dk, cout, dk.c !== '')}<div class="cards">${pool.slice(dk.p * PAGE(), dk.p * PAGE() + PAGE()).map(d => `<div class="slot ${n[d.id] ? '' : 'out'}" role="button" tabindex="0" data-i="${d.id}" aria-label="Ajouter ${d.n}">${card(d.id)}${n[d.id] ? `<span class="qt">×${n[d.id]}</span>` : ''}</div>`).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(dk.p, P)}</div><aside class="liste"><h3>Votre deck</h3>${courbe}<p>${etat}</p><div class="ligs">${lignes}</div><div class="btns">${actes}</div><button class="lnk dosk2" data-z="dos">Changer le dos des cartes</button></aside></div><div class="act tel"><button class="btn pri" id="vd">Voir le deck, ${L.length}/30</button></div></div>`, 'shade'); $('#screen').scrollTop = y;
   const cable = z => { z.querySelectorAll('.lig').forEach(b => { b.onclick = () => { const D = L.slice(); D.splice(D.indexOf(b.dataset.i), 1); set(D); if (z.id === 'modal') voir(); }; });
-    z.querySelectorAll('[data-z]').forEach(b => { b.onclick = () => { if (b.dataset.z === 'base') { store.set('deck.' + dk.h, null); sfx.click(); decks(); } else { const D = L.slice(), q = i => D.filter(x => x === i).length; for (const i of [...DECKS[dk.h], ...DECKS[dk.h], ...Object.values(C).filter(d => !d.tok && known(d) && (!d.f || d.f === dk.h)).sort((a, b) => a.c - b.c).map(d => d.id)]) if (D.length < 30 && q(i) < mxOf(C[i])) D.push(i); set(D); } if (z.id === 'modal') voir(); }; }); };
+    z.querySelectorAll('[data-z]').forEach(b => { b.onclick = () => { if (b.dataset.z === 'dos') { sfx.click(); $('#modal').hidden = true; return Dos.menu(decks); } if (b.dataset.z === 'base') { store.set('deck.' + dk.h, null); sfx.click(); decks(); } else { const D = L.slice(), q = i => D.filter(x => x === i).length; for (const i of [...DECKS[dk.h], ...DECKS[dk.h], ...Object.values(C).filter(d => !d.tok && known(d) && (!d.f || d.f === dk.h)).sort((a, b) => a.c - b.c).map(d => d.id)]) if (D.length < 30 && q(i) < mxOf(C[i])) D.push(i); set(D); } if (z.id === 'modal') voir(); }; }); };
   const voir = () => $('#vd').click(); cable($('.liste'));
   $('#vd').onclick = () => { const h = $('.modl .ligs')?.scrollTop || 0, m = box('Votre deck', `<div class="liste modl">${$('.liste').innerHTML.replace('<h3>Votre deck</h3>', '')}</div>`, [['Fermer', null, 'pri']]); cable(m); const l = m.querySelector('.ligs'); if (l) l.scrollTop = h; };
-  on('bk', home); on('dd', () => Dos.menu(decks)); $$('#ds button').forEach(b => b.onclick = () => { dk.h = b.dataset.v; dk.p = 0; decks(); }); $$('#cs button').forEach(b => b.onclick = () => { const v = b.dataset.v; dk.c = v === '' || v === 'in' ? v : +v; dk.p = 0; decks(); }); filterWire(dk, decks);
+  on('bk', home); $$('#ds button').forEach(b => b.onclick = () => { dk.h = b.dataset.v; dk.p = 0; decks(); }); $$('#cs button').forEach(b => b.onclick = () => { const v = b.dataset.v; dk.c = v === '' || v === 'in' ? v : +v; dk.p = 0; decks(); }); filterWire(dk, decks);
   $$('.slot').forEach(b => { b.onclick = () => { const i = b.dataset.i; if (L.length >= 30) return void banner('Deck complet', 0, 500); if ((n[i] || 0) >= mxOf(C[i])) return void banner('Déjà au maximum', 0, 500); set([...L, i]); }; b.onkeydown = e => { if (e.key === 'Enter') b.click(); }; });
 }
 /* filtres et pages, communs aux decks et à la collection */
@@ -3373,15 +3379,156 @@ async function offlineBox() {
     m.querySelector('.btns')?.prepend(b);
   } catch { say('La préparation a échoué. Vérifiez la connexion, puis recommencez.'); }
 }
-$('#screen').addEventListener('click', ev => { if (ev.target.id === 'hl') { sfx.click(); offlineBox(); } });
 addEventListener('resize', size); size(); requestAnimationFrame(frame); setTimeout(home);
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ duel: !!G })); hot?.ready?.(d => { if (d?.duel && store.get('duel')) resume(); });
-window.UI = { dkNet: () => { dk = { h: 'recif', c: '', r: '', q: '', p: 0 }; },
+window.UI = { choisir: choose, dkNet: () => { dk = { h: 'recif', c: '', r: '', q: '', p: 0 }; },
   bac: { ouvre() { store.bac = {}; this.col = structuredClone(col); }, mets(o) { Object.assign(store.bac, structuredClone(o)); }, collection(o) { const n = Object.assign(Arch.fresh(), o); Object.keys(col).forEach(k => delete col[k]); Object.assign(col, n); keepCol(); }, ferme() { const c = this.col; store.bac = null; this.col = null; if (c) { Object.keys(col).forEach(k => delete col[k]); Object.assign(col, c); syncCol(); } } }, pose, vie, conseilsVus: k => { seenT.push(...k); store.set('conseils', seenT); }, premiere: () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: 0, first1: 1 }),
-  prise: { get G() { return G; }, get occupe() { return busy; }, set G(v) { G = v; if (!v) { busy = false; file = []; } }, copie: () => clone(G), remet(S) { G = S; G.ev = []; file = []; busy = false; sel = null; clearAim(); zoom(); render(clone(G)); }, pose(S, c) { ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); resume({ G: S, ctx: c, log: [] }); } },
-  jeu, rules, vibre, get fige() { return fige(performance.now()); }, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
+  prise: { get G() { return G; }, get occupe() { return busy; }, get libre() { return !busy && libre(); }, set G(v) { G = v; if (!v) { busy = false; file = []; } }, copie: () => clone(G), remet(S) { G = S; G.ev = []; file = []; busy = false; sel = null; clearAim(); zoom(); render(clone(G)); }, pose(S, c) { ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); resume({ G: S, ctx: c }); } },
+  jeu, rules, vibre, get fige() { return fige(performance.now()); }, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, gloss, relief: () => Relief.scan(), cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
 window.__estran = { get G() { return G; }, get busy() { return busy; }, launch, doAct, think, sync: () => render(clone(G)) };
 }
+
+;
+// ESTRAN, combat lisible : l'historique des actions, l'annonce de la prochaine marée, le compte des tours. ui.js lui donne les événements et l'état, il ne change jamais la partie.
+const Combat = (() => {
+  const v3 = k => `<i class="v3" style="--c:${k % 4};--r:${k >> 2}" aria-hidden="true"></i>`, VAGUE = v3(0), SABLE = v3(1), LAMES = v3(19), CRANE = v3(20), MOT = v3(18), $ = s => document.querySelector(s);
+  const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`, sg = n => (n < 0 ? '−' : '+') + Math.abs(n), ech = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const muet = c => !c || /lecon|enigme/.test(c.mode); // leçons et énigmes : pas d'historique
+
+  /* ---------- historique : une entrée par action, avec ses conséquences ---------- */
+  let L = [], vus = 0; // vus : nombre d'entrées déjà regardées dans la fenêtre
+  const vide = () => { L = []; vus = 0; }, charge = l => { L = Array.isArray(l) ? l.filter(e => e && e.k && e.fx) : []; vus = L.length; }, garde = () => L.slice(-60);
+  const ref = (t, V, e) => { if (t === 'h0' || t === 'h1') return { h: (V || e.v).P[+t[1]].hero, p: +t[1], u: t }; const m = V && find(V, t) || e.v && find(e.v, t); return m ? { id: m.id, p: m.o, u: t } : null; };
+  const pousse = (k, p, o) => { L.push({ k, p, fx: [], ...o }); if (L.length > 90) { L.splice(0, 30); vus = Math.max(0, vus - 30); } };
+  function effet(t, cible, n) { const e = L.at(-1); if (!e || !cible) return; const d = e.fx.find(f => f.t === t && f.c.u === cible.u); if (!d) e.fx.push({ t, c: cible, n }); else if (typeof n === 'number') d.n += n; else if (Array.isArray(n)) d.n = d.n.map((x, i) => x + n[i]); else if (n && !String(d.n).includes(n)) d.n += ', ' + n; }
+  function note(e, V) { // V : l'état avant l'événement
+    const h = p => (e.v || V).P[p].hero, r = e.tg != null ? ref(e.tg, V, e) : null;
+    switch (e.t) {
+      case 'turn': pousse('tour', e.p, { T: e.v.T }); break;
+      case 'fin': pousse('fin', e.p); break;
+      case 'play': pousse('carte', e.p, { id: e.id, so: e.spell ? 1 : 0, c: r }); break;
+      case 'atk': { const a = ref(e.a, V, e); if (a) pousse('atk', a.p, { id: a.id, c: r }); break; }
+      case 'pow': { const q = e.v.P[e.p], H = HEROES[q.hero]; pousse('pow', e.p, { h: q.hero, n: (q.up ? H.p2 || H.p1 : H.p1)[0], c: r }); break; }
+      case 'tide': pousse('maree', -1, { n: e.tide }); break;
+      case 'awake': pousse('eveil', e.p, { h: h(e.p), n: HEROES[h(e.p)].p2[0] }); break;
+      case 'regle': pousse('regle', e.p, { h: h(e.p), n: HEROES[h(e.p)].rule[0] }); break;
+      case 'phase': pousse('phase', e.p, { h: h(e.p) }); break;
+      case 'secours': pousse('secours', e.p, { h: h(e.p) }); break;
+      case 'onde': if (e.k) pousse('onde', e.p, { h: h(e.p), n: e.n }); break;
+      case 'swap': pousse('repeche', e.p, { h: h(e.p) }); break;
+      case 'fatigue': pousse('fatigue', e.p, { h: h(e.p) }); break;
+      case 'wreck': pousse('epave', e.p, { id: e.id }); break;
+      case 'dmg': effet('dmg', r, e.n); break;
+      case 'heal': effet('heal', r, e.n); break;
+      case 'shield': effet('shield', r); break;
+      case 'freeze': effet('freeze', r); break;
+      case 'silence': effet('silence', r); break;
+      case 'retour': effet('retour', r); break;
+      case 'armor': { const x = ref('h' + e.p, V, e), g = e.v.P[e.p].armor - V.P[e.p].armor; if (g > 0) effet('armor', x, g); break; }
+      case 'buff': { if (e.a || e.h) effet('buff', r, [e.a || 0, e.h || 0]); const a = V && find(V, e.tg), b = find(e.v, e.tg); if (a && b) for (const k in K) if (b.k & K[k] && !(a.k & K[k])) effet('mot', r, KW[k][0]); break; }
+      case 'summon': { const e0 = L.at(-1); if (e0?.k === 'carte' && e0.id === e.id && !e0.pose) e0.pose = 1; else effet('summon', r); break; }
+      case 'die': case 'bounce': for (const u of e.us) effet(e.t, ref(u, V, e)); break;
+      case 'draw': { const e0 = L.at(-1); if (e0 && e0.k !== 'tour' && e0.k !== 'repeche') effet('draw', ref('h' + e.p, V, e), 1); }
+    }
+  }
+  const vrai = e => e.k === 'tour' || e.k === 'fin' || e.k === 'maree' ? e.fx.length > 0 || e.k === 'maree' : true; // les débuts et fins de tour ne comptent que s'il s'y passe quelque chose
+  const nomH = p => p < 0 ? '' : p && UI.ctx?.foeName || HEROES[UI.V.P[p].hero].n, nom = r => !r ? '' : r.h ? r.p ? nomH(1) : 'votre capitaine' : C[r.id]?.n || '…';
+  const dequi = r => r.h || !r ? '' : r.p ? ' (adverse)' : ' (à vous)';
+  function titre(e) { // une phrase simple, avec un verbe
+    const q = e.p ? nomH(1) : 'Vous', v = (a, b) => `<b>${ech(q)}</b> ${e.p ? a : b}`, n = e.id ? `<b>${C[e.id]?.n || '…'}</b>` : '', c = e.c ? ' sur ' + (e.c.h && e.c.p === e.p && e.p ? 'son propre capitaine' : ech(nom(e.c))) : '';
+    switch (e.k) {
+      case 'carte': return e.so ? v('lance', 'lancez') + ` ${n}${c}` : v('pose', 'posez') + ` ${n}${e.c ? ', effet' + c : ''}`;
+      case 'atk': return `${n}${e.p ? '' : ' (à vous)'} attaque ${e.c ? ech(nom(e.c)) : ''}`;
+      case 'pow': return v('utilise', 'utilisez') + ` son pouvoir <b>${ech(e.n)}</b>`.replace('son', e.p ? 'son' : 'votre') + c;
+      case 'maree': return `<b>La marée ${e.n ? 'monte' : 'descend'}</b>`;
+      case 'eveil': return v('s’éveille', 'vous éveillez') + ` : <b>${ech(e.n)}</b>`;
+      case 'regle': return `<b>${ech(e.n)}</b>, la règle de ${ech(nomH(e.p))}`;
+      case 'phase': return v('change de visage', 'vous relevez');
+      case 'secours': return v('utilise', 'utilisez') + ' la bouteille de secours';
+      case 'onde': return v('envoie', 'envoyez') + ` une <b>onde</b> de ${e.n}`;
+      case 'repeche': return v('repêche', 'repêchez') + ' une carte';
+      case 'fatigue': return v('n’a plus de pioche', 'n’avez plus de pioche');
+      case 'epave': return `<b>Épave</b> de ${n}${e.p ? '' : ' (à vous)'}`;
+      case 'tour': return e.p ? `Au début du tour de ${ech(nomH(1))}` : 'Au début de votre tour';
+      case 'fin': return e.p ? `À la fin du tour de ${ech(nomH(1))}` : 'À la fin de votre tour';
+    } return '';
+  }
+  const DIT = { dmg: n => `−${n} PV`, heal: n => `+${n} PV`, armor: n => `+${n} Armure`, shield: () => 'Écaille brisée', freeze: () => 'gelé', silence: () => 'effets retirés', retour: () => 'revient avec 1 PV', buff: n => `${sg(n[0])}/${sg(n[1])}`, mot: n => `gagne ${n}`, summon: () => 'arrive en jeu', die: () => 'détruit', bounce: () => 'renvoyé en main', draw: n => n > 1 ? `${n} cartes piochées` : '1 carte piochée' };
+  const MAL = /^(dmg|shield|freeze|silence|die|bounce)$/;
+  function suites(e) { // conséquences regroupées par cible, puis cibles identiques réunies
+    const M = new Map(); for (const f of e.fx) { const k = f.c.u; M.has(k) || M.set(k, { c: f.c, T: [], mal: 0, mort: 0 }); const x = M.get(k); x.T.push(DIT[f.t](f.n)); if (MAL.test(f.t)) x.mal = 1; if (f.t === 'die') x.mort = 1; }
+    const R = []; for (const x of M.values()) { const s = (x.c.h || x.c.id) + x.c.p + x.T.join(), d = R.find(r => r.s === s); d ? d.n++ : R.push({ ...x, s, n: 1 }); } return R;
+  }
+  const image = r => !r ? '' : r.h ? UI.face(r.h, r.p) : C[r.id] ? UI.art(C[r.id].art, C[r.id].f) : '', source = e => e.k === 'maree' ? e.n ? VAGUE : SABLE : e.id ? image({ id: e.id }) : e.h ? image({ h: e.h, p: e.p }) : MOT;
+  const camp = p => p < 0 ? 'mer' : p ? 'eux' : 'moi', marque = e => e.fx.some(f => f.t === 'die') ? CRANE : e.k === 'atk' ? LAMES : '';
+  const brut = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+
+  function phrase() { // la dernière action de l'adversaire, pendant son tour
+    if (muet(UI.ctx)) return ''; for (let i = L.length - 1; i >= 0 && L[i].k !== 'tour'; i--) if (vrai(L[i])) return brut(titre(L[i])); return '';
+  }
+  let peintN = '';
+  function peint(V, ctx) { // les dernières actions, la plus récente à gauche
+    const b = $('#histo'); b.hidden = muet(ctx) || !!V.P[0].echo && matchMedia('(max-width:900px)').matches && innerWidth > innerHeight; if (b.hidden) return;
+    const A = L.filter(e => vrai(e) && !/^(tour|fin)$/.test(e.k)).slice(-7).reverse(); let n = 0; if (!V.act) for (let i = L.length - 1; i >= vus; i--) { const e = L[i]; if (e.k === 'tour' && e.p === 1) break; if (e.p === 1 && vrai(e) && !/^(tour|fin)$/.test(e.k)) n++; }
+    const cle = L.length + ';' + vus + ';' + n + ';' + A.map(e => e.fx.length).join(); if (cle === peintN && b.firstChild) return; const neuf = L.length !== +peintN.split(';')[0]; peintN = cle;
+    b.innerHTML = A.length ? A.map((e, i) => `<span class="vgn ${camp(e.p)}${i ? '' : neuf ? ' der neuf' : ' der'}">${source(e)}${marque(e) ? `<u>${marque(e)}</u>` : ''}${!i && n ? `<s>${n}</s>` : ''}</span>`).join('') : `<span class="vgn rien">${MOT}</span>`;
+    b.setAttribute('aria-label', 'Historique des actions' + (n ? `, ${pl(n, 'action')} de l’adversaire à voir` : '') + (A[0] ? ', la dernière : ' + brut(titre(A[0])) : ''));
+  }
+  function ligne(e, i, n) {
+    const S = suites(e), t = e.c && !S.some(s => s.c.u === e.c.u) ? 1 : 0;
+    return `<li class="${camp(e.p)}"><em>${n}</em><button class="vgn" data-i="${i}" ${e.id ? `aria-label="Voir ${ech(C[e.id]?.n)}"` : 'disabled'}>${source(e)}</button><div><p>${titre(e)}</p>${S.length ? `<ul>${S.slice(0, 6).map(s => `<li class="${s.mal ? 'mal' : 'bien'}"><span class="vgn ${camp(s.c.p)}${s.mort ? ' mort' : ''}">${image(s.c)}</span><span>${s.n > 1 ? s.n + ' × ' : ''}${ech(s.c.h ? s.c.p ? nomH(1) : 'Vous' : nom(s.c) + dequi(s.c))} : <b>${s.T.join(', ')}</b></span></li>`).join('')}${S.length > 6 ? `<li><span>et ${S.length - 6} de plus</span></li>` : ''}</ul>` : t && e.k === 'carte' ? '<ul><li><span>sans effet visible</span></li></ul>' : ''}</div></li>`;
+  }
+  function histo(retour) {
+    vus = L.length; const T = []; L.forEach((e, i) => { if (e.k === 'tour') T.push({ p: e.p, T: e.T, A: [] }); else if (!T.length) T.push({ p: 0, T: 0, A: [] }); if (vrai(e)) T.at(-1).A.push([e, i]); });
+    const act = UI.V?.act, R = T.reverse().filter((t, i) => t.A.length || !i && t.p === 1);
+    const h = R.length ? R.slice(0, 12).map((t, k) => `<section class="${camp(t.p)}"><h3>${t.p ? `Tour de ${ech(nomH(1))}` : 'Votre tour'}<small>${t === T[0] && act === t.p ? 'en cours' : t.T ? 'manche ' + Math.ceil(t.T / 2) : ''}</small></h3>${t.A.length ? `<ol>${t.A.map(([e, i], n) => ligne(e, i, n + 1)).join('')}</ol>` : '<p>Aucune action pour l’instant.</p>'}</section>`).join('') : '<p>Rien ne s’est encore passé. Chaque carte jouée, attaque et pouvoir s’affichera ici, avec ses effets.</p>';
+    const m = UI.box('Historique', `<div class="hist">${h}</div>`, [[retour ? 'Retour' : 'Fermer', retour || null, 'pri']]); m.firstChild.classList.add('histo');
+    m.querySelectorAll('.hist button.vgn:not(:disabled)').forEach(b => { b.onclick = () => { const y = m.querySelector('.hist').scrollTop, e = L[+b.dataset.i]; if (!e) return; UI.sfx.click(); const z = UI.box(C[e.id].n, `<div class="vue">${UI.card(e.id, { ir: 0 })}${UI.gloss(e.id)}</div>`, [['Retour', () => { histo(retour).querySelector('.hist').scrollTop = y; }, 'pri']]); z.firstChild.classList.add('histo'); UI.relief(); }; });
+    if (UI.V && UI.ctx) peint(UI.V, UI.ctx); return m;
+  }
+
+  /* ---------- la prochaine marée ---------- */
+  const tours = V => (V.T % 2 ? 2 : 1) + 2 * (Math.max(1, V.tl) - 1); // tours restants, celui-ci compris : la marée change au début d'une manche
+  const compte = V => { const n = tours(V); return n > 1 ? `encore ${n} tours` : 'dernier tour'; };
+  const actif = (V, ctx) => V.win == null && V.T > 0 && ctx.mode !== 'enigme' && !(ctx.mode === 'lecon' && $('#game').classList.contains('sans-maree')), proche = V => tours(V) <= 2;
+  const change = (t, V) => { const F = /<b>Flux/.test(t), R = /<b>Reflux/.test(t); return !F && !R ? '' : F && R ? 'dbl' : F === !V.tide ? 'plus' : 'moins'; }; // ce que la prochaine marée fait à ce texte
+  const main = (V, c) => change(C[c.id].x || '', V), durable = (V, m) => { const f = !m.x && C[m.id].mr; return f ? f.includes('F') && f.includes('R') ? 'dbl' : f.includes(V.tide ? 'R' : 'F') ? 'plus' : 'moins' : ''; };
+  function essai(V, graine) { // la marée changée sur une copie, avec l'état d'aujourd'hui
+    const N = clone(V); N.ev = null; N.sim = 1; N.pend = null; N.act = N.first; N.seed = (N.seed ^ graine) >>> 0; flip(N); deaths(N); return N;
+  }
+  function plateau(V) { // u → { t : texte court, s : sens, d : phrase } ; un tirage au hasard n'est jamais annoncé comme sûr
+    const R = {}; let A, B; try { A = essai(V, 0x2f6b); B = essai(V, 0x71c935); } catch { return R; }
+    for (const p of [0, 1]) for (const m of V.P[p].board) {
+      const lit = N => { const x = find(N, m.u); return x ? { a: x.a - m.a, h: x.h - m.h, m: x.m - m.m, k: x.k & ~m.k, z: x.z && !m.z } : { mort: 1 }; }, a = lit(A), b = lit(B), sur = JSON.stringify(a) === JSON.stringify(b), d = durable(V, m), ti = !m.x && C[m.id].ti;
+      if (sur && a.mort) R[m.u] = { t: '', s: 'mort', d: 'détruite' }; else if (sur && (a.a || a.h)) { const pv = !a.a && !a.m; R[m.u] = { t: pv ? `${sg(a.h)} PV` : `${sg(a.a)}/${sg(a.h)}`, s: a.a < 0 || a.h < 0 ? 'moins' : 'plus', d: pv ? `${sg(a.h)} PV` : `${sg(a.a)} Attaque, ${sg(a.h)} PV` }; }
+      else if (sur && a.z) R[m.u] = { t: 'gelée', s: 'moins', d: 'gelée' }; else if (sur && a.k) { const w = Object.keys(K).find(k => a.k & K[k]); R[m.u] = { t: '+', s: 'plus', d: 'gagne ' + KW[w][0] }; }
+      else if (!sur) R[m.u] = { t: '?', s: 'dbl', d: 'dépend du hasard' }; else if (ti) R[m.u] = { t: '', s: 'plus', d: 'son effet se déclenche' }; else if (d) R[m.u] = { t: '', s: d, d: MOTS[d](V) };
+    }
+    R.h = [0, 1].map(p => { const f = N => N.P[p].hp + N.P[p].armor - V.P[p].hp - V.P[p].armor; return f(A) === f(B) ? f(A) : 0; }); return R;
+  }
+  const eff = up => `<b>${up ? 'Flux' : 'Reflux'}</b>`, MOTS = { plus: V => `bonus ${eff(!V.tide)} activé`, moins: V => `bonus ${eff(V.tide)} perdu`, dbl: V => `passe de ${eff(V.tide)} à ${eff(!V.tide)}` };
+  const fl = s => s === 'mort' ? '' : `<i class="fl ${s}"></i>`;
+  function pose(e, r, V, hote) { // hote : la carte est en main
+    let i = e.querySelector(':scope>.mrq'); const h = r ? `<span>${r.s === 'mort' ? CRANE : V.tide ? SABLE : VAGUE}${r.t ? `<b>${r.t}</b>` : fl(r.s)}</span>` : ''; if (!r) return i?.remove();
+    if (!i) { i = document.createElement('i'); i.setAttribute('aria-hidden', 'true'); e.append(i); } i.className = `mrq ${r.s}${V.tide ? ' bas' : ''}${hote ? ' enmain' : ''}`; if (i._h !== h) { i._h = h; i.innerHTML = h; }
+  }
+  function annonce(V, ctx) {
+    const on = actif(V, ctx) && proche(V), P = on ? plateau(V) : {}; $('#tide').classList.toggle('bientot', on); $('#tide').classList.toggle('der', on && tours(V) === 1);
+    document.querySelectorAll('.row .tok').forEach(e => { const r = P[e.dataset.u]; pose(e, r && !(r.s === 'mort' && e.classList.contains('proie')) ? r : null, V); });
+    document.querySelectorAll('#hand .hc').forEach(e => { const c = on && V.P[0].hand.find(c => c.u === +e.dataset.u), s = c && main(V, c); pose(e, s ? { s, t: '' } : null, V, 1); });
+  }
+  const quand = V => { const n = tours(V); return n === 1 ? 'juste après ce tour' : `dans ${n} tours`; };
+  function glose(V, ctx, id, m) { // une ligne de plus sous la carte agrandie
+    if (!V || !actif(V, ctx) || !C[id]) return ''; const r = m ? plateau(V)[m.u] : null, s = m ? '' : change(C[id].x || '', V), d = r ? r.d : s ? MOTS[s](V) : ''; return d ? `<div class="gmar"><b>Marée ${V.tide ? 'basse' : 'haute'} ${quand(V)}</b> : ${d}.</div>` : '';
+  }
+  function maree() { // la fenêtre du bouton de marée
+    const V = UI.V, ctx = UI.ctx, on = actif(V, ctx), P = on ? plateau(V) : {}, R = [];
+    if (on) { for (const c of V.P[0].hand) { const s = main(V, c); const d = s && R.find(r => r[0].id === c.id); if (d) d[1] = 'en main, × ' + (d.n = (d.n || 1) + 1); else if (s) R.push([{ id: c.id, p: 0 }, 'en main', MOTS[s](V), s]); } for (const p of [0, 1]) for (const m of V.P[p].board) { const r = P[m.u]; if (r) R.push([{ id: m.id, p }, p ? 'adverse' : 'à vous', r.d, r.s]); } for (const p of [0, 1]) if (P.h?.[p]) R.push([{ h: V.P[p].hero, p }, '', `${sg(P.h[p])} PV`, P.h[p] < 0 ? 'moins' : 'plus']); }
+    const bat = V.rule === 'lune' ? 'à chaque manche' : 'toutes les 2 manches';
+    UI.box('La marée', `<p>Elle est <b>${V.tide ? 'haute' : 'basse'}</b>.${ctx.mode === 'enigme' ? ' Dans une énigme, elle ne bouge pas seule.' : ` Elle ${V.tide ? 'descend' : 'monte'} <b>${quand(V)}</b>, puis change ${bat}, pour les deux joueurs.`}</p>${on ? `<div class="hist"><section class="mer"><h3>Ce que la marée ${V.tide ? 'basse' : 'haute'} va changer</h3>${R.length ? `<ol>${R.map(([r, o, d, s]) => `<li class="${camp(r.p)}"><span class="vgn ${camp(r.p)}">${image(r)}</span><div><p><b>${ech(r.h ? r.p ? nomH(1) : 'Vous' : nom(r))}</b>${o ? ` (${o})` : ''}</p><ul><li class="${/moins|mort/.test(s) ? 'mal' : 'bien'}"><span>${fl(s)}${d}</span></li></ul></div></li>`).join('')}</ol>` : '<p>Aucune carte en main ou en jeu n’est concernée.</p>'}</section></div>` : ''}<p>${eff(0)} : actif à marée basse. ${eff(1)} : actif à marée haute.</p>`).firstChild.classList.add('histo');
+  }
+  return { vide, charge, garde, note, peint, phrase, histo, tours, compte, annonce, glose, maree, plateau, get L() { return L; } };
+})();
 
 ;
 // ESTRAN, écrans du carnet de bord : quêtes, route du large, exploits, capitaines, cabine. Les règles et les récompenses sont dans carnet.js.
@@ -3409,7 +3556,7 @@ const CarnetUI = (() => {
   }
   function bilan() { // ce que la partie a fait avancer, ajouté au bilan de tous les modes
     const b = dernier; dernier = null; if (!b || !b.xp) return ''; const Q = b.q.sort((a, c) => (c.ok || 0) - (a.ok || 0) || c.p / c.b - a.p / a.b).slice(0, 3);
-    return `<div class="cbb">${Q.map(q => `<div class="${q.ok ? 'ok' : ''}"><span>${q.g ? '<b>Grande quête</b> ' : ''}${q.t}</span><div class="pbar" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.p, q.b)}%"><i></i></div><em>${q.ok ? 'Accomplie' : `${q.p}/${q.b}`}</em></div>`).join('')}<small>+${b.xp} milles sur la Route du large${b.m?.up ? `. <b>${nom(b.m.h)} passe au rang ${b.m.r}</b>` : ''}</small></div>`;
+    return `<div class="cbb">${Q.map(q => `<div class="${q.ok ? 'ok' : ''}"><span>${q.g ? '<b>Quête de la semaine</b> ' : ''}${q.t}</span><div class="pbar" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.p, q.b)}%"><i></i></div><em>${q.ok ? 'Accomplie' : `${q.p}/${q.b}`}</em></div>`).join('')}<small>+${b.xp} milles sur la Route du large${b.m?.up ? `. <b>${nom(b.m.h)} passe au rang ${b.m.r}</b>` : ''}</small></div>`;
   }
   const fait = k => { K.plus(e, k); garde(); setTimeout(veille, 1200); };
 
@@ -3418,10 +3565,10 @@ const CarnetUI = (() => {
   function puces(r) { // une récompense annoncée
     return [r.o && `<span>${CAS(1)}${r.o > 1 ? r.o + ' casiers dorés' : 'Casier doré'}</span>`, r.c && `<span>${CAS()}${r.c > 1 ? r.c + ' casiers' : 'Casier'}</span>`, r.k && `<span><i class="mcad cd-${r.k}"></i>Cadre ${cad(r.k)[1]}</span>`, r.d && '<span><i class="mdos"></i>Dos L’Ancre rouillée</span>', r.t && `<span><i class="mtit"></i>« ${r.t} »</span>`, r.i && `<span><i class="mirz"></i>Carte nacrée${r.f ? ` de ${nom(r.f)}` : ''}</span>`, r.n && `<span>${NAC}${r.n}</span>`, r.xp && `<span>${r.xp} milles</span>`].filter(Boolean).join('');
   }
-  function recu(L, src) { // ce qui vient d'être reçu : une annonce pour les petits gains, une fenêtre pour ce qui se regarde
+  function recu(L, src, vue = ecran) { // ce qui vient d'être reçu : une annonce pour les petits gains, une fenêtre pour ce qui se regarde
     keepCol(); garde(); const S = {}, G = []; for (const [k, v] of L) if ('nxco'.includes(k[0]) && k !== 'i') S[k] = (S[k] || 0) + v; else G.push([k, v]); const c = src && ctr(src), petits = [S.c && plur(S.c, 'casier'), S.n && `${S.n} grains de nacre`, S.xp && `${S.xp} milles`].filter(Boolean).join(', '); sfx.coin();
     if (!calm && c) { fx.burst(c.x, c.y, ['#ffe9a8', '#fff', '#bfeef0'], 26, 7); if (S.o || G.length) fx.rays(c.x, c.y, '#ffe9a8', 220, 50); }
-    ecran(); if (!G.length && !S.o) return annonce('Reçu', petits);
+    vue(); if (!G.length && !S.o) return annonce('Reçu', petits);
     sfx.awake(); const nac = G.filter(g => g[0] === 'i').map(g => g[1]), k = G.filter(g => g[0] === 'k').map(g => g[1]), t = G.filter(g => g[0] === 't').map(g => g[1]), d = G.some(g => g[0] === 'd');
     const m = box('À vous', `<div class="cb-re">${S.o ? `<div class="cb-gc dore">${art('k_casier')}</div><p><b>${plur(S.o, 'casier')} doré${S.o > 1 ? 's' : ''}</b> : une épique ou une légendaire, et une carte nacrée, à coup sûr.</p>` : ''}${nac.length ? `<div class="trio gr">${nac.slice(0, 6).map(i => card(i)).join('')}</div><p>${nac.length > 1 ? 'Ces cartes de votre collection deviennent <b>nacrées</b>.' : `<b>${C[nac[0]].n}</b> devient <b>nacrée</b> dans votre collection.`}</p>` : ''}${k.length ? `<div class="cdl">${k.map(i => portrait(qui, i)).join('')}</div><p>Cadre ${k.map(i => `<b>${cad(i)[1]}</b>`).join(', ')}.</p>` : ''}${d ? '<div class="dosb gd"><span class="dos anc"></span></div><p>Dos de carte <b>L’Ancre rouillée</b>.</p>' : ''}${t.length ? `<p>Titre ${t.map(i => `<b>« ${i} »</b>`).join(', ')}.</p>` : ''}${petits ? `<p>${petits}</p>` : ''}</div>`,
       [...(S.o ? [['Ouvrir maintenant', () => Archipel.open(), 'pri']] : k.length ? [[k.length > 1 ? 'Voir les cadres' : 'Mettre ce cadre', () => { if (k.length === 1) { e.sel.cad = k[0]; pose(); garde(); } ong = 'c'; ecran(); }, 'pri']] : d ? [['Choisir ce dos', () => { opt.dos = 'ancre'; store.set('opt', opt); Dos.pose(); }, 'pri']] : []), ['Continuer', null, S.o || k.length || d ? '' : 'pri']]);
@@ -3443,12 +3590,13 @@ const CarnetUI = (() => {
 
   function quetes() {
     const g = e.g, G = K.def(g), k = e.nq % K.PAR, L = e.q.map((q, i) => [q, i]).sort((a, b) => (b[0].ok || 0) - (a[0].ok || 0));
-    return `<section class="qg ${g.ok && !g.fini ? 'ok' : g.fini ? 'fait' : ''}">${lignes(G)}<div><small>Grande quête, demandée par ${nom(G[1])}</small><h3>${G[3]}</h3><p class="cit">« ${G[2]} »</p>${g.fini ? '<p>Accomplie. La prochaine arrive lundi.</p>' : g.ok ? '<button class="btn sm pri" data-q="g">Prendre</button>' : jauge(g.p, G[4])}${g.fini ? '' : `<div class="puc">${puces(K.PG)}</div>`}</div></section>
+    return `${reel ? '' : Quete.onglet(1)}<section class="qg ${g.ok && !g.fini ? 'ok' : g.fini ? 'fait' : ''}">${lignes(G)}<div><small>Quête de la semaine, demandée par ${nom(G[1])}</small><h3>${G[3]}</h3><p class="cit">« ${G[2]} »</p>${g.fini ? '<p>Accomplie. La prochaine arrive lundi.</p>' : g.ok ? '<button class="btn sm pri" data-q="g">Prendre</button>' : jauge(g.p, G[4])}${g.fini ? '' : `<div class="puc">${puces(K.PG)}</div>`}</div></section>
       <div class="qh"><h3>Quêtes du jour</h3><span class="pips" aria-label="${k} sur ${K.PAR}">${Array.from({ length: K.PAR }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}${CAS()}</span></div>
       <div class="cb-ql">${L.map(([q, i]) => { const d = K.def(q); return `<section class="${q.ok ? 'ok' : ''} ${q.nv ? 'nvq' : ''}">${lignes(d)}<div><h4>${d[3]}</h4><p class="cit">« ${d[2]} »</p>${q.ok ? '' : jauge(q.p, d[4])}</div><div class="qa">${q.ok ? `<button class="btn sm pri" data-q="${i}">Prendre</button>` : e.ech ? `<button class="lnk" data-x="${i}">Échanger</button>` : ''}<div class="puc">${puces(K.PQ)}</div></div></section>`; }).join('') || '<p class="aide">Tout est fait. Trois nouvelles quêtes arrivent demain à 4 h.</p>'}</div>
       <p class="aide">Trois quêtes par jour, six en attente au plus. Elles n’expirent jamais et avancent dans tous les modes. Toutes les cinq quêtes accomplies : un casier.${e.ech ? ' Un échange possible aujourd’hui.' : ''}</p>`;
   }
   function quetesW() {
+    Quete.cable(ecran);
     $$('[data-q]').forEach(b => { b.onclick = () => { const i = b.dataset.q === 'g' ? 'g' : +b.dataset.q, L = K.prendQ(e, col, i); if (L) recu(L, b); }; });
     $$('[data-x]').forEach(b => { b.onclick = () => { sfx.card(); if (K.echange(e, +b.dataset.x)) { garde(); ecran(); } }; });
   }
@@ -3495,7 +3643,7 @@ const CarnetUI = (() => {
   // pendant la leçon du tutoriel, un carnet d'essai prend la place du vrai (la sauvegarde est déjà protégée par UI.bac)
   const essai = o => { reel ??= e; e = Object.assign(K.neuf(), { j: K.jour(), s: K.sem(K.jour()) }, structuredClone(o)); ong = 'q'; fam = 'Duels'; pose(); ecran(); };
   const finEssai = () => { if (!reel) return; e = reel; reel = null; ong = 'q'; tais(); pose(); };
-  return { essai, finEssai, accueil, partie, bilan, fait, ecran, pastille, titre: () => e.sel.tit ? `<b class="ttr">${e.sel.tit}</b>, ` : '', dos: k => e.dos.includes(k), get e() { return e; } };
+  return { etat: x, recu, puces, essai, finEssai, accueil, partie, bilan, fait, ecran, pastille, titre: () => e.sel.tit ? `<b class="ttr">${e.sel.tit}</b>, ` : '', dos: k => e.dos.includes(k), get e() { return e; } };
 })();
 
 ;
@@ -4625,11 +4773,11 @@ const Archipel = (() => {
     show(`<div class="wrap album"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Collection</h2><b class="nacre">${NAC}<span>${col.nac}</span></b></div>
       <div class="cof"><button id="cs" class="${col.or ? 'pret dore' : col.cas ? 'pret' : ''}" aria-label="Ouvrir un casier"><span class="pic">${art('k_casier')}</span></button><div><h3>${col.or ? plur(col.or, 'casier') + ` doré${col.or > 1 ? 's' : ''}` + (col.cas ? ` et ${plur(col.cas, 'casier')}` : '') : col.cas ? plur(col.cas, 'casier') + ' à ouvrir' : 'Prochain casier'}</h3><div class="jauge" style="--a:${pct(col.pts, Arch.price(col))}%;--b:${pct(col.pts, Arch.price(col))}%"><i></i><span>${col.pts}/${Arch.price(col)} points</span></div><p class="det">Chaque partie rapporte des points, même perdue. Au moins une rare par casier, une légendaire au plus tard au ${Arch.PITY.max}e.</p>${col.cas || col.or ? `<button class="btn pri" id="op">Ouvrir${col.or ? ' le doré' : ''}</button>` : ''}</div></div>
       <div class="ser" aria-label="Séries">${SER.map((s, i) => { const a = Arch.done(col, i), t = Arch.SERIES[i].length, d = Arch.due(col, i).length; return `<button data-i="${i}" class="f-${FK[i] || 'n'} ${f.s === i ? 'on' : ''} ${d ? 'due' : ''}"><b>${s}</b><span class="pbar" style="--b:${pct(a, t)}%"><i></i>${Arch.TIERS.map((x, j) => `<em class="${col.ser?.[i + '.' + j] ? 'ok' : ''}" style="left:${x[0] * 100}%"></em>`).join('')}</span><small>${d ? 'Récompense à prendre' : `${a}/${t}`}</small></button>`; }).join('')}</div>
-      <div class="btns"><button class="btn sm ${qr ? 'pri' : ''}" id="qu">Cartes d’exploit${qr ? ' : à prendre' : ''}</button><button class="btn sm" id="rd" ${sp.n ? '' : 'disabled'}>${sp.n ? `Recycler ${plur(sp.n, 'double')} (+${sp.v})` : 'Aucun double'}</button></div>
+      ${qr || sp.n || Tuto.enVisite ? `<div class="btns">${qr ? '<button class="btn sm pri" id="qu">Cartes d’exploit : à prendre</button>' : ''}${sp.n || Tuto.enVisite ? `<button class="btn sm" id="rd" ${sp.n ? '' : 'disabled'}>${sp.n ? `Recycler ${plur(sp.n, 'double')} (+${sp.v})` : 'Aucun double'}</button>` : ''}</div>` : ''}
       ${filters(f, `<div class="seg" id="ow">${[['', `Toutes ${n}/${Arch.ALL.length}`], ['oui', 'Obtenues'], ['non', 'Manquantes'], ['nac', `Nacrées ${Object.keys(col.ir || {}).length}`], ['neuf', `Nouvelles${col.neuf.length ? ' ' + col.neuf.length : ''}`], ['dbl', 'En double']].map(([k, l]) => `<button data-v="${k}" class="${f.o === k ? 'on' : ''}">${l}</button>`).join('')}</div>`, f.o)}
       <div class="cards">${L.slice(f.p * UI.PAGE, f.p * UI.PAGE + UI.PAGE).map(d => { const h = Arch.has(col, d); return `<div class="slot ${h ? '' : 'lock'} ${!h && Arch.canMake(col, d) ? 'mk' : ''}" role="button" tabindex="0" data-i="${d.id}" aria-label="${d.n}${h ? '' : ', manquante'}">${card(d.id)}${h > 1 ? `<span class="qt">×${h}</span>` : ''}${col.neuf.includes(d.id) ? '<span class="nw">Nouvelle</span>' : ''}</div>`; }).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(f.p, P)}</div>`, 'shade'); if (stay) $('#screen').scrollTop = y;
-    on('bk', () => { f.o === 'neuf' && (f.o = ''); home(); }); $('#cs').onclick = () => col.cas || col.or ? open() : banner('Aucun casier', 0, 500); if (col.cas || col.or) on('op', open); on('qu', feats);
-    $('#rd').onclick = () => { sfx.click(); box('Recycler les doubles', `<p>${plur(sp.n, 'carte')} en trop ${sp.n > 1 ? 'deviennent' : 'devient'} ${sp.v} grains de nacre. Vous gardez tous les exemplaires jouables.</p>`, [['Recycler', () => { Arch.sellSpares(col); keepCol(); sfx.coin(); const t = ctr($('.nacre')), b = ctr($('#rd')); if (!calm) for (let i = 0; i < 22; i++) FX2.coin(b.x + rn(-60, 60), b.y, (t.x - b.x) / 60 + rn(-1, 1), rn(-12, -7), i); collection(); tick(sp.v); }, 'pri'], ['Annuler', null]]); };
+    on('bk', () => { f.o === 'neuf' && (f.o = ''); home(); }); $('#cs').onclick = () => col.cas || col.or ? open() : banner('Aucun casier', 0, 500); if (col.cas || col.or) on('op', open); if (qr) on('qu', feats);
+    if ($('#rd')) $('#rd').onclick = () => { sfx.click(); box('Recycler les doubles', `<p>${plur(sp.n, 'carte')} en trop ${sp.n > 1 ? 'deviennent' : 'devient'} ${sp.v} grains de nacre. Vous gardez tous les exemplaires jouables.</p>`, [['Recycler', () => { Arch.sellSpares(col); keepCol(); sfx.coin(); const t = ctr($('.nacre')), b = ctr($('#rd')); if (!calm) for (let i = 0; i < 22; i++) FX2.coin(b.x + rn(-60, 60), b.y, (t.x - b.x) / 60 + rn(-1, 1), rn(-12, -7), i); collection(); tick(sp.v); }, 'pri'], ['Annuler', null]]); };
     $$('.ser button').forEach(b => { b.onclick = () => { const i = +b.dataset.i; sfx.click(); if (Arch.due(col, i).length) return prize(i, b); f.s = f.s === i ? '' : i; f.p = 0; collection(); }; }); $$('#ow button').forEach(b => { b.onclick = () => { sfx.click(); f.o = b.dataset.v; f.p = 0; collection(); }; }); filterWire(f, collection);
     $$('.slot').forEach(b => { b.onclick = () => detail(b.dataset.i); b.onkeydown = e => { if (e.key === 'Enter') b.click(); }; });
   }
@@ -4679,7 +4827,7 @@ const Archipel = (() => {
   /* ---------- l'Archipel ---------- */
   function map(i = isle) {
     isle = i; const O = Arch.ISLES.map((_, j) => Arch.openIsle(col, j)), [n, t, B] = Arch.ISLES[i]; Scene.set({ isle: i + 1 }); Son.play('carte' + Math.min(3, i + 1)); const w = Arch.ORDER.filter(k => col.boss[k]?.w).length;
-    show(`<div class="wrap arch"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>L’Archipel</h2><b class="trf"><i></i>${w}/12</b></div><div class="seg" id="is">${Arch.ISLES.map((x, j) => `<button data-v="${j}" class="${i === j ? 'on' : ''}" ${O[j] ? '' : 'disabled'}>${O[j] ? x[0] : 'Île lointaine'}</button>`).join('')}</div><div class="ile"><h3>${n}</h3><p>${t}</p></div><div class="mtr">${B.map((k, j) => { const b = Arch.B[k], s = col.boss[k] || {}; return `<button data-k="${k}" class="${s.w ? 'won' : ''}" style="--c:${b.col};--d:${j * .09}s"><span class="pic">${art('hero_' + k)}</span><b>${b.n}</b><i>${b.ti}</i><small>${s.f ? 'Vaincu en Fureur' : s.w ? 'Vaincu' : s.n ? plur(s.n, 'tentative') : 'À découvrir'}</small></button>`; }).join('')}</div><p class="aide">${i < 3 && !O[i + 1] ? 'Battez deux maîtres ici pour atteindre l’île suivante.' : 'Chaque maître a sa règle, et une légendaire que lui seul possède.'}</p></div>`, 'ile');
+    show(`<div class="wrap arch"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>L’Archipel</h2><b class="trf"><i></i>${w}/12</b></div><div class="seg" id="is">${Arch.ISLES.map((x, j) => j && !O[j] && !O[j - 1] ? '' : `<button data-v="${j}" class="${i === j ? 'on' : ''}" ${O[j] ? '' : 'disabled'}>${O[j] ? x[0] : 'Île suivante'}</button>`).join('')}</div><div class="ile"><h3>${n}</h3><p>${t}</p></div><div class="mtr">${B.map((k, j) => { const b = Arch.B[k], s = col.boss[k] || {}; return `<button data-k="${k}" class="${s.w ? 'won' : ''}" style="--c:${b.col};--d:${j * .09}s"><span class="pic">${art('hero_' + k)}</span><b>${b.n}</b><i>${b.ti}</i><small>${s.f ? 'Vaincu en Fureur' : s.w ? 'Vaincu' : s.n ? plur(s.n, 'tentative') : 'À découvrir'}</small></button>`; }).join('')}</div><p class="aide">${i < 3 && !O[i + 1] ? 'Battez deux maîtres ici pour atteindre l’île suivante.' : 'Chaque maître a sa règle, et une légendaire que lui seul possède.'}</p></div>`, 'ile');
     on('bk', home); $$('#is button').forEach(b => { b.onclick = () => { sfx.wave?.(1); map(+b.dataset.v); }; }); $$('.mtr button').forEach(b => { b.onclick = () => { sfx.page(); sheet(b.dataset.k); }; });
   }
   let h0 = store.get('pick')?.h || 'recif';
@@ -4910,7 +5058,7 @@ const Traversee = (() => {
   /* ---------- entrées depuis le jeu ---------- */
   function accueil() {
     r = store.get('run');
-    if (!r) { Scene.set({ z: 1, f: 'cite' }); show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Traversée</h2></div><p style="margin:0;max-width:44em">Tracez votre route sur la carte marine, du port à la Grande Marée. À marée haute, le navire passe au-dessus des bancs de sable. À marée basse, il franchit les raz. La marée tourne après chaque escale. Vous partez avec 26 cartes, et vous avez droit à une seule défaite. Qui embarque ?</p><div class="pick">${Object.keys(HEROES).filter(h => DECKS[h] && !HEROES[h].foe).map(h => cap(h)).join('')}</div></div>`, 'shade'); on('bk', home); $$('.cap').forEach(b => { b.onclick = () => { sfx.click(); r = CarteR.neuf(b.dataset.h); garder(r); carte(); }; }); return; }
+    if (!r) { Scene.set({ z: 1, f: 'cite' }); show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Traversée</h2></div><p style="margin:0;max-width:44em">Tracez votre route du port à la Grande Marée, avec 26 cartes et droit à une seule défaite. Qui embarque ?</p><div class="pick">${Object.keys(HEROES).filter(h => DECKS[h] && !HEROES[h].foe).map(h => cap(h)).join('')}</div></div>`, 'shade'); on('bk', home); $$('.cap').forEach(b => { b.onclick = () => { sfx.click(); r = CarteR.neuf(b.dataset.h); garder(r); carte(); }; }); return; }
     if (!r.map || r.v < 3) { r = CarteR.reprendre(r); garder(r); } if (r.pend && r.pend.t !== 'duel') return escale(); carte();
   }
   function finDuel(w) {
@@ -5132,7 +5280,7 @@ const Tuto = (() => {
       vis: [
         { t: 'Voici votre <b>carnet de bord</b>. Il note vos progrès, et il vous récompense. Ici, on s’entraîne.', m: un('.moi') },
         { t: 'Une <b>quête</b> est une petite mission. Trois nouvelles arrivent chaque jour, et elles n’expirent jamais.', m: un('.qh') },
-        { t: 'La <b>grande quête</b> est plus longue. Elle donne un casier doré.', m: un('.qg') },
+        { t: 'La <b>quête de la semaine</b> est plus longue. Elle donne un casier doré.', m: un('.qg') },
         { t: 'Cette quête est accomplie ! Touchez <b>Prendre</b>.', m: un('.cb-ql [data-q]'), tape: '.cb-ql [data-q]' },
         { t: 'Vous avez gagné de la nacre et des <b>milles</b>. Les milles font avancer votre voyage. Touchez <b>Route</b>.', ...onglet('r') },
         { t: 'À chaque <b>escale</b>, un cadeau. Vous venez d’atteindre la première : touchez-la.', m: un('.esk.du'), tape: '.esk.du' },
@@ -5224,17 +5372,17 @@ const Tuto = (() => {
 
   /* ---------- la bulle de Wynne ---------- */
   function montre(p) {
-    range(); vu = p; marque(p); const c = p.m?.(), a0 = (l || v).vis?.length || 0, n = a0 + ((l || v).pas?.length || 0), k0 = v ? j : a0 + i, act = !!(p.ok || p.libre || p.tape);
-    voile = document.createElement('div'); voile.className = 'voile' + (act ? ' agit' : '') + (v ? ' dessus' : ''); voile.innerHTML = '<i></i>'; document.body.append(voile);
+    range(); vu = p; marque(p); const c = p.m?.(), a0 = (l || v)?.vis?.length || 0, n = a0 + ((l || v)?.pas?.length || 0), k0 = v ? j : a0 + i, act = !!(p.ok || p.libre || p.tape || p.act);
+    voile = document.createElement('div'); voile.className = 'voile' + (act || p.g ? ' agit' : '') + (v ? ' dessus' : ''); voile.innerHTML = '<i></i>'; document.body.append(voile);
     const spot = voile.firstChild, vise = () => { if (!c?.isConnected) return spot.style.cssText = 'left:50%;top:-40px;width:0;height:0'; const r = c.getBoundingClientRect(); spot.style.cssText = `left:${r.left - 7}px;top:${r.top - 7}px;width:${r.width + 14}px;height:${r.height + 14}px`; }; vise();
-    const b = bulle = document.createElement('div'); b.className = 'lec' + (p.carte ? ' grande' : '') + (v ? ' dessus' : ''); b.setAttribute('role', 'dialog'); b.setAttribute('aria-live', 'polite');
+    const b = bulle = document.createElement('div'); b.className = 'lec' + (p.carte ? ' grande' : '') + (p.g && p.act ? ' gd' : '') + (v ? ' dessus' : ''); b.setAttribute('role', 'dialog'); b.setAttribute('aria-live', 'polite');
     const w = img(p.joie ? 'joie' : 'prof'), k = p.carte && C[p.carte];
     b.innerHTML = `<div class="lq">${w ? `<img class="wy" src="${w}" alt="">` : `<span class="wy pic">${art('hero_recif', 'recif')}</span>`}<div><b class="ln">Wynne</b><p>${p.t}</p></div></div>
       ${k ? `<div class="ana${k.sp_ ? ' sort' : ''}"><div class="c3"><div class="c3i">${card(p.carte)}</div></div><ol><li><b class="co">${k.c}</b> perle${k.c > 1 ? 's' : ''} à payer</li>${k.sp_ ? '<li class="e">Son effet est écrit en bas</li>' : `<li><b class="st a">${k.a}</b> d’attaque : les vies qu’elle enlève</li><li><b class="st h">${k.h}</b> de vie : à 0, elle disparaît</li>`}</ol></div>` : ''}
-      <div class="lp${act ? ' fin' : ''}">${act && !v ? '' : '<button class="lnk" data-z="menu">Quitter</button>'}<span class="ava" aria-label="Étape ${k0 + 1} sur ${n}"><i style="width:${(k0 + 1) / n * 100}%"></i></span>${act ? '' : `<button class="btn sm pri" data-z="ok">${p.btn || 'Suite'}</button>`}</div><i class="bec"></i>`;
-    document.body.append(b); if (!v && !l.foe) UI.vie(1, 'parle'); if (p.joie) sfx.buff();
+      <div class="lp${act && !p.g ? ' fin' : ''}">${p.g ? '<button class="lnk" data-z="menu">Cacher</button>' : act && !v ? '' : '<button class="lnk" data-z="menu">Quitter</button>'}${p.g ? `<span class="gv">${p.id ? '<button class="lnk" data-z="fiche">Tout savoir</button>' : ''}</span>` : `<span class="ava" aria-label="Étape ${k0 + 1} sur ${n}"><i style="width:${(k0 + 1) / n * 100}%"></i></span>`}${act ? '' : `<button class="btn sm pri" data-z="ok">${p.btn || 'Suite'}</button>`}</div><i class="bec"></i>`;
+    document.body.append(b); if (l && !l.foe) UI.vie(1, 'parle'); const fi = b.querySelector('[data-z=fiche]'); if (fi) fi.onclick = e => { e.stopPropagation(); sfx.click(); Guide.fiche(p.id, 1); range(); }; if (p.joie) sfx.buff();
     const suite = () => { if (vu !== p) return; sfx.click(); if (p.f) return p.f(); if (v) return avance(); range(); i++; suis(true); };
-    const q = b.querySelector('[data-z=menu]'); if (q) q.onclick = e => { e.stopPropagation(); sfx.click(); v ? ecran() : menu(); }; const ok = b.querySelector('[data-z=ok]'); if (ok) { ok.onclick = suite; voile.onclick = () => performance.now() - t0 > 700 && suite(); }
+    const q = b.querySelector('[data-z=menu]'); if (q) q.onclick = e => { e.stopPropagation(); sfx.click(); p.g ? Guide.ferme() : v ? ecran() : menu(); }; const ok = b.querySelector('[data-z=ok]'); if (ok) { ok.onclick = suite; voile.onclick = () => performance.now() - t0 > 700 && suite(); }
     let t0 = performance.now(); const place = () => { if (bulle !== b) return; vise(); const ev = c || p.vers?.(); b.classList.add('on'); // « on » compte dans le placement
       if (p.carte || !ev) { b.style.maxWidth = ''; b.style.left = '50%'; b.style.top = '50%'; b.classList.add('milieu'); return; }
       const d = p.vers?.(), Z = [c, d, ...(p.evite ? $$(p.evite) : [])].filter(Boolean); if (v && act) { const q = ctr(ev), z = 104 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1); Z.push({ getBoundingClientRect: () => ({ left: q.x - 4, top: q.y - 4, right: q.x + z * .8, bottom: q.y + z }) }); } // la bulle laisse sa place au gant
@@ -5284,7 +5432,7 @@ const Tuto = (() => {
   }
   function reussie(x) {
     note(x.id); sfx.win(); for (let k = 0; k < 5; k++) setTimeout(() => fx.burst(Math.random() * innerWidth, Math.random() * innerHeight * .5, ['#ffcf5a', '#fff', '#7fe0e0'], 34, 9), k * 160);
-    const s = prochaine(), B = x.vis ? [[x.ou, () => { sort(); x.va(); }, 'pri'], ['Toutes les leçons', ecran]] : [[s ? 'Leçon suivante' : 'Jouer une vraie partie', () => s ? lance(s.id) : partie(), 'pri'], ['Toutes les leçons', ecran]]; box('Leçon réussie !', `${img('joie') ? `<img class="wyg" src="${img('joie')}" alt="">` : ''}<ul class="ret">${x.bravo.map(t => `<li>${t}</li>`).join('')}</ul>`, B);
+    const s = prochaine(), B = x.vis ? [[x.ou, () => { sort(); x.va(); }, 'pri'], ['Toutes les leçons', ecran]] : [[s ? 'Leçon suivante' : 'Partie guidée', () => s ? lance(s.id) : (sort(), Guide.ecran()), 'pri'], ['Toutes les leçons', ecran]]; box('Leçon réussie !', `${img('joie') ? `<img class="wyg" src="${img('joie')}" alt="">` : ''}<ul class="ret">${x.bravo.map(t => `<li>${t}</li>`).join('')}</ul>`, B);
   }
   function menu() { if (!l) return; const x = l; box('Pause', '', [['Continuer la leçon', () => { vu = null; suis(true); }, 'pri'], ['Recommencer la leçon', () => x.vis ? table(x) : lance(x.id)], ['Volume', () => UI.volBox(menu)], ['Toutes les leçons', ecran], ['Accueil', () => { sort(); UI.home(); }]]); range(); }
   const sort = () => { quitte(); range(); l = null; prise.G = null; };
@@ -5292,16 +5440,243 @@ const Tuto = (() => {
   function ecran() {
     sort(); const s = prochaine(), n = finies();
     show(`<div class="wrap lecs"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Apprendre à jouer</h2></div><div class="lch">${img('prof') ? `<img src="${img('prof')}" alt="">` : ''}<p>${n === L.length ? modes().every(x => faite(x.id)) ? 'Vous savez tout ! Rejouez une leçon quand vous voulez.' : 'Vous connaissez les bases ! Découvrez maintenant les autres façons de jouer.' : n ? 'Reprenons où nous en étions.' : 'Vous n’avez jamais joué aux cartes ? Je vous montre tout, un geste à la fois. Une leçon dure une ou deux minutes.'}</p></div>
+      ${(P => `<h3 class="lct">Une vraie partie, avec mes conseils</h3><div class="lcs un"><button id="gu" class="${P === 4 ? 'faite' : n === L.length && !P ? 'suiv' : ''}"><span class="pic">${art('hero_abysse', 'n')}</span><b>Parties guidées</b><i>Voir le jeu adverse, la force des cartes et leurs contres. ${P} sur 4</i><em>${P === 4 ? '✓' : ''}</em></button></div>`)(etat().g?.length || 0)}
       ${[L, modes()].map((G, g) => `<h3 class="lct">${g ? 'Les autres façons de jouer' : 'Les bases'}</h3><div class="lcs">${G.map((x, k) => `<button data-l="${x.id}" class="${faite(x.id) ? 'faite' : x === s ? 'suiv' : ''}"><span class="pic">${art(x.i, 'n')}</span><b>${g ? '' : k + 1 + '. '}${x.n}</b><i>${x.d}</i><em>${faite(x.id) ? '✓' : ''}</em></button>`).join('')}</div>`).join('')}
-      <div class="act"><button class="btn pri" id="go">${s ? n ? 'Continuer' : 'Commencer' : 'Jouer une partie'}</button></div></div>`, 'shade clair');
-    $$('.lcs button').forEach(b => { b.onclick = () => { sfx.click(); lance(b.dataset.l); }; }); on('bk', UI.home); on('go', () => s ? lance(s.id) : partie());
+      <div class="act"><button class="btn pri" id="go">${s ? n ? 'Continuer' : 'Commencer' : etat().g?.length ? 'Jouer une partie' : 'Partie guidée'}</button></div></div>`, 'shade clair');
+    $$('.lcs [data-l]').forEach(b => { b.onclick = () => { sfx.click(); lance(b.dataset.l); }; }); on('gu', () => Guide.ecran()); on('bk', UI.home); on('go', () => s ? lance(s.id) : etat().g?.length ? partie() : Guide.ecran());
   }
   function monde() { // où jouer ensuite, et le premier casier offert
     sort(); const e = etat(), don = !e.don, V = [['0%', '0%', 'Duel', 'Une partie simple contre un capitaine. L’idéal pour commencer.'], ['0%', '100%', 'Collection', 'Chaque partie vous rapproche d’un casier, même perdue. Un casier contient de nouvelles cartes.'], ['100%', '100%', 'Mes decks', 'Votre deck, ce sont vos 30 cartes. Il est déjà prêt. Vous pourrez le changer plus tard.'], ['0%', '50%', 'L’Archipel', 'Douze maîtres à battre, un par un. Chacun a sa règle.'], ['100%', '50%', 'Traversée', 'Un voyage sur la carte. Votre deck grandit en route.'], ['100%', '0%', 'Les Grandes Profondeurs', 'Une plongée en plusieurs combats, avec l’onde.'], [0, 0, 'Carnet', 'Votre portrait, en haut de l’accueil. Trois quêtes par jour, des exploits et des récompenses.']];
     show(`<div class="wrap lecs"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Le monde d’Estran</h2></div>${don ? '<p class="don">Merci d’avoir suivi mes leçons. Voici un <b>casier</b> en cadeau !</p>' : ''}<div class="mnd">${V.map(([x, y, n, t]) => `<div>${n === 'Carnet' ? `<span class="im cbm">${art('k_archivistedesabysses', 'n')}</span>` : `<i class="im" style="--x:${x};--y:${y}"></i>`}<div><h3>${n}</h3><p>${t}</p></div></div>`).join('')}</div><div class="act"><button class="btn pri" id="go">${don ? 'Ouvrir mon casier' : 'Jouer une partie'}</button></div></div>`, 'shade clair');
     note('monde'); if (don) { e.don = 1; garde(); UI.col.cas++; UI.keepCol(); } on('bk', ecran); on('go', don ? () => Archipel.collection() : partie);
   }
-  return { permet, adverse, suis, fin: finit, menu, ecran, lance, range, porte, modes, visite, get enVisite() { return v && { id: v.id, j, n: v.vis.length, p: v.vis[j] }; }, get bulle() { return !!bulle; }, get actif() { return !!l; }, get debut() { return finies() === 0; }, L, get pas() { return i; }, melange };
+  return { montre, marque, tourne, permet, adverse, suis, fin: finit, menu, ecran, lance, range, porte, modes, visite, get enVisite() { return v && { id: v.id, j, n: v.vis.length, p: v.vis[j] }; }, get bulle() { return !!bulle; }, get actif() { return !!l; }, get debut() { return finies() === 0; }, L, get pas() { return i; }, melange };
+})();
+
+;
+// ESTRAN : partie guidée. Une vraie partie, deck complet des deux côtés, contre un capitaine dont on voit le jeu : la force de chaque carte et ce qui la contre.
+// Les conseils sont calculés par le moteur sur la partie en cours (think), puis expliqués à partir de ce que le coup change vraiment. Prises dans ui.js : ctx.mode 'guide'.
+const Guide = (() => {
+  const { $, $$, opt, store, box, show, on, card, art, sfx, fx, calm } = UI, prise = UI.prise, G = () => prise.G;
+  const etat = () => opt.tuto ??= { f: [] }, gagnees = () => etat().g || [], garde = () => store.set('opt', opt), s_ = n => n > 1 ? 's' : '', b_ = t => `<b>${t}</b>`;
+
+  /* ---------- ce que vaut chaque carte en face, et comment y répondre : [force, contre] ---------- */
+  const F = {
+    bouture: ['Elle coûte peu et grandit à chaque tour.', 'Détruisez-la vite, avant qu’elle ne pousse.'],
+    seve: ['Elle soigne 4 vies, au moment où vous pensiez gagner.', 'Détruisez une créature d’un seul coup : blessée, elle peut être soignée.'],
+    etoile: ['Chaque soin la renforce.', 'Attaquez-la avant les soins : elle n’a que 3 vies au départ.'],
+    anemone: ['Votre plus grosse créature tombe à 1 d’attaque.', 'Ne misez pas tout sur une seule créature forte.'],
+    jardinier: ['Il renforce une créature déjà posée.', 'Videz sa plage : sans autre créature, il ne renforce personne.'],
+    croissance: ['Une petite créature devient un gros rempart.', 'Ne laissez pas traîner ses petites créatures.'],
+    banc: ['Trois petits remparts d’un coup : vos attaques sont bloquées.', 'Un sort qui touche toutes les créatures, ou plusieurs petites attaques.'],
+    dugong: ['Il bloque, et il soigne en frappant.', 'Gardez un sort fort, ou attaquez-le à plusieurs.'],
+    nourriciere: ['Plus il a de créatures, plus elle est forte.', 'Gardez sa plage presque vide.'],
+    crabe: ['Un petit rempart qui vous ralentit dès le début.', 'Une créature à 3 d’attaque suffit. Ne gâchez pas un gros sort.'],
+    phare: ['Il rend 2 vies à chaque tour, sans fin.', 'Il n’attaque jamais : détruisez-le quand la plage est calme.'],
+    harpon: ['3 dégâts, pour seulement 2 perles.', 'Vos créatures à 4 vies ou plus lui résistent.'],
+    tortue: ['5 vies en rempart : elle use vos créatures.', 'Combinez un sort et une attaque. Elle ne frappe que de 2.'],
+    baleine: ['Grosse créature, et tous ses alliés sont soignés.', 'Finissez les créatures blessées avant qu’elle n’arrive.'],
+    merecorail: ['Chaque soin devient une attaque.', 'C’est sa carte la plus dangereuse : gardez un gros sort pour elle.'],
+    vieuxdos: ['10 vies en rempart, qui reviennent toutes à chaque tour.', 'Il faut le détruire en un seul tour. Le blesser ne sert à rien.'],
+    braisillon: ['Même détruit, il vous enlève 1 vie.', 'Il n’a qu’une vie : une petite créature suffit.'],
+    boulet: ['2 dégâts où il veut, pour 1 perle.', 'Préférez les créatures à 3 vies ou plus.'],
+    flibuste: ['À marée basse, elle attaque une créature dès son arrivée.', 'Elle n’a que 2 vies. À marée haute, elle doit attendre.'],
+    salamandre: ['Elle arrive et enlève 1 vie tout de suite.', 'Évitez de laisser une créature à 1 vie.'],
+    mitraille: ['Elle touche toute votre plage d’un coup.', 'Ne posez pas toutes vos petites créatures ensemble. Méfiez-vous à marée basse.'],
+    brulot: ['Il attaque votre capitaine sans attendre.', 'Un rempart l’arrête. Il n’a que 3 vies.'],
+    torpille: ['5 dégâts : presque toutes les créatures y passent.', 'Forcez-la à l’utiliser sur une créature moyenne, avant vos meilleures cartes.'],
+    requinlave: ['Chaque attaque vous coûte 2 vies de plus.', 'Détruisez-le avant qu’il n’attaque. Il frappe au tour suivant.'],
+    goeland: ['Il attaque une créature dès son arrivée.', 'Il n’a qu’une vie : il disparaît à la première riposte.'],
+    ballon: ['Détruit, il blesse toutes vos créatures.', 'Détruisez-le quand vos créatures ont au moins 2 vies.'],
+    requin: ['4 d’attaque tout de suite contre vos créatures.', 'Il n’a que 2 vies : presque tout le détruit au tour suivant.'],
+    hippo: ['Il change avec la marée : il attaque vite, ou il bloque.', 'Regardez la marée avant de décider.'],
+    narval: ['Le premier coup ne lui fait rien.', 'Cassez son écaille avec un petit coup, puis frappez fort.'],
+    forge: ['Toutes ses créatures frappent plus fort, à chaque tour.', 'C’est une cible urgente : elle n’attaque pas et n’a que 4 vies.'],
+    cinabre: ['3 dégâts à tout le monde, et une créature énorme.', 'Elle coûte 8 : gagnez avant, ou gardez un gros sort.'],
+    ancre: ['Il attaque votre capitaine dès son arrivée.', 'Gardez un rempart à partir de 7 perles en face.'],
+    oursin: ['Tout ce qu’il blesse disparaît, même une créature énorme.', 'Il n’a qu’une vie : un petit sort, ou votre plus faible créature.'],
+    pacte: ['Il sacrifie une petite créature pour 2 cartes.', 'Détruisez ses petites créatures vous-même, avant lui.'],
+    blafard: ['Détruit, il lui donne une carte.', 'Il ne frappe que de 2 : parfois, mieux vaut l’ignorer.'],
+    repecheur: ['Il récupère sa dernière créature détruite.', 'Il n’a que 2 vies. Attendez-vous à revoir la carte reprise.'],
+    meduse: ['Elle soigne son capitaine en frappant.', 'Elle est fragile : 3 dégâts suffisent.'],
+    soif: ['3 dégâts pour vous, 3 vies pour lui.', 'Vos créatures à 4 vies ou plus résistent.'],
+    fossoyeur: ['Il grandit chaque fois qu’un de ses alliés disparaît.', 'Attaquez-le en premier, avant les petites créatures.'],
+    choeur: ['Elle déclenche toutes les épaves de sa plage.', 'Gardez sa plage vide. Elle n’a que 3 vies.'],
+    gouffre: ['Il détruit n’importe quelle créature.', 'Rien ne l’empêche : ayez toujours plusieurs bonnes créatures.'],
+    galion: ['Détruit, il laisse deux matelots.', 'Prévoyez de quoi finir les matelots dans le même tour.'],
+    batterie: ['Elle tire sur votre plus faible créature à chaque tour.', 'Elle n’attaque pas. Posez des créatures à 3 vies ou plus, puis détruisez-la.'],
+    kraken: ['Deux remparts à l’arrivée, et deux autres quand il disparaît.', 'Gagnez avant 8 perles, ou visez vite le capitaine quand la voie est libre.'],
+    astrelle: ['Elle grandit et pioche à chaque changement de marée.', 'Détruisez-la avant la prochaine marée.'],
+    etincelle: ['2 dégâts pour 1 perle, et parfois une carte en plus.', 'Préférez les créatures à 3 vies ou plus.'],
+    apprentie: ['Tous ses sorts frappent plus fort.', 'C’est une cible prioritaire : elle n’a que 3 vies.'],
+    givre: ['Votre meilleure créature perd un tour.', 'Attaquez avec plusieurs créatures : il n’en gèle qu’une.'],
+    petrel: ['Chaque sort vous enlève 1 vie de plus.', 'Détruisez-le tôt : 3 vies seulement.'],
+    courant: ['Il pioche 2 cartes : il aura toujours une réponse.', 'Il n’a rien posé pendant ce temps : profitez-en pour attaquer.'],
+    anguille: ['Une bonne créature, et 2 perles pour ses sorts.', 'Attendez-vous à un gros sort au tour suivant.'],
+    nuee: ['2 dégâts à toute votre plage. À marée haute, elle gèle aussi.', 'Ne posez pas toutes vos petites créatures ensemble.'],
+    esprit: ['Il gèle votre meilleure créature en arrivant.', 'Attaquez-le avec les autres. Il a 6 vies : prévoyez deux coups.'],
+    foudre: ['6 dégâts, même sur votre capitaine.', 'Restez au-dessus de 6 vies.'],
+    pieuvre: ['Elle grandit après chaque sort.', 'Détruisez-la tant qu’elle est petite.'],
+    bouteille: ['Il choisit sa prochaine carte.', 'Aucun danger tout de suite : continuez votre plan.'],
+    tonnerre: ['Chaque sort lui donne une nouvelle créature.', 'C’est sa carte la plus dangereuse : gardez un gros sort pour elle.'],
+    sardine: ['Un petit rempart.', 'N’importe quelle petite attaque suffit.'], alevin: ['Il sert surtout à être sacrifié.', 'Une petite attaque suffit.'], spectre: ['Il attaque une créature dès son arrivée.', 'Il n’a que 2 vies.'],
+    matelot: ['Une petite créature sans surprise.', 'N’importe quelle attaque à 2 suffit.'], tentacule: ['Un petit rempart qui protège son capitaine.', '3 dégâts suffisent.'], vive: ['Elle attaque une créature dès son arrivée.', 'Elle n’a que 2 vies.'],
+  };
+  const PARTIES = [
+    { h: 'recif', lvl: 0, hp: 15, d: 'Elle se protège et se soigne', plan: 'Ce deck bloque et soigne. Détruisez ses créatures d’un seul coup, puis visez le capitaine.', bravo: ['Une créature blessée peut être soignée : finissez-la.', 'Un sort et une attaque ensemble font tomber un rempart.'] },
+    { h: 'braise', lvl: 0, hp: 26, d: 'Elle attaque vite et brûle tout', plan: 'Elle va très vite. Gardez des remparts, et détruisez ses créatures dès qu’elles arrivent.', bravo: ['Contre une attaque rapide, un rempart vaut de l’or.', 'Ne posez pas toutes vos petites créatures ensemble.'] },
+    { h: 'abysse', lvl: 0, hp: 26, d: 'Ses créatures reviennent toujours', plan: 'Ses créatures agissent en disparaissant. Lisez leur épave avant de les détruire.', bravo: ['Épave : lisez l’effet avant de détruire la créature.', 'Attaquez une créature venimeuse avec votre plus faible.'] },
+    { h: 'orage', lvl: 0, hp: 22, d: 'Elle enchaîne les sorts', plan: 'Ses créatures aident ses sorts. Détruisez-les d’abord, et gardez plus de 6 vies.', bravo: ['Détruisez d’abord les créatures qui renforcent les sorts.', 'Plusieurs créatures moyennes valent mieux qu’une seule géante.'] },
+  ];
+  const partie = h => PARTIES.find(x => x.h === h), avis = id => F[C[id]?.of || id] || null;
+
+  /* ---------- quelles cartes répondent à une créature : essayées une à une par le moteur ---------- */
+  function reponses(m, pool, h0, tide) {
+    const vu = {}, R = [];
+    for (const id of new Set(pool)) {
+      const d = C[id]; if (!d || d.tok) continue;
+      for (const t of tide == null ? [0, 1] : [tide]) {
+        const S = newGame({ h0, h1: 'recif', d0: ['golem'], d1: ['golem'], first: 0, seed: 3 }), q = S.P[0]; S.sim = 1; S.act = 0; S.T = 9; S.tide = t; q.mana = 10; q.hand = [{ u: ++S.uid, id, d: 0 }];
+        const e = { ...m, u: ++S.uid, o: 1 }; S.P[1].board = [e]; let k = '';
+        if (d.sp_ || d.i) for (const A of actions(S).filter(A => A.t === 'play' && (A.tg == null || A.tg === e.u))) { const N = clone(S); if (act(N, A) && !find(N, e.u)) k = 'seul'; }
+        if (!k && !d.sp_ && d.a) { const N = clone(S), c = { u: ++N.uid, id, o: 0, a: d.a, h: d.h, m: d.h, k: d.k || 0, z: 0, s: 0, n: 0, x: 0, dd: 0 }; N.P[0].board = [c]; if (act(N, { t: 'atk', a: c.u, tg: e.u }) && !find(N, e.u)) k = find(N, c.u) ? 'combat' : 'echange'; }
+        if (k && !vu[id]) { vu[id] = 1; R.push({ id, k, t: tide == null ? t : null, c: d.c }); } else if (k && vu[id]) R.find(r => r.id === id).t = null;
+      }
+    }
+    const o = { seul: 0, combat: 1, echange: 2 }; return R.sort((a, b) => o[a.k] - o[b.k] || a.c - b.c);
+  }
+  const neuve = id => { const d = C[id]; return { id, a: d.a, h: d.h, m: d.h, k: d.k || 0, z: 0, s: 0, n: 0, x: 0, dd: 0 }; };
+
+  /* ---------- son jeu ---------- */
+  const compte = L => { const n = {}; L.forEach(i => n[i] = (n[i] || 0) + 1); return Object.keys(n).sort((a, b) => C[a].c - C[b].c || (a < b ? -1 : 1)).map(i => [i, n[i]]); };
+  let vue = null; // hors partie : le deck d'un capitaine, étudié depuis le menu
+  function deck(h, retour) {
+    vue = h ? { h, retour } : null; const S = !h && G(), foe = h || S.P[1].hero, q = S && S.P[1], main = q ? q.hand.map(c => c.id) : [], reste = q ? q.deck : DECKS[foe], pose = q ? q.board.map(m => m.id) : [], tout = compte(DECKS[foe]);
+    const lig = ([i, n], c = '') => `<button class="gl1 ${c}" data-i="${i}"><b class="co">${C[i].c}</b><span class="pic">${art(C[i].art, C[i].f)}</span><span><b>${C[i].n}</b>${C[i].sp_ ? '<i>Sort</i>' : `<i>${C[i].a} d’attaque, ${C[i].h} vie${s_(C[i].h)}</i>`}</span>${n > 1 ? `<em>×${n}</em>` : ''}</button>`, bloc = (t, L, c) => L.length ? `<h3>${t}</h3><div class="gls">${L.map(x => lig(x, c)).join('')}</div>` : '';
+    const parti = q ? tout.map(([i, n]) => [i, n - [...main, ...reste, ...pose].filter(x => x === i).length]).filter(x => x[1] > 0) : [];
+    const m = box(`Le jeu ${/^[AEIOUÉ]/.test(HEROES[foe].n) ? 'd’' : 'de '}${HEROES[foe].n}`, `<div class="gjeu"><p>Touchez une carte : je vous dis sa <b>force</b>, et ce qui la <b>contre</b>.</p>${q ? bloc('Sur la plage', compte(pose)) + bloc('Dans sa main', compte(main)) + bloc('Dans sa pioche', compte(reste)) + bloc('Déjà parties', parti, 'vu') : bloc('Ses 30 cartes', tout)}<p class="note">Dans les autres parties, son jeu reste caché.</p></div>`, [[h ? 'Retour' : 'Revenir à la partie', () => { h ? retour?.() : relance(); }, 'pri']]);
+    m.firstChild.classList.add('gbox'); m.querySelectorAll('.gl1').forEach(b => { b.onclick = () => { sfx.click(); fiche(b.dataset.i); }; }); Tuto.range();
+  }
+  function fiche(id, direct) {
+    const d = C[id], a = avis(id), S = !vue && G(), h0 = S ? S.P[0].hero : moi(), L = []; let r = '';
+    if (!d.sp_) {
+      const m = S && S.P[1].board.filter(x => x.id === id).sort((x, y) => y.h - x.h)[0] || neuve(id), dit = R => R.slice(0, 4).map(x => `<li><button data-r="${x.id}" data-k="${x.k}"><b class="co">${x.c}</b><span class="pic">${art(C[x.id].art, C[x.id].f)}</span><span><b>${C[x.id].n}</b>${x.k === 'seul' ? ' la détruit en un coup' : x.k === 'combat' ? ' l’attaque et survit' : ' l’attaque, et les deux disparaissent'}${x.t == null ? '' : x.t ? ', à marée haute' : ', à marée basse'}</span></button></li>`).join('');
+      if (S) { const H = reponses(m, S.P[0].hand.map(c => c.id), h0, S.tide); r += `<h3>Dans votre main</h3>${H.length ? `<ul>${dit(H)}</ul>` : '<p>Aucune carte ne la détruit seule. Attaquez à plusieurs, ou attendez.</p>'}`; }
+      const D = reponses(m, DECKS[h0], h0, null); r += `<h3>Dans votre deck</h3>${D.length ? `<ul>${dit(D)}</ul>` : '<p>Aucune carte ne la détruit seule. Il faudra combiner deux coups.</p>'}`;
+    }
+    const M = box(d.n, `<div class="gfi"><div class="gc"><div class="c3i">${card(id)}</div></div><div>${a ? `<p class="fo"><b>Sa force</b>${a[0]}</p><p class="cn"><b>Son contre</b>${a[1]}</p>` : `<p>${d.x || 'Une créature simple, sans effet.'}</p>`}${r}</div></div>`, [[direct ? 'Revenir à la partie' : 'Retour', () => direct ? relance() : deck(vue?.h, vue?.retour), 'pri']]); M.firstChild.classList.add('gbox');
+    const cible = M.querySelector('.gc .c3i'), L2 = [...M.querySelectorAll('.gfi li button')]; if (!calm) Tuto.tourne(cible); L2.forEach(b => { b.onclick = () => frappe(b, cible, d); });
+    if (L2[0] && !calm) setTimeout(() => cible.isConnected && !essai && frappe(L2[0], cible, d), 1500); // le meilleur contre se montre tout seul, une fois
+  }
+  let essai = 0;
+  async function frappe(b, cible, d) { // la carte qui contre s'envole, frappe en relief, et la carte adverse tombe
+    if (essai || calm) return; essai = 1; const id = b.dataset.r, k = b.dataset.k, r = C[id], sort = !!r.sp_, v = document.createElement('div'), A = UI.ctr(b.querySelector('.pic')), B = UI.ctr(cible), w = cible.offsetWidth * .72, vit = () => cible.isConnected;
+    v.className = 'gvol'; v.style.cssText = `width:${w}px;font-size:${parseFloat(getComputedStyle(cible).fontSize) * .72}px`; v.innerHTML = card(id); document.body.append(v); const h = v.offsetHeight, T = (x, y, z, e = '') => `translate3d(${x - w / 2}px,${y - h / 2}px,0) perspective(800px) ${e} scale(${z})`, c = r.f === 'orage' ? '#8fd0ff' : r.f === 'recif' ? '#9fe8a8' : r.f === 'abysse' ? '#a57cff' : '#ffb066';
+    try {
+      sfx.card(); await v.animate([{ transform: T(A.x, A.y, .3, 'rotateY(-160deg)'), opacity: 0 }, { transform: T((A.x + B.x) / 2 + w * .5, Math.min(A.y, B.y) + Math.abs(A.y - B.y) * .35, 1.05, 'rotateY(18deg) rotateX(14deg)'), opacity: 1, offset: .62, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: T(B.x + w * .12, B.y, .86, 'rotateY(-24deg) rotateX(-12deg) rotateZ(-8deg)'), opacity: 1 }], { duration: 760, fill: 'forwards' }).finished; if (!vit()) return;
+      sfx.hit(4); fx.light(B.x, B.y, c, 120, 20); fx.ring(B.x, B.y, c, 120); fx.burst(B.x, B.y, ['#fff', c, '#ffd98a'], 26, 8); if (!sort) fx.slash(B.x, B.y, .8);
+      const chute = [{ transform: 'none', filter: 'brightness(2.4)' }, { transform: 'perspective(700px) translateX(-12px) rotateY(-26deg) rotateZ(-4deg)', filter: 'brightness(1)', offset: .25 }, { transform: 'perspective(700px) translateY(10px) rotateX(38deg) rotateZ(7deg) scale(.9)', filter: 'grayscale(1) brightness(.55)' }], n = document.createElement('b'); n.className = 'gnum'; n.textContent = 'K.O.'; cible.parentNode.append(n);
+      const p = cible.animate(chute, { duration: 520, fill: 'forwards', easing: 'ease-out' }), q = sort || k === 'echange' ? v.animate(sort ? [{ opacity: 1 }, { opacity: 0, transform: T(B.x, B.y, 1.3) }] : [{ opacity: 1, filter: 'none' }, { opacity: 0, filter: 'grayscale(1)', transform: T(B.x + w * .5, B.y + 70, .7, 'rotateX(40deg) rotateZ(22deg)') }], { duration: 480, fill: 'forwards' }) : v.animate([{}, { transform: T(B.x + w * .55, B.y - 10, .9, 'rotateY(12deg)') }], { duration: 420, fill: 'forwards', easing: 'cubic-bezier(.2,1.3,.5,1)' });
+      if (k !== 'combat') fx.smoke(B.x, B.y, '#4a3b30', 6, 40, .6, .5); await Promise.all([p.finished, q.finished]); await UI.sleep(900); if (!vit()) return; n.remove(); v.animate([{ opacity: getComputedStyle(v).opacity }, { opacity: 0 }], { duration: 240, fill: 'forwards' }); await cible.animate([{ transform: 'perspective(700px) rotateX(38deg) scale(.9)', filter: 'grayscale(1) brightness(.55)' }, { transform: 'none', filter: 'none' }], { duration: 380, easing: 'ease-out' }).finished; p.cancel();
+    } catch {} finally { v.remove(); essai = 0; }
+  }
+
+  /* ---------- le conseil : le coup que jouerait un bon joueur, et pourquoi ---------- */
+  const E = t => isHero(t) ? $('#' + t) : $(`.tok[data-u="${t}"]`), nom = m => b_(C[m.id].n), vies = n => `${n} vie${s_(n)}`;
+  const mord = (S, p) => S.P[p].board.reduce((s, m) => s + (has(m, K.ancre) || m.z ? 0 : m.a * (has(m, K.ressac) ? 2 : 1)), 0), murs = (S, p) => S.P[p].board.some(m => has(m, K.rempart) && !has(m, K.brume));
+  const directs = S => attackers(S, 0).filter(m => atkTargets(S, m).includes('h1'));
+  function plan(S) { // gagner tout de suite passe avant tout le reste
+    const f = S.P[1], vie = f.hp + f.armor, D = directs(S); if (D.length && D.reduce((s, m) => s + m.a, 0) >= vie) { const m = D.sort((a, b) => b.a - a.a)[0]; return { A: { t: 'atk', a: m.u, tg: 'h1' }, mat: 1 }; }
+    return { A: think(S, 2, 140) };
+  }
+  function pourquoi(S, A, mat) {
+    const q = S.P[0], f = S.P[1], N = clone(S); N.sim = 1; const c = A.u != null && q.hand.find(c => c.u === A.u), d = c && C[c.id], e = A.tg != null && !isHero(A.tg) && find(S, A.tg), co = c ? cost(S, 0, c) : 0; act(N, A);
+    const mort = e && !find(N, e.u), n = f.board.filter(m => !find(N, m.u)).length, reste = Math.max(0, N.P[1].hp + N.P[1].armor), coup = f.hp + f.armor - reste, x = d?.x || '', bon = x.includes(S.tide ? '<b>Flux' : '<b>Reflux');
+    if (mat) return `Attaquez le capitaine avec toutes vos créatures : ${b_('c’est gagné ce tour-ci')} !`; if (N.win === 0) return `${c ? `Jouez ${b_(d.n)}.` : A.t === 'pow' ? 'Utilisez votre pouvoir.' : 'Attaquez le capitaine.'} C’est le ${b_('coup gagnant')} !`;
+    if (A.t === 'atk') {
+      const m = find(S, A.a), vit = find(N, m.u);
+      if (!e) return `${nom(m)} peut frapper le capitaine. Il lui restera ${vies(reste)}.${f.board.length ? ' Aucun échange ne vaut mieux.' : ' La plage est vide en face : profitez-en.'}`;
+      const pre = has(e, K.rempart) ? `${nom(e)} est un ${b_('Rempart')} : il faut passer par là. ` : `Attaquez ${nom(e)} avec ${nom(m)}. `;
+      if (has(e, K.ecaille) && !mort) return pre + 'Le premier coup casse son écaille. Le suivant fera mal.';
+      if (mort && vit) return pre + (has(m, K.venin) && m.a < e.h ? 'Votre venin suffit, et votre créature survit.' : `Cette créature a ${vies(e.h)}, vous en enlevez ${m.a} : elle disparaît, et la vôtre survit.`);
+      if (mort) return pre + (mval(e) >= mval(m) ? 'Les deux disparaissent, mais la sienne valait plus cher.' : 'Les deux disparaissent, et votre capitaine respire.');
+      return pre + `Il lui restera ${vies(find(N, e.u)?.h || 0)} : un autre coup la finira.`;
+    }
+    if (A.t === 'play') {
+      const pre = e ? `Lancez ${b_(d.n)} sur ${nom(e)}. ` : `Jouez ${b_(d.n)}. `, prix = co === q.mana ? ' Vous dépensez toutes vos perles : bien joué.' : '';
+      if (d.sp_) {
+        if (e && e.o === 1) return pre + (mort ? `Cette créature a ${vies(e.h)} : ce sort suffit, elle disparaît.${prix}` : x.includes('Gèle') ? 'Gelée, elle ne pourra pas attaquer au prochain tour.' : 'Ce sort l’affaiblit. Vos créatures finiront le travail.');
+        if (e) return pre + (mort ? 'Vous perdez une petite créature, mais vous y gagnez plus.' : 'Votre créature devient bien plus solide.');
+        if (n) return pre + `Ce sort détruit ${n} créature${s_(n)} d’un coup.`; if (A.tg === 'h1') return pre.replace('. ', ' sur le capitaine. ') + `Il lui restera ${vies(reste)}.`; if (A.tg === 'h0') return pre.replace('. ', ' sur votre capitaine. ') + 'Vous reprenez des vies.';
+        return pre + (bon ? `La mer est ${S.tide ? 'haute' : 'basse'} : son effet est plus fort maintenant.` : x) + prix;
+      }
+      if (e?.o === 1) return `Posez ${b_(d.n)}, et visez ${nom(e)}. ${mort ? 'Elle disparaît dès votre arrivée.' : x.includes('Gèle') ? 'Gelée, elle ne pourra pas attaquer au prochain tour.' : 'Son effet la blesse tout de suite.'}`; if (e) return `Posez ${b_(d.n)}, et visez ${nom(e)}. Votre créature devient plus forte.`;
+      if (n) return `Posez ${b_(d.n)}. Son arrivée détruit ${n} créature${s_(n)} en face.`; if (bon) return `Posez ${b_(d.n)}. La mer est ${S.tide ? 'haute' : 'basse'} : son bonus est actif maintenant.${prix}`;
+      const m = N.P[0].board.find(o => o.id === c.id && !find(S, o.u)), k = m ? m.k : d.k || 0;
+      if (k & K.rempart) return `Posez ${b_(d.n)}. C’est un ${b_('Rempart')} : il faudra l’attaquer avant votre capitaine.${prix}`; if (k & K.assaut) return `Posez ${b_(d.n)}. ${b_('Assaut')} : elle peut attaquer tout de suite, même le capitaine.`; if (k & K.abordage) return `Posez ${b_(d.n)}. ${b_('Abordage')} : elle peut attaquer une créature tout de suite.`;
+      if (k & K.venin) return `Posez ${b_(d.n)}. ${b_('Venin')} : en face, personne n’osera l’attaquer.${prix}`; return `Posez ${b_(d.n)}. ${d.a >= 3 || d.h >= 4 ? `${d.a} d’attaque et ${vies(d.h)} : elle tiendra la plage.` : 'Elle attaquera au prochain tour.'}${prix}`;
+    }
+    if (A.t === 'pow') return e ? `Votre pouvoir sur ${nom(e)}. ${mort ? 'Cette créature disparaît.' : e.o ? 'Un petit coup de plus, et une autre attaque la finira.' : 'Votre créature en profite.'}` : A.tg === 'h1' ? `Votre pouvoir sur le capitaine : il lui restera ${vies(reste)}.` : A.tg === 'h0' ? 'Votre pouvoir sur votre capitaine : vous reprenez des vies.' : `Il vous reste des perles : touchez votre ${b_('pouvoir')}.`;
+    if (A.t === 'swap') return `${b_(d.n)} coûte ${co} perles : trop cher pour l’instant. Glissez-la sur le crochet pour en piocher une autre.`;
+    const peur = mord(S, 1) >= q.hp + q.armor && !murs(S, 0), T = q.hand.filter(c => C[c.id].x?.includes(S.tide ? '<b>Reflux' : '<b>Flux')), pr = menace(S);
+    return `${peur ? 'Attention, vous êtes en danger. ' : ''}${q.hand.some(c => canPlay(S, 0, c)) && T.length ? `Gardez ${b_(C[T[0].id].n)} pour la marée ${S.tide ? 'basse' : 'haute'}. ` : 'Vous avez tout fait. '}${pr && !peur ? `En face, ${b_(C[pr].n)} peut arriver. ${avis(pr)?.[1] || ''} ` : ''}Terminez votre tour.`;
+  }
+  const menace = S => { const f = S.P[1], L = f.hand.map(c => c.id).filter(i => avis(i) && C[i].c >= 3 && C[i].c <= f.mx + 1 + (C[i].sp_ ? f.res : 0)); return L.sort((a, b) => C[b].c - C[a].c)[0]; };
+
+  /* ---------- déroulement ---------- */
+  let cle = '', timer = 0, dit = new Set(), pas = null, ouvert = false;
+  const auto = () => (etat().ga ?? (gagnees().length < 2 ? 1 : 0)) === 1;
+  const signe = S => S.T + '|' + sig(S);
+  function relance() { cle = ''; pas = null; suis(prise.libre); }
+  function boutons() { // à la place de la consigne, toujours sous la main
+    $('#game').classList.add('guide'); const h = $('#hint'); if (h.querySelector('.gb')) return; h.innerHTML = '<button class="btn sm pri gb" data-z="c">Conseil</button><button class="btn sm gb" data-z="d">Son jeu</button>';
+    h.querySelector('[data-z=c]').onclick = ev => { ev.stopPropagation(); sfx.click(); if (Tuto.bulle) { ferme(); return; } if (!prise.libre) return; ouvert = true; cle = ''; suis(true); }; h.querySelector('[data-z=d]').onclick = ev => { ev.stopPropagation(); sfx.click(); if ($('#modal').hidden) deck(); };
+  }
+  function ferme() { ouvert = false; pas = null; cle = G() ? signe(G()) : ''; Tuto.range(); }
+  function suis(mine) { // après chaque dessin de la table
+    if (mine || typeof Combat !== 'object') boutons(); const S = G(); // au tour adverse, la phrase de la dernière action garde sa place
+    if (!mine || !S || S.act !== 0 || S.win != null || S.pend || !$('#modal').hidden) { clearTimeout(timer); if (!mine) { cle = ''; if (S?.act === 1) ouvert = false; } return Tuto.range(); }
+    const k = signe(S); if (k === cle) { if (pas && Tuto.bulle) Tuto.marque(pas); return; } cle = k; pas = null; clearTimeout(timer); Tuto.range(); if (!auto() && !ouvert) return;
+    timer = setTimeout(() => { if (G() !== S || S.act !== 0 || cle !== k || !prise.libre || !$('#modal').hidden) return; const p = arrivee(S) || conseil(S); p.t = p.t.replace(/ ([:!?])/g, '\u00a0$1'); pas = p; Tuto.montre(p); }, 260);
+  }
+  const suite = () => { cle = ''; suis(true); };
+  function arrivee(S) { // une carte jamais vue en face : sa force et son contre, une seule fois
+    if (S.T < 3 && !dit.size && S.P[1].board.length === 0 && !dit.has('plan')) { dit.add('plan'); return { g: 1, t: `${S.P[1].hero === 'recif' ? 'Cette fois, je joue contre vous !' : `Voici ${b_(HEROES[S.P[1].hero].n)}.`} ${partie(S.P[1].hero)?.plan || ''} Touchez ${b_('Son jeu')} pour voir ses cartes.`, m: () => $('#h1'), f: suite }; }
+    const L = S.P[1].board.filter(m => avis(m.id) && !C[m.id].tok && !dit.has(m.id)).sort((a, b) => mval(b) - mval(a)); if (!L.length) return null; const m = L[0]; dit.add(m.id); const a = avis(m.id);
+    return { g: 1, t: `En face, ${nom(m)}. ${a[0]} <u>Son contre</u> : ${a[1][0].toLowerCase() + a[1].slice(1)}`, m: () => E(m.u), f: suite, id: m.id };
+  }
+  function conseil(S) {
+    const { A, mat } = plan(S), t = pourquoi(S, A, mat), hc = A.u != null && (() => $(`.hc[data-u="${A.u}"]`)), geste = S.T < 6 && gagnees().length === 0, cible = A.tg != null ? () => E(A.tg) : null;
+    const de = A.t === 'end' ? () => $('#end') : A.t === 'atk' ? () => E(A.a) : A.t === 'pow' ? () => $('#pow') : hc, vers = A.t === 'swap' ? () => $('#swap') : cible || (A.t === 'play' ? () => $('#b0') : null);
+    return { g: 1, act: 1, t, m: de, vers, de: geste ? de : null, A };
+  }
+  const moi = () => HEROES[etat().gh] && DECKS[etat().gh] ? etat().gh : 'braise';
+  function lance(h) {
+    const p = partie(h); cle = ''; pas = null; ouvert = false; dit = new Set(); vue = null; UI.launch({ mode: 'guide', h0: moi(), h1: h, d0: DECKS[moi()], d1: DECKS[h], hp1: p.hp, lvl: p.lvl });
+  }
+  function depart(m, H) { // la main de départ : les cartes chères repartent
+    const L = H.filter(c => C[c.id].c > 3), p = document.createElement('p'); p.className = 'gmot'; p.innerHTML = L.length ? `<b>Mon conseil</b> : gardez les cartes à 3 perles ou moins, et remplacez ${L.length > 1 ? 'celles marquées' : 'celle marquée'}. Au début, vous avez très peu de perles.` : '<b>Mon conseil</b> : gardez tout. Vos cartes ne coûtent pas cher, vous jouerez dès le début.'; m.querySelector('.trio').before(p); L.forEach(c => m.querySelector(`[data-u="${c.u}"]`)?.classList.add('gcs'));
+  }
+  function sonde(m) { const i = think(G(), 1).i, b = m.querySelector(`[data-i="${i}"]`), p = document.createElement('p'); b?.classList.add('gcs'); p.className = 'gmot'; p.innerHTML = `<b>Mon conseil</b> : ${C[G().pend.opts[i]].n}. Vous pourrez la jouer bientôt.`; m.querySelector('.trio').before(p); Tuto.range(); }
+  const quitte = () => { clearTimeout(timer); Tuto.range(); prise.G = null; };
+  function menu() {
+    Tuto.range(); box('Pause', '', [['Continuer', relance, 'pri'], ['Son jeu', () => deck()], [`Conseils : ${auto() ? 'à chaque coup' : 'quand je demande'}`, () => { etat().ga = auto() ? 0 : 1; ouvert = false; garde(); menu(); }], ...(typeof Combat === 'object' && Combat.histo ? [['Historique', () => Combat.histo(menu)]] : []), ['Volume', () => UI.volBox(menu)], ['Recommencer', () => { const h = G().P[1].hero; quitte(); lance(h); }], ['Quitter la partie', () => { quitte(); ecran(); }]]).firstChild.classList.add('pause');
+  }
+  function fin(w, h, bis) {
+    clearTimeout(timer); Tuto.range(); const p = partie(h), e = etat(); if (bis) ; else if (w) { e.g ??= []; if (!e.g.includes(h)) e.g.push(h); garde(); sfx.win(); for (let k = 0; k < 5; k++) setTimeout(() => fx.burst(Math.random() * innerWidth, Math.random() * innerHeight * .5, ['#ffcf5a', '#fff', '#7fe0e0'], 34, 9), k * 160); } else sfx.lose();
+    const s = PARTIES.find(x => !gagnees().includes(x.h)), i = k => window.TUTO_IMG?.[k], im = i(w ? 'joie' : 'prof');
+    box(w ? 'Bien joué !' : 'Presque !', `${im ? `<img class="wyg" src="${im}" alt="">` : ''}<p>${w ? `Vous avez battu ${HEROES[h].n}. À retenir :` : 'Perdre fait partie du jeu. Avant de rejouer, retenez ceci :'}</p><ul class="ret">${p.bravo.map(t => `<li>${t}</li>`).join('')}</ul>`, [w ? s ? [`Affronter ${HEROES[s.h].n}`, () => lance(s.h), 'pri'] : ['Jouer sans conseils', UI.home, 'pri'] : ['Réessayer', () => lance(h), 'pri'], ['Revoir son jeu', () => deck(h, () => fin(w, h, 1))], ['Parties guidées', ecran]]);
+  }
+  function ecran() {
+    quitte(); const n = gagnees(), s = PARTIES.find(x => !n.includes(x.h)), im = window.TUTO_IMG?.prof;
+    show(`<div class="wrap lecs"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Parties guidées</h2></div><div class="lch">${im ? `<img src="${im}" alt="">` : ''}<p>De vraies parties, avec moi à vos côtés. Vous voyez le jeu adverse, et je vous explique la force de chaque carte et ce qui la contre.</p></div>
+      <h3 class="lct">Votre capitaine</h3><div class="seg gseg">${Object.keys(DECKS).map(h => `<button data-h="${h}" class="${h === moi() ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div>
+      <h3 class="lct">Votre adversaire</h3><div class="lcs gad">${PARTIES.map(p => `<div><button data-l="${p.h}" class="${n.includes(p.h) ? 'faite' : p === s ? 'suiv' : ''}"><span class="pic">${art('hero_' + p.h, p.h)}</span><b>${HEROES[p.h].n}</b><i>${p.d}</i><em>${n.includes(p.h) ? '✓' : ''}</em></button><button class="lnk" data-d="${p.h}">Voir ses cartes</button></div>`).join('')}</div>
+      <div class="act"><button class="btn pri" id="go">${s ? `Affronter ${HEROES[s.h].n}` : 'Jouer sans conseils'}</button></div></div>`, 'shade clair');
+    on('bk', Tuto.ecran); on('go', () => s ? lance(s.h) : UI.home()); $$('.gad [data-l]').forEach(b => { b.onclick = () => { sfx.click(); lance(b.dataset.l); }; }); $$('.gad [data-d]').forEach(b => { b.onclick = () => { sfx.click(); deck(b.dataset.d); }; });
+    $$('.gseg button').forEach(b => { b.onclick = () => { sfx.click(); etat().gh = b.dataset.h; garde(); $$('.gseg button').forEach(x => x.classList.toggle('on', x === b)); }; });
+  }
+  return { ecran, lance, deck, fiche, suis, depart, sonde, menu, fin, ferme, plan, pourquoi, reponses, neuve, F, PARTIES, get pas() { return pas; } };
 })();
 
 ;
@@ -5401,6 +5776,69 @@ const DefisUI = (() => {
 
   const nomRegle = o => RULES[o.rule] ? `<p class="regl"><b>${RULES[o.rule].n}</b> : ${RULES[o.rule].x}</p>` : '';
   return { ecran, prime, nomRegle, consigne, note, annule, suite, verdict, menu, indice, joue };
+})();
+
+;
+// ESTRAN, la quête principale : un seul fil, du premier duel au Phare rallumé, montré en haut de l'accueil.
+// Chaque étape se lit dans la sauvegarde déjà là : ce qui a été fait avant compte. Seules les récompenses prises sont notées (carnet.pr).
+const Quete = (() => {
+  const { $, store, box, on, sfx, col, home, decks } = UI, X = () => CarnetUI.etat(), leçons = () => store.get('opt')?.tuto?.f || [], BASES = Tuto.L.map(l => l.id);
+  const gagne = x => Math.max(x.st.w || 0, x.ct.w || 0), maitres = x => Arch.ORDER.filter(k => x.col.boss[k]?.w).length, deck = () => Object.keys(DECKS).some(h => (store.get('deck.' + h) || []).length === 30), aGuide = () => typeof Guide === 'object';
+  const va = (id, f) => () => Tuto.porte(id, f), phare = va('plongee', () => Plongee.phare()), ile = va('archipel', () => Archipel.map());
+  const CH = ['Sur la plage', 'Vers le large', 'Sous la surface', 'Rallumer le Phare'], PRIX = { n: 20, xp: 100 };
+  // [clé, chapitre, consigne, pourquoi, icône, mesure(x) rend [fait, à faire], où aller, récompense en plus]
+  const E = [
+    ['pas', 0, 'Apprendre à jouer', 'Wynne vous montre les premiers gestes, un par un.', 7, x => [leçons().includes('pas') || x.st.n ? 1 : 0, 1], () => Tuto.lance('pas')],
+    ['duel', 0, 'Gagner une partie', 'N’importe quel duel compte. « Flâneur » est le niveau le plus doux.', 19, x => [gagne(x), 1], () => UI.choisir()],
+    ['casier', 0, 'Ouvrir un casier', 'Chaque casier contient des cartes pour votre collection.', 24, x => [x.col.open || 0, 1], va('collection', () => Archipel.collection())],
+    ['bases', 0, 'Finir les leçons de base', 'La marée, votre capitaine, l’onde : une ou deux minutes chacune.', 18, x => [gagne(x) >= 10 ? BASES.length : BASES.filter(k => leçons().includes(k)).length, BASES.length], () => Tuto.ecran()],
+    ['guide', 0, 'Gagner une partie guidée', 'Le deck adverse est visible, et l’on vous conseille à chaque tour.', 14, x => [gagne(x) >= 10 ? 1 : store.get('opt')?.tuto?.g?.length || 0, 1], () => Guide.ecran(), { c: 1 }, aGuide],
+    ['deck', 1, 'Composer un deck', 'Changez au moins une carte, et gardez-en 30.', 13, () => [deck() ? 1 : 0, 1], va('decks', () => decks())],
+    ['escale', 1, 'Gagner un duel de la Traversée', 'Choisissez votre route sur la carte marine.', 12, x => [Math.max(x.ct.runw || 0, x.ct.trav || 0), 1], va('traversee', () => Traversee.accueil())],
+    ['maitre', 1, 'Vaincre un maître de l’Archipel', 'Chacun a sa règle, et une légendaire à lui prendre.', 20, x => [maitres(x), 1], ile],
+    ['ile2', 1, 'Atteindre la deuxième île', 'Deux maîtres vaincus ouvrent le passage.', 16, x => [maitres(x), 2], ile, { c: 1 }],
+    ['plonge', 2, 'Gagner un combat en plongée', 'Au Phare, Oriane vous prête un scaphandre.', 23, x => [Math.max(x.ct.divew || 0, x.ph.deep || 0, x.ph.win || 0), 1], phare],
+    ['enigme', 2, 'Résoudre une énigme', 'Un seul tour pour gagner. Prenez votre temps.', 5, x => [Object.keys(x.df.e || {}).length, 1], va('defis', () => DefisUI.ecran())],
+    ['varech', 2, 'Atteindre la Forêt de Varech', 'C’est la deuxième zone des Grandes Profondeurs. Le résultat compte à la fin de la plongée.', 11, x => [x.ph.win ? 1 : x.ph.deep || 0, 1], phare],
+    ['ile3', 2, 'Atteindre la troisième île', 'Deux maîtres à vaincre sur la deuxième île de l’Archipel.', 16, x => [Arch.openIsle(x.col, 2) ? 2 : Arch.ISLES[1][2].filter(k => x.col.boss[k]?.w).length, 2], ile, { c: 1 }],
+    ['traversee', 3, 'Achever une Traversée', 'Du port à la Grande Marée, sans perdre deux fois.', 10, x => [x.ct.trav || 0, 1], va('traversee', () => Traversee.accueil())],
+    ['abysses', 3, 'Atteindre les Abysses', 'La dernière zone. Choisissez bien vos reliques en descendant.', 25, x => [x.ph.win ? 2 : x.ph.deep || 0, 2], phare],
+    ['phare', 3, 'Rallumer le Phare', 'Tout en bas, le Veilleur garde la lumière.', 26, x => [x.ph.win || 0, 1], phare, { o: 1, t: 'Porteur de lumière' }],
+  ];
+  const pris = () => CarnetUI.e.pr ??= [], mes = (e, x) => { const [a, b] = e[5](x); return { a: Math.min(a, b), b, ok: a >= b }; }, ico = k => `<i class="v3" style="--c:${k % 4};--r:${k >> 2}" aria-hidden="true"></i>`, prix = e => ({ ...PRIX, ...e[7] });
+  // ce qu'il y a à montrer : d'abord ce qui est à prendre, sinon la première étape à faire
+  function point() {
+    const x = X(), L = E.filter(e => !e[8] || e[8]()).map(e => ({ e, ...mes(e, x), pris: pris().includes(e[0]) })), du = L.filter(l => l.ok && !l.pris), suite = L.find(l => !l.ok);
+    return { L, du, suite, fait: L.filter(l => l.ok).length, fini: !du.length && !suite };
+  }
+  function prend(src, vue) { // toutes les étapes déjà faites se prennent d'un coup
+    const R = []; for (const l of point().du) { pris().push(l.e[0]); R.push(...Carnet.donne(CarnetUI.e, col, prix(l.e))); } if (R.length) CarnetUI.recu(R, src, vue);
+  }
+  const jauge = (a, b) => `<span class="qpj" style="--b:${a / b * 100}%" aria-label="${a} sur ${b}"><i></i></span>`;
+
+  /* ---------- l'onglet de l'accueil ---------- */
+  function onglet(carnet) { // dans le carnet, les quêtes de la semaine et du jour ont déjà leur place
+    const p = point(); if (p.fini) return carnet ? '' : semaine(); const l = p.du[0] || p.suite, n = p.du.length;
+    return `<div class="qp ${n ? 'du' : ''}"><button class="qpt" id="qp" aria-label="Quête principale, voir toutes les étapes">${ico(l.e[4])}<span><small>Quête principale<em>${p.fait}/${p.L.length}</em></small><b>${n > 1 ? `${n} étapes accomplies` : l.e[2]}</b>${!n && l.b > 1 ? jauge(l.a, l.b) : ''}</span></button><button class="btn sm ${n ? 'pri' : ''}" id="qpv">${n ? 'Prendre' : 'Y aller'}</button></div>`;
+  }
+  function semaine() { // le Phare est rallumé : la grande affaire de la semaine prend la place, ou la première quête du jour
+    const e = CarnetUI.e, q = e.g && !e.g.fini ? e.g : [...e.q].sort((a, b) => (b.ok || 0) - (a.ok || 0))[0]; if (!q) return ''; const d = Carnet.def(q);
+    return `<div class="qp ${q.ok ? 'du' : ''}"><button class="qpt" id="qp" aria-label="Voir les quêtes">${ico(q === e.g ? 27 : 18)}<span><small>${q === e.g ? 'Quête de la semaine' : 'Quête du jour'}<em>${q.p}/${d[4]}</em></small><b>${d[3]}</b>${jauge(q.p, d[4])}</span></button><button class="btn sm ${q.ok ? 'pri' : ''}" id="qpv">${q.ok ? 'Prendre' : 'Voir'}</button></div>`;
+  }
+  function cable(vue = home) {
+    if (!$('#qp')) return; const p = point(); if (p.fini) { const f = va('carnet', () => CarnetUI.ecran('q')); on('qp', f); return on('qpv', f); }
+    on('qp', () => detail(vue)); on('qpv', () => p.du.length ? prend($('#qpv'), vue) : p.suite.e[6]());
+  }
+
+  /* ---------- toutes les étapes ---------- */
+  function detail(vue = home) {
+    const p = point(), l = p.suite, ouvert = (p.du[0] || l || p.L.at(-1)).e[1];
+    const m = box('Quête principale', `<div class="qpd">${l ? `<div class="qpn">${ico(l.e[4])}<div><h3>${l.e[2]}</h3><p>${l.e[3]}</p>${l.b > 1 ? `<div class="jauge" style="--a:${l.a / l.b * 100}%;--b:${l.a / l.b * 100}%"><i></i><span>${l.a}/${l.b}</span></div>` : ''}<div class="puc">${CarnetUI.puces(prix(l.e))}</div></div></div>` : '<p>Le Phare brille de nouveau. Merci, capitaine.</p>'}
+      ${CH.map((n, c) => { const S = p.L.filter(s => s.e[1] === c), f = S.filter(s => s.ok).length; return `<details ${c === ouvert ? 'open' : ''}><summary><b>${c + 1}. ${n}</b>${f === S.length ? '<i class="sc">✓</i>' : `<em>${f}/${S.length}</em>`}</summary><ol>${S.map((s, k) => `<li style="--i:${k}" class="${s.ok ? 'ok' : s === l ? 'ici' : ''}"><i ${s.ok ? 'class="sc"' : ''}>${s.ok ? '✓' : ''}</i><span>${s.e[2]}</span>${s.ok && !s.pris ? '<em>À prendre</em>' : ''}</li>`).join('')}</ol></details>`; }).join('')}</div>`,
+      [...(p.du.length ? [['Prendre les récompenses', () => prend(null, vue), 'pri']] : l ? [['Y aller', () => l.e[6](), 'pri']] : []), ['Fermer', null]]);
+    const D = [...m.querySelectorAll('details')]; D.forEach(d => { d.ontoggle = () => { if (d.open) D.forEach(o => { if (o !== d) o.open = false; }); }; }); return m;
+  }
+  return { onglet, cable, detail, point, E };
 })();
 
 ;
