@@ -1079,12 +1079,17 @@ const ART_ALT = { petrel: 'thunder', current: 'whirl', voltEel: 'eel', icegolem:
 const ART3D = { k_casier: 'v_casier', k_casierouvert: 'v_casierouvert' };
 const VIS = ['v_cases', 'v_effets', 'v_dos'];
 const planche = k => k.replace(/^(f_\w+)_[pl]$/, '$1'); // fonds marins : paysage en haut, portrait couché dessous, dans une seule image (limite de 512 fichiers en ligne)
+// cadrage : beaucoup de têtes touchent le haut de l'image. Dans un cadre plus large que haut, on garde donc le haut plutôt que le centre.
+// 0 = haut de l'image, 1 = bas, .4 = réglage courant. Lu par style.css (--f) et par relief.js. Capitaines, maîtres, combinaisons et personnages : toujours en haut.
+const HAUT = new Set('antenna astrelle clock coralqueen c_lanternier c_submersible c_bobine diver gardener ghost ev_marchand c_orgue icegolem heron k_albatrosdairain k_automatedegala k_ballonsonde k_behemothdesmoules k_botanistedeslagons k_boucanierdelabaie k_bougiedesprofondeurs k_briseglace k_calmarportefaix k_capitainegrisou k_capitainemoustache k_cerfdesrecifs k_charonnelapasseuse k_chimeredesmarees k_chimistedesembruns k_condensateur k_contrebandiere k_coquillevidereinemuette k_coupdebarre k_courlisbarometrique k_couturieredevoiles k_croquemortdeslagunes k_dameanemometre k_damemitraille k_danseusedepluie k_dauphinmoniteur k_dragonfeuille k_dragueurdefond k_epongegeante k_ermitedesgrottes k_estranlespritdelagreve k_fantomedeproue k_farcelepoissondavril k_foudebassan k_generalherisson k_harponneurborgne k_homardenarmure k_hydrelierre k_ignisphenixdeproue k_isopoderoyal k_kiosqueamusique k_lamantinjardinier k_lampiondefete k_lechaledebanquise k_lecomtevampyrot k_leroitison k_leviathanlenfantendormi k_levieuxboree k_machineaglaces k_matdecocagne k_mechefollelareinedespoudres k_meduseparachutiste k_merougrognon k_meteorologue k_minuitmoinsune k_moineanemone k_morseadefensesdor k_morseforgerondancres k_morsetelegraphiste k_mouetteradio k_moussaillonincendiaire k_noyefidele k_nuagedegarde k_orianejeuneallumeusedephares k_panacee k_pelicanbombardier k_perroquetdevigie k_phaetondore k_phoquefacteur k_pieuvreahuitbrasarmes k_pieuvredecirque k_pinceurdegarde k_pirateauxmillevisages k_plumedecendrelune k_poissonscie k_pyrostortuevolcan k_requincanon k_rhumenflamme k_roseedelune k_salvedebabord k_savanteauxmillefils k_seichepeintre k_singedeshaubans k_spectreducapitaine k_sylvepremiereracine k_tambourdeguerre k_taupescaphandriere k_regate k_tortueaserre k_transplantation k_tricoteusedefilets k_vaisseaudeligne k_vieuxloupdemer k_vieuxsaulemarin k_voilierdeplaisance k_zephyrinechasseusedeclairs narwhal kraken net pirate petrel siren thunder'.split(' '));
+const MOYEN = new Set('bell c_chauffeuse c_scaph c_gymnote c_isopode corsair golem dugong dragon eel forge k_archivistedesabysses k_aurorebaleinejardin k_baleineaujoueur k_banquetdeshuitbras k_barracudaaffame k_bouteilledeleyde k_breloque k_canonniereavapeur k_chaudierevivante k_chefdevoliere k_clochefelee k_clowntenace k_colossedevarech k_confesseurdesfonds k_conquederalliement k_corsaireretraitee k_crabillonneenchef k_crabedescocotiers k_crevetteboxeuse k_crevettefossoyeuse k_cumulogeant k_dirigeabledorage k_enclumecoeurdevulcaine k_espadonescrimeur k_exocetfarceur k_feusaintelme k_fulgurlourstempete k_gardiendecluse k_grandfiguierdemer k_grenadiere k_grueportuaire k_hippocampemessager k_homarddeforge k_inversiondesvents k_jardinieredestempetes k_jeunefiguier k_lamproiecollante k_lanternenoyee k_lemarchanddesable k_leplateaudargent k_lottesjumelles k_loupdemerencolere k_machineinfernale k_maitressedecole k_mangrovemarcheuse k_marchandedeclairs k_medusemiroir k_moussaillon k_moussaillonne k_murenedestombes k_oboleaupasseur k_ogredesfosses k_oisillon k_ondineetoiledutrio k_orqueamirale k_orquejoviale k_oursintireur k_oursonnemarine k_papynenuphar k_parapluiedecuivre k_picvertdemat k_pieuvredesepaves k_pilleurdetombeauxmarins k_poussegardienne k_raijudeshautsfonds k_ratdecale k_reineactinia k_reinedessardines k_remorafidele k_requinblancbalafre k_rouedelafortunedemer k_sablierrenverse k_salamandrereine k_secondsouffle k_sednameredesnoyes k_sentinellefoudroyee k_tantemygaledemer k_tonneaupiege k_tortillonnourricier k_tortuebibliotheque k_triporteuramphibie k_veuvedesmarees k_volcanologue lavashark light octo otter potion puffer seahorse serpent shark shell skull torpedo turtle voltEel'.split(' '));
+const cadrage = k => /^(hero|suit|p)_/.test(k) || HAUT.has(k) ? .04 : MOYEN.has(k) ? .15 : .4;
 const artCache = {}, artFile = k => { k = ART3D[k] || planche(k); return `art/${k}.${k.startsWith('v_') ? 'webp' : 'jpg'}`; }, artURL = k => window.ESTRAN_IMG?.[planche(k)] || artFile(k); // la copie hors ligne porte ses images en elle
 
 function art(key, f) {
   const k = key + (f || 'n'); if (artCache[k]) return artCache[k];
   const file = ART_FILES.has(key) ? key : ART_FILES.has(ART_ALT[key]) ? ART_ALT[key] : null;
-  if (file) return artCache[k] = `<img src="${artURL(file)}" alt="" draggable="false" decoding="async">`;
+  if (file) return artCache[k] = `<img src="${artURL(file)}" style="--f:${cadrage(file)}" alt="" draggable="false" decoding="async">`;
   return artCache[k] = dessin(key, f);
 }
 function dessin(key, f) { // dessin de secours
@@ -1531,7 +1536,7 @@ const Anime = (() => {
 // ESTRAN : relief des illustrations. Un seul contexte WebGL calcule la profondeur, la lumière et les reflets, puis recopie chaque image à sa place.
 const Relief = (() => {
   const FS = `precision highp float;
-varying vec2 v; uniform sampler2D S; uniform vec2 K,tilt,L; uniform float T,Z,foil,seed; uniform vec3 C; uniform float nO,eau; uniform vec4 O1[12],O2[12],fum,lue,ond; uniform vec2 O3[12];
+varying vec2 v; uniform sampler2D S; uniform vec2 K,tilt,L,cad; uniform float T,Z,foil,seed; uniform vec3 C; uniform float nO,eau; uniform vec4 O1[12],O2[12],fum,lue,ond; uniform vec2 O3[12];
 float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
 float lu(vec2 p,float b){return dot(texture2D(S,p,b).rgb,vec3(.3,.55,.15));}
@@ -1542,7 +1547,7 @@ vec2 os(vec2 p){ // d'où vient ce point de la peinture une fois les membres dé
   float b=max(ond.x-q.y,0.);q.x+=ond.y*b*sin(q.y*ond.w+q.x*7.-T*-1.5)*(1.-smoothstep(.5,1.,abs(q.x-.5)/ond.z)); // voiles, plumes et tentacules qui ondulent
   q.x+=step(q.y,eau)*(eau-q.y)*.09*sin(q.y*90.+T*2.2);return q;}
 void main(){
-  vec2 o=vec2(.5,.7),uv=((v-.5)*K+.5-o)/Z+o,p=uv;
+  vec2 e0=K/Z,uv=(v-.5)*e0+.5+vec2(0.,(.5-cad.y)*(1.-e0.y)),p=uv; // cad.y : 0 garde le haut de l'image, 1 le bas
   for(int i=0;i<3;i++)p=uv-tilt*(hgt(p)-.5)*.085;
   if(nO>.5)p=os(p);
   vec3 m=texture2D(S,p,3.).rgb; float wa=smoothstep(.02,.16,min(m.g,m.b)-m.r);
@@ -1572,7 +1577,7 @@ void main(){
       const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(pr, o); }, pr = gl.createProgram();
       sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}'); sh(gl.FRAGMENT_SHADER, FS); gl.bindAttribLocation(pr, 0, 'a'); gl.linkProgram(pr); gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      for (const k of ['K', 'tilt', 'L', 'T', 'Z', 'foil', 'seed', 'C', 'nO', 'eau', 'O1', 'O2', 'O3', 'fum', 'lue', 'ond']) U[k] = gl.getUniformLocation(pr, k);
+      for (const k of ['K', 'cad', 'tilt', 'L', 'T', 'Z', 'foil', 'seed', 'C', 'nO', 'eau', 'O1', 'O2', 'O3', 'fum', 'lue', 'ond']) U[k] = gl.getUniformLocation(pr, k);
     } catch (e) { console.warn('relief', e.message); gl = null; return; }
     cv.addEventListener('webglcontextlost', off);
     const mv = e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; };
@@ -1592,7 +1597,7 @@ void main(){
     for (const p of document.querySelectorAll(SEL)) {
       if (list.has(p)) continue; const im = p.querySelector('img'); if (!im || !im.complete || !im.naturalWidth) continue;
       p.querySelector('canvas')?.remove(); const c = document.createElement('canvas'); c.className = 'rlc'; const box = p.closest('.card,.tok,.hero,.cap') || p, f = box.dataset.f || (box.className.match(/f-(\w+)/) || [])[1] || 'n';
-      if (p.closest('.boss-in')) Anime.neuf('intro'); const H0 = p.closest('.hero'), rig = H0 ? H0.dataset.rig || H0.dataset.f : p.dataset.f || p.closest('.cap')?.dataset.h; list.set(p, { rig, anime: !!rig && Anime.a(rig) && (box.id || (p.closest('.boss-in') ? 'intro' : 'autre-' + rig)), c, x: c.getContext('2d'), im, box, f, big: !!p.closest('#zoom,.cine'), tok: !!p.closest('.tok,.hero'), seed: Math.random() * 60, tx: 0, ty: 0, n: 0 });
+      if (p.closest('.boss-in')) Anime.neuf('intro'); const H0 = p.closest('.hero'), rig = H0 ? H0.dataset.rig || H0.dataset.f : p.dataset.f || p.closest('.cap')?.dataset.h; list.set(p, { cad: parseFloat(im.style.getPropertyValue('--f')) || .4, rig, anime: !!rig && Anime.a(rig) && (box.id || (p.closest('.boss-in') ? 'intro' : 'autre-' + rig)), c, x: c.getContext('2d'), im, box, f, big: !!p.closest('#zoom,.cine'), tok: !!p.closest('.tok,.hero'), seed: Math.random() * 60, tx: 0, ty: 0, n: 0 });
     }
   }
   function one(p, o, t) {
@@ -1602,7 +1607,7 @@ void main(){
     if (gy) { a = gy[0]; b = gy[1]; } if (lit) { const r = o.box.getBoundingClientRect(); a = Math.max(-1, Math.min(1, (ptr.x - r.left - r.width / 2) / r.width * 1.7)); b = Math.max(-1, Math.min(1, (ptr.y - r.top - r.height / 2) / r.height * 1.7)); }
     const e = lit || o.big ? .16 : .3; o.tx += (a - o.tx) * e; o.ty += (b - o.ty) * e;
     const r = o.im.naturalWidth / o.im.naturalHeight, z = w / h; gl.viewport(0, 0, w, h); gl.bindTexture(gl.TEXTURE_2D, texture(o.im));
-    gl.uniform2f(U.K, z > r ? 1 : z / r, z > r ? r / z : 1); gl.uniform2f(U.tilt, o.tx, -o.ty); gl.uniform2f(U.L, .5 + o.tx * .62, .68 - o.ty * .6); gl.uniform1f(U.T, s % 900 + o.seed); gl.uniform1f(U.Z, 1.17 + .04 * Math.sin(s * .5 + o.seed)); gl.uniform1f(U.foil, o.box.matches('.lg,.leg') ? 1 : 0); gl.uniform1f(U.seed, o.seed | 0); gl.uniform3fv(U.C, COL[o.f] || COL.n);
+    gl.uniform2f(U.K, z > r ? 1 : z / r, z > r ? r / z : 1); gl.uniform2f(U.cad, .5, o.cad); gl.uniform2f(U.tilt, o.tx, -o.ty); gl.uniform2f(U.L, .5 + o.tx * .62, .68 - o.ty * .6); gl.uniform1f(U.T, s % 900 + o.seed); gl.uniform1f(U.Z, 1.17 + .04 * Math.sin(s * .5 + o.seed)); gl.uniform1f(U.foil, o.box.matches('.lg,.leg') ? 1 : 0); gl.uniform1f(U.seed, o.seed | 0); gl.uniform3fv(U.C, COL[o.f] || COL.n);
     const A = o.anime ? Anime.pose(o.rig, o.anime, t) : null; gl.uniform1f(U.nO, A ? A.n : 0); if (A) { gl.uniform4fv(U.O1, A.a1); gl.uniform4fv(U.O2, A.a2); gl.uniform2fv(U.O3, A.a3); gl.uniform4f(U.fum, ...A.fumee); gl.uniform4f(U.lue, ...A.lueur); gl.uniform1f(U.eau, A.eau); gl.uniform4f(U.ond, ...A.onde); }
     gl.drawArrays(gl.TRIANGLES, 0, 3); o.x.drawImage(cv, 0, N - h, w, h, 0, 0, w, h); if (!o.n++) { p.append(o.c); p.classList.add('rl'); }
   }
@@ -2377,7 +2382,7 @@ const col = store.get('coll') ? Object.assign(Arch.fresh(), store.get('coll')) :
 const syncCol = () => { for (const d of Arch.ALL) d.got = Arch.has(col, d) > 0; }, keepCol = () => { syncCol(); store.set('coll', col); }; keepCol();
 const preload = L => new Set(L).forEach(i => { const d = C[i]; if (d && ART_FILES.has(d.art)) new Image().src = artURL(d.art); });
 // illustration pas encore arrivée : dessin de secours, puis nouvel essai (1 s, 3 s, 9 s… et dès que le réseau revient), sans jamais l'abandonner
-const manque = {}, remet = k => { for (const p of document.querySelectorAll(`.pic[data-att="${k}"]`)) { delete p.dataset.att; p.innerHTML = `<img src="${artURL(k)}" alt="" draggable="false" decoding="async">`; } };
+const manque = {}, remet = k => { for (const p of document.querySelectorAll(`.pic[data-att="${k}"]`)) { delete p.dataset.att; p.innerHTML = `<img src="${artURL(k)}" style="--f:${cadrage(k)}" alt="" draggable="false" decoding="async">`; } };
 function retente(k) { const m = manque[k]; if (!m || m.v) return; clearTimeout(m.t); m.v = 1; const im = new Image(); im.onload = () => { delete manque[k]; remet(k); }; im.onerror = () => { m.v = 0; m.t = setTimeout(retente, Math.min(60000, 1000 * 3 ** m.n++), k); }; im.src = artFile(k) + (m.n > 1 ? '?e=' + m.n : ''); }
 addEventListener('error', e => { const im = e.target, p = im?.tagName === 'IMG' && im.closest('.pic'); if (!p || window.ESTRAN_IMG) return; const k = (im.src.match(/art\/([\w-]+)\.jpg/) || [])[1]; if (!k) return; p.dataset.att = k; p.innerHTML = dessin(k, (im.closest('.card')?.className.match(/f-(\w+)/) || [])[1]); if (!manque[k]) { manque[k] = { n: 0 }; manque[k].t = setTimeout(retente, 1000, k); manque[k].n = 1; } }, true);
 addEventListener('online', () => Object.keys(manque).forEach(retente));
@@ -2546,7 +2551,7 @@ function shatter(e) { // la créature se brise en éclats de sa propre illustrat
   R.forEach((a, i) => { const b = R[(i + 1) % 8], d = document.createElement('div'); d.className = 'shard'; d.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;clip-path:polygon(${c[0]}% ${c[1]}%,${a[0]}% ${a[1]}%,${b[0]}% ${b[1]}%)`; d.innerHTML = pic.innerHTML; document.body.append(d); const dx = ((a[0] + b[0]) / 2 - 50) * 1.5, dy = ((a[1] + b[1]) / 2 - 50) * 1.3; d.animate([{ transform: 'none', filter: 'brightness(2.4)' }, { transform: `translate(${dx * .5}px,${dy * .5 - 16}px) rotate(${dx * .2}deg)`, filter: 'none', offset: .35 }, { transform: `translate(${dx * 1.3}px,${dy + 130}px) rotate(${dx * .9}deg)`, opacity: 0 }], { duration: 640 + Math.random() * 180, easing: 'ease-in' }).onfinish = () => d.remove(); });
 }
 async function legend(id) { // entrée en scène d'une légende
-  const d = C[id], f = d.f || 'n', e = document.createElement('div'); e.className = 'cine'; e.style.setProperty('--c', FAC[f][1]); e.innerHTML = `<div class="band"><div class="pic">${art(d.art, d.f)}</div><h2>${d.n}${Arch.L[id.replace('+', '')] ? `<small>« ${Arch.L[id.replace('+', '')]} »</small>` : ''}</h2></div>`; document.body.append(e); sfx.legende(id);
+  const d = C[id], f = d.f || 'n', e = document.createElement('div'); e.className = 'cine'; e.style.setProperty('--c', FAC[f][1]); e.innerHTML = `<div class="band"><div class="flou">${art(d.art, d.f)}</div><div class="pic">${art(d.art, d.f)}</div><h2>${d.n}${Arch.L[id.replace('+', '')] ? `<small>« ${Arch.L[id.replace('+', '')]} »</small>` : ''}</h2></div>`; document.body.append(e); sfx.legende(id);
   if (!calm) { e.firstChild.animate([{ transform: 'translateX(-110%) skewY(-5deg)' }, { transform: 'translateX(0) skewY(-5deg)', offset: .16, easing: 'linear' }, { transform: 'translateX(2%) skewY(-5deg)', offset: .84, easing: 'ease-in' }, { transform: 'translateX(112%) skewY(-5deg)' }], { duration: 2100, easing: 'ease-out', fill: 'forwards' }); e.querySelector('.pic').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1.05)' }], 2100); }
   setTimeout(() => e.remove(), 2100); await sleep(1950);
 }

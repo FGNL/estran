@@ -13,5 +13,5 @@ self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || r.headers.get('X-Neuf')) return;
   if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) return e.respondWith(copieDabord(r));
   if (u.origin !== location.origin || u.pathname.endsWith('/fichiers.json')) return;
-  e.respondWith(/\/(art\/|sons|musique-|icone-)/.test(u.pathname) ? copieDabord(r) : reseauDabord(r, e));
+  e.respondWith(/\/(art\/|polices\/|sons|musique-|icone-)/.test(u.pathname) ? copieDabord(r) : reseauDabord(r, e));
 });
