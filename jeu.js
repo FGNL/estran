@@ -329,7 +329,7 @@ function newGame({ h0, h1, d0, d1, hp0 = 26, hp1 = 26, r0 = [], r1 = [], first, 
   const ev = S.ev; S.ev = null;
   for (const p of [0, 1]) { shuffle(S, S.P[p].deck); draw(S, p, (p === S.first ? 3 : 4) + (S.P[p].rel.includes('voile') ? 1 : 0)); }
   for (const p of [0, 1]) { const q = S.P[p]; if (q.rel.includes('palmes')) q.armor += 4; if (q.rel.includes('bocal')) summon(S, p, 'lueur'); if (q.hero === 'bernard') q.armor += 4; }
-  S.P[other(S.first)].res = 2; // compensation du second joueur : une Réserve pleine
+  S.P[other(S.first)].res = 1; // compensation du second joueur, avec sa carte en plus
   S.ev = ev;
   return S;
 }
@@ -928,7 +928,7 @@ const Arch = (() => {
     bigorne: { n: 'Tante Bigorne', ti: 'Patronne du Bar à Sable', col: '#ffb45a', hp: 32, lv: 1, tr: 'leplateaudargent', bio: 'Elle a élevé onze neveux et perdu trois tavernes, toutes en jouant aux cartes. La quatrième, elle la porte sur le dos : personne ne la lui prendra.',
       rule: ['Tournée générale', 'Au début de ses tours, les deux capitaines piochent une carte.'], p1: ['Coup de torchon', 'Soigne un allié de 3 PV.'], t1: 'a', f1: (S, p, t) => X.heal(S, t, 3, p), sta: (S, p) => { rule(S, p); X.draw(S, p); X.draw(S, oth(p)); },
       deck: two('bigorneaudormeur crabe marmitondebord poulpedocker crabeadeuxmaisons marchandedecoquillages pinceurdegarde corsaireretraitee rhumenflamme feudegreve homardenarmure pieuvredecirque troussedebord', 'leplateaudargent') },
-    crapaudin: { n: 'Baron Crapaudin', ti: 'Collectionneur de ce qui est à vous', col: '#9fd06a', hp: 24, lv: 1, tr: 'bibelotlapiecerare', bio: 'Il ne vole jamais. Il « met à l’abri ». Son manoir compte quatre mille vitrines et une seule chaise, la sienne.',
+    crapaudin: { n: 'Baron Crapaudin', ti: 'Collectionneur de ce qui est à vous', col: '#9fd06a', hp: 22, lv: 0, tr: 'bibelotlapiecerare', bio: 'Il ne vole jamais. Il « met à l’abri ». Son manoir compte quatre mille vitrines et une seule chaise, la sienne.',
       rule: ['Collection', 'Quand vous jouez une créature, il ajoute une Breloque 1/1 à la sienne.'], p1: ['Expertise', 'Donne +1/+1 à une créature alliée.'], t1: 'ac', f1: (S, p, t) => X.buff(S, X.find(S, t), 1, 1), rep: (S, p, d, m) => { if (m && S.P[p].board.length < 6) { rule(S, p); X.summon(S, p, 'breloque'); } },
       deck: two('mouettekleptomane raie contrebandierebis mimique perliere pieuvre submersible sirene seichepeintre regate lanternier baudroie pieceportebonheur doublefond', 'bibelotlapiecerare') },
     farceur: { n: 'Pince-sans-Rire', ti: 'Bouffon des marées', col: '#ff6a6a', hp: 26, lv: 1, tr: 'farcelepoissondavril', bio: 'Il a fait rire un roi, une fois. Le roi en est mort. Depuis, il cherche une chute à la hauteur.',
@@ -937,28 +937,28 @@ const Arch = (() => {
     banquise: { n: 'Mamie Banquise', ti: 'Tricoteuse de glaciers', col: '#bfe9ff', hp: 28, lv: 1, tr: 'lechaledebanquise', bio: 'Son dernier tricot couvre la moitié du pôle. Elle vous trouve maigre, mal couvert, et beaucoup trop agité.',
       rule: ['Couvre-toi', 'À la fin de votre tour, Gèle vos créatures qui ont attaqué.'], p1: ['Un petit gilet', 'Gagne 2 Armure.'], f1: (S, p) => arm(S, p, 2), adv: (S, p) => { const L = alive(S, oth(p)).filter(m => m.n > 0); if (L.length) rule(S, p); L.forEach(m => X.freeze(S, m)); },
       deck: two('givre phoquefacteur tricoteusedefilets briseglace morseadefensesdor esprit nuagedegarde oursonnemarine geldeshaubans machineaglaces rorqualpaisible tortue harpon', 'lechaledebanquise') },
-    boreal: { n: 'Boréal', ti: 'Montagne au sommeil léger', col: '#8fd0ff', hp: 20, lv: 1, tr: 'avalanchetraineauvivant', bio: 'Un village entier vit sur son épaule gauche. Ils marchent en chaussettes depuis quatre siècles.',
+    boreal: { n: 'Boréal', ti: 'Montagne au sommeil léger', col: '#8fd0ff', hp: 16, lv: 0, tr: 'avalanchetraineauvivant', bio: 'Un village entier vit sur son épaule gauche. Ils marchent en chaussettes depuis quatre siècles.',
       rule: ['Il se retourne', 'Tous les 4 tours, une avalanche : 2 dégâts à toutes vos créatures et à votre capitaine.'], p1: ['Ronflement', 'La créature ennemie la plus faible subit 2 dégâts.'], f1: (S, p) => { const w = alive(S, oth(p)).sort((a, b) => a.h - b.h)[0]; if (w) X.deal(S, w.u, 2, { p }); }, cd: S => 4 - (S.P[1].cpt || 0) % 4, sta: (S, p) => { const q = S.P[p]; q.cpt = (q.cpt || 0) + 1; if (q.cpt % 4 === 0) { rule(S, p); X.aoe(S, p, 2); X.deal(S, 'h' + oth(p), 2, { p }); } },
       deck: two('bigorneaudormeur isopode golem carapaceambulante rorqualpaisible cumulogeant morseadefensesdor grele colossedevarech barquearames merougrognon orquejoviale oursonnemarine', 'avalanchetraineauvivant') },
-    divas: { n: 'Les Divas du Dégel', ti: 'Trio en fourrure naturelle', col: '#ff9de8', hp: 26, lv: 1, tr: 'ondineetoiledutrio', bio: 'Perle, Ondine et Gilberte. Quarante ans de tournée, trois séparations, aucune fausse note. Gilberte tient les comptes. Et le fusil.',
+    divas: { n: 'Les Divas du Dégel', ti: 'Trio en fourrure naturelle', col: '#ff9de8', hp: 20, lv: 0, tr: 'ondineetoiledutrio', bio: 'Perle, Ondine et Gilberte. Quarante ans de tournée, trois séparations, aucune fausse note. Gilberte tient les comptes. Et le fusil.',
       rule: ['Le spectacle continue', 'Quand une de ses créatures est détruite, la plus faible des autres gagne +1/+1.'], p1: ['Choriste', 'Invoque un Fretin 1/1.'], inv: 1, f1: (S, p) => X.summon(S, p, 'fretin'), mort: (S, p) => { const w = alive(S, p).sort((a, b) => a.h - b.h)[0]; if (w) { rule(S, p); X.buff(S, w, 1, 1); } }, phase: (S, p) => { X.summon(S, p, 'fretin'); X.summon(S, p, 'fretin'); X.heal(S, 'h' + p, 5, p); },
       deck: two('anchoissolitaire maitressedecole reinedessardines loutresurfeuse bancdedorades dauphinmoniteur capitainemoustache remorafidele lottesjumelles kiosqueamusique orquejoviale poissonscie regate', 'ondineetoiledutrio') },
-    vulcaine: { n: 'Vulcaine', ti: 'Forgeronne du premier feu', col: '#ff7a2e', hp: 30, lv: 2, tr: 'enclumecoeurdevulcaine', bio: 'Elle a forgé l’ancre du monde, puis a présenté la facture. On attend toujours le paiement.',
+    vulcaine: { n: 'Vulcaine', ti: 'Forgeronne du premier feu', col: '#ff7a2e', hp: 29, lv: 1, tr: 'enclumecoeurdevulcaine', bio: 'Elle a forgé l’ancre du monde, puis a présenté la facture. On attend toujours le paiement.',
       rule: ['Rien ne se perd', 'À la fin de votre tour, 1 dégât à votre capitaine par perle non dépensée.'], p1: ['Coup de marteau', '2 dégâts à une créature.'], t1: 'c', f1: (S, p, t) => X.deal(S, t, 2, { p }), adv: (S, p) => { const n = S.P[oth(p)].mana; if (n > 0) { rule(S, p); X.deal(S, 'h' + oth(p), n, { p }); } },
       deck: two('crabechaudron homarddeforge salamandre forge chaudierevivante gobieincandescent requinlave mitraille chainedeboulets canonniereavapeur braisillon salamandrereine boulet', 'enclumecoeurdevulcaine') },
-    generaloursin: { n: 'Général Oursin', ti: 'Invaincu, car personne n’ose', col: '#c9a0ff', hp: 26, lv: 2, tr: 'generalherisson', bio: 'Trente-deux campagnes, zéro accolade. Il a écrit ses mémoires en un seul mot : « Aïe », disait l’ennemi.',
+    generaloursin: { n: 'Général Oursin', ti: 'Invaincu, car personne n’ose', col: '#c9a0ff', hp: 22, lv: 1, tr: 'generalherisson', bio: 'Trente-deux campagnes, zéro accolade. Il a écrit ses mémoires en un seul mot : « Aïe », disait l’ennemi.',
       rule: ['Défense en hérisson', 'Une créature qui attaque son capitaine subit 2 dégâts.'], p1: ['Au garde-à-vous', 'Invoque un Crabillon 1/1 avec Rempart.'], inv: 1, f1: (S, p) => X.summon(S, p, 'crabillon'), pique: (S, p, m) => { if (m.h > 0) { rule(S, p); X.deal(S, m.u, 2, { p }); } },
       deck: two('oursintireur crabillonneenchef pinceurdegarde batterie oursin grandfilet homardenarmure isopode conquederalliement crabeadeuxmaisons gardiendecluse grueportuaire harpon', 'generalherisson') },
-    cendrelune: { n: 'Cendrelune', ti: 'Celle qui a déjà brûlé', col: '#dfe6ff', hp: 15, lv: 1, tr: 'plumedecendrelune', bio: 'Elle compte ses morts comme d’autres leurs anniversaires. Celle-ci serait la trois cent douzième. Elle préfère les gâteaux.',
+    cendrelune: { n: 'Cendrelune', ti: 'Celle qui a déjà brûlé', col: '#dfe6ff', hp: 11, lv: 1, tr: 'plumedecendrelune', bio: 'Elle compte ses morts comme d’autres leurs anniversaires. Celle-ci serait la trois cent douzième. Elle préfère les gâteaux.',
       rule: ['Seconde aube', 'La première fois qu’elle tombe à 0 PV, elle renaît avec 8 PV et brûle vos créatures (2 dégâts).'], p1: ['Plume ardente', '1 dégât à n’importe quelle cible.'], t1: 'x', f1: (S, p, t) => X.deal(S, t, 1, { p }), renait: 8, reveil: (S, p) => X.aoe(S, p, 2),
       deck: two('oiseautison fantomedeproue noyefidele foudebassan phaetondore pluiedebraises chefdevoliere brulot albatrosvoyageur picvertdemat mitraille fusee cormoranplongeur', 'plumedecendrelune') },
-    minuit: { n: 'Minuit', ti: 'La méduse qui remonte le temps', col: '#7fe8ff', hp: 24, lv: 1, tr: 'minuitmoinsune', bio: 'Vous avez déjà perdu cette partie, dit-elle. Mais elle dit ça à tout le monde, et une fois sur deux elle se trompe de jour.',
+    minuit: { n: 'Minuit', ti: 'La méduse qui remonte le temps', col: '#7fe8ff', hp: 20, lv: 1, tr: 'minuitmoinsune', bio: 'Vous avez déjà perdu cette partie, dit-elle. Mais elle dit ça à tout le monde, et une fois sur deux elle se trompe de jour.',
       rule: ['En avance', 'Elle a toujours une perle de plus que vous.'], p1: ['Tic', 'Pioche une carte.'], f1: (S, p) => X.draw(S, p), sta: (S, p) => { const q = S.P[p]; if (q.mx < 10) { rule(S, p); q.mana++; } },
       deck: two('meduseparachutiste condensateur sablierrenverse medusemiroir ctenophorearcenciel automatedegala spectreducapitaine rorqualpaisible maelstrom submersible crabe foudre horlogerbis', 'minuitmoinsune horloger') },
-    coquillevide: { n: 'La Reine Coquille-Vide', ti: 'Souveraine du silence', col: '#f0d8c0', hp: 22, lv: 1, tr: 'coquillevidereinemuette', bio: 'Personne ne sait ce qu’il y a dans la coquille. Ceux qui ont posé l’oreille contre elle n’entendent plus que ça.',
+    coquillevide: { n: 'La Reine Coquille-Vide', ti: 'Souveraine du silence', col: '#f0d8c0', hp: 17, lv: 1, tr: 'coquillevidereinemuette', bio: 'Personne ne sait ce qu’il y a dans la coquille. Ceux qui ont posé l’oreille contre elle n’entendent plus que ça.',
       rule: ['Chut', 'Si votre première carte du tour est une créature, elle est Tue.'], p1: ['Révérence', 'Une créature ennemie perd 1 Attaque.'], t1: 'ec', f1: (S, p, t) => { const m = X.find(S, t); if (m && m.a > 0) X.buff(S, m, -1, 0); }, rep: (S, p, d, m) => { if (m && S.P[oth(p)].pl === 1 && m.h > 0) { rule(S, p); X.silence(S, m); } },
       deck: two('sirene espritduponton veuvedesmarees anguillespectrale tisseusedelinceuls baudroielustre spectreducapitaine soif gouffre anemone isopoderoyal crabe moineanemone', 'coquillevidereinemuette gorgolafaimdenbas') },
-    leviathan: { n: 'Léviathan', ti: 'Celui que les îles prennent pour le fond', col: '#ffd36a', hp: 27, lv: 2, tr: 'leviathanlenfantendormi', bio: 'Les marées ? C’est lui qui respire. Il dormait. Vous avez joué aux cartes sur son front pendant des mois.',
+    leviathan: { n: 'Léviathan', ti: 'Celui que les îles prennent pour le fond', col: '#ffd36a', hp: 20, lv: 1, tr: 'leviathanlenfantendormi', bio: 'Les marées ? C’est lui qui respire. Il dormait. Vous avez joué aux cartes sur son front pendant des mois.',
       rule: ['Il respire', 'Quand la marée monte : 1 dégât à toutes vos créatures. Quand elle descend : il invoque un Tentacule 2/3.'], p1: ['Remous', '1 dégât à une créature ennemie.'], t1: 'ec', f1: (S, p, t) => X.deal(S, t, 1, { p }), mar: (S, p) => { rule(S, p); if (S.tide) X.aoe(S, p, 1); else X.summon(S, p, 'tentacule'); }, phase: (S, p) => { arm(S, p, 5); X.flip(S); },
       deck: two('barracudaaffame lamproiecollante requinblancbalafre murene grandgousier devoreuraveugle requinbaleine meduse gouffre maelstrom crabe harpon rorqualpaisible', 'leviathanlenfantendormi kraken') },
   };
@@ -1069,8 +1069,11 @@ function art(key, f) {
   const k = key + (f || 'n'); if (artCache[k]) return artCache[k];
   const file = ART_FILES.has(key) ? key : ART_FILES.has(ART_ALT[key]) ? ART_ALT[key] : null;
   if (file) return artCache[k] = `<img src="${artURL(file)}" alt="" draggable="false" decoding="async">`;
+  return artCache[k] = dessin(key, f);
+}
+function dessin(key, f) { // dessin de secours
   const [c1, c2, b, a, l] = FAC[f] || FAC.n;
-  return artCache[k] = `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" style="background:radial-gradient(circle at 50% 38%,${c1},${c2} 85%)" aria-hidden="true"><circle cx="100" cy="80" r="78" fill="${l}" opacity=".16"/><path d="M0 150q25-16 50 0t50 0 50 0 50 0v50H0z" fill="${INK}" opacity=".28"/><g stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" transform="translate(14 14) scale(.86)">${(M[key] || M[ALT[key]] || M.wave)(b, a, l)}</g></svg>`;
+  return `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" style="background:radial-gradient(circle at 50% 38%,${c1},${c2} 85%)" aria-hidden="true"><circle cx="100" cy="80" r="78" fill="${l}" opacity=".16"/><path d="M0 150q25-16 50 0t50 0 50 0 50 0v50H0z" fill="${INK}" opacity=".28"/><g stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" transform="translate(14 14) scale(.86)">${(M[key] || M[ALT[key]] || M.wave)(b, a, l)}</g></svg>`;
 }
 
 // Collection, maîtres de l'Archipel et casiers
@@ -1746,7 +1749,7 @@ const CarteR = (() => {
   const FORTS = [['La gueule du dragon', 'braise', 'dragon'], ['Le gibet des marées', 'abysse', 'skull'], ['Le récif foudroyé', 'orage', 'strike'], ['L’île qui respire', 'recif', 'island']];
   const EPAVES = ['L’épave du Sirocco', 'L’épave de la Belle-Aurore', 'L’épave du Cormoran'], ABRIS = ['La crique aux loutres', 'L’anse tranquille', 'Le port aux bigorneaux'], VOILES = ['Une voile inconnue', 'Une lueur au large', 'Un signal dans la brume', 'Une ombre sous la coque'];
   const FIN = ['La Grande Marée', 'recif', 'coralqueen'];
-  const PV = [13, 16, 18, 21, 24, 27, 32], IA = [0, 1, 1, 1, 2, 2, 2], FORT = 5, ATTENTE = 3; // une nuit d'attente renforce le prochain adversaire
+  const PV = [12, 14, 15, 16, 18, 20, 26], IA = [0, 0, 1, 1, 1, 1, 2], FORT = 3, ATTENTE = 3; // une nuit d'attente renforce le prochain adversaire
 
   /* ---------- la carte ----------
      Une escale : { r rang, f file, x y position de 0 à 1, t type, n numéro du nom, to: [[clé, passage]] }.
@@ -1774,17 +1777,18 @@ const CarteR = (() => {
   const lutte = n => ['duel', 'fort', 'fin'].includes(n.t);
 
   /* ---------- la traversée ---------- */
-  const depart = h => { const u = [...new Set(G_.DECKS[h])].filter(i => !CC[i].l).sort((a, b) => CC[a].c - CC[b].c); return [...u, ...u.slice(0, 20 - u.length)]; };
-  const neuf = h => ({ v: 2, h, i: 0, life: 2, deck: depart(h), rel: [], map: tracer(), at: 'port', faits: ['port'], mer: rnd() < .5 ? 0 : 1, plus: 0, nuit: 0, pilote: 0, vus: [], pend: null });
+  const depart = h => { const u = [...new Set(G_.DECKS[h])].filter(i => !CC[i].l).sort((a, b) => CC[a].c - CC[b].c); return [...u, ...u.slice(0, 26 - u.length)]; };
+  const neuf = h => ({ v: 3, h, i: 0, life: 2, deck: depart(h), rel: [], map: tracer(), at: 'port', faits: ['port'], mer: rnd() < .5 ? 0 : 1, plus: 0, nuit: 0, pilote: 0, vus: [], pend: null });
   // Traversée commencée avant la carte : même deck, mêmes reliques, et le bateau est placé au même point du voyage
   function reprendre(r) {
-    if (r.map) return r; const o = { ...neuf(r.h), life: r.life, deck: r.deck, rel: r.rel || [] };
+    if (r.map) { if (r.v < 3) { r.v = 3; for (const i of depart(r.h).reverse()) { if (r.deck.length >= 26 + r.i) break; if (compte(r, i) < 2) r.deck.push(i); } } return r; } // avant : 20 cartes au départ, la pioche se vidait
+    const o = { ...neuf(r.h), life: r.life, deck: r.deck, rel: r.rel || [] };
     for (let i = 0; i < Math.min(r.i || 0, RANGS); i++) { const [k] = any(ici(o).to); o.at = k; o.faits.push(k); o.i++; o.mer ^= 1; }
     if (r.loot) o.pend = { t: 'butin', cards: r.loot.cards, rel: r.loot.rel }; return o;
   }
   function adversaire(r, k = r.at) {
     const n = r.map[k], [nm, h, art] = n.t === 'fin' ? FIN : (n.t === 'fort' ? FORTS : DUELS)[n.n];
-    const rel = n.t === 'fin' ? ['tambour', 'nacre'] : [...(n.r >= 3 ? [['lentille', 'figure', 'sel', 'voile'][(n.n + n.r) % 4]] : []), ...(n.t === 'fort' ? ['palmes'] : [])];
+    const rel = n.t === 'fin' ? ['tambour', 'nacre'] : [...(n.r >= 4 ? [['lentille', 'figure', 'sel', 'voile'][(n.n + n.r) % 4]] : []), ...(n.t === 'fort' ? ['palmes'] : [])];
     return { nm, h, art, pv: Math.max(8, PV[n.r] + (n.t === 'fort' ? FORT : 0) + r.plus), ia: IA[n.r], rel };
   }
   const duel = r => { const a = adversaire(r); return { mode: 'run', h0: r.h, h1: a.h, d0: r.deck, hp1: a.pv, lvl: a.ia, r0: r.rel, r1: a.rel, foeName: a.nm, tide: r.mer }; };
@@ -2013,7 +2017,11 @@ let depart = false, G = null, V = null, ctx = null, busy = false, sel = null, dr
 const col = store.get('coll') ? Object.assign(Arch.fresh(), store.get('coll')) : Object.assign(Arch.fresh(), { cas: 3 + Math.min(10, store.get('stats')?.w || 0) }); // les victoires passées donnent déjà des casiers
 const syncCol = () => { for (const d of Arch.ALL) d.got = Arch.has(col, d) > 0; }, keepCol = () => { syncCol(); store.set('coll', col); }; keepCol();
 const preload = L => new Set(L).forEach(i => { const d = C[i]; if (d && ART_FILES.has(d.art)) new Image().src = artURL(d.art); });
-addEventListener('error', e => { const im = e.target; if (im?.tagName !== 'IMG' || !im.closest('.pic')) return; const k = (im.src.match(/art\/([\w-]+)\.jpg/) || [])[1]; if (!k) return; ART_FILES.delete(k); for (const q in artCache) if (q.startsWith(k)) delete artCache[q]; im.closest('.pic').innerHTML = art(k, (im.closest('.card')?.className.match(/f-(\w+)/) || [])[1]); }, true); // illustration absente : dessin de secours
+// illustration pas encore arrivée : dessin de secours, puis nouvel essai (1 s, 3 s, 9 s… et dès que le réseau revient), sans jamais l'abandonner
+const manque = {}, remet = k => { for (const p of document.querySelectorAll(`.pic[data-att="${k}"]`)) { delete p.dataset.att; p.innerHTML = `<img src="${artURL(k)}" alt="" draggable="false" decoding="async">`; } };
+function retente(k) { const m = manque[k]; if (!m || m.v) return; clearTimeout(m.t); m.v = 1; const im = new Image(); im.onload = () => { delete manque[k]; remet(k); }; im.onerror = () => { m.v = 0; m.t = setTimeout(retente, Math.min(60000, 1000 * 3 ** m.n++), k); }; im.src = artFile(k) + (m.n > 1 ? '?e=' + m.n : ''); }
+addEventListener('error', e => { const im = e.target, p = im?.tagName === 'IMG' && im.closest('.pic'); if (!p || window.ESTRAN_IMG) return; const k = (im.src.match(/art\/([\w-]+)\.jpg/) || [])[1]; if (!k) return; p.dataset.att = k; p.innerHTML = dessin(k, (im.closest('.card')?.className.match(/f-(\w+)/) || [])[1]); if (!manque[k]) { manque[k] = { n: 0 }; manque[k].t = setTimeout(retente, 1000, k); manque[k].n = 1; } }, true);
+addEventListener('online', () => Object.keys(manque).forEach(retente));
 
 const ART0 = [...ART_FILES]; // liste complète, même si une image a manqué au chargement
 
@@ -2522,7 +2530,7 @@ const FOE_LV = ['Flâneur', 'Solide', 'Redoutable'];
 async function launch(o) {
   ctx = { mode: o.mode, lvl: o.lvl, foeName: o.foeName || '', setup: o }; G = newGame({ ...o, seed: undefined, first: undefined }); log = []; busy = true; file = []; depart = true; sel = null; aiMulligan(G, 1); const g0 = G, cam = /dive|boss/.test(o.mode) ? null : Entree.prise(); stage(); preload([...(o.d0 || DECKS[o.h0]), ...(o.d1 || DECKS[o.h1])]); if (o.mode === 'dive') { show('<i></i>', 'veil'); await Plongee.intro(o); if (G !== g0) return; } if (o.mode === 'boss') { show('<i></i>', 'veil'); await Archipel.intro(o); if (G !== g0) return; }
   show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); await Entree.va(cam, opt.fast); if (G !== g0) return; } const out = new Set(), H = G.P[0].hand;
-  const m = box('Main de départ', `<p>${G.first === 0 ? 'Vous commencez.' : 'Vous jouez en second, avec une carte et 2 perles de Réserve en plus.'} Touchez les cartes à remplacer.</p><div class="trio">${H.map(c => `<button data-u="${c.u}">${card(c.id)}</button>`).join('')}</div>`, [['Garder', async () => { depart = false; mulligan(G, 0, [...out]); const g = G; render(clone(G)); say(1, 0); G.ev = []; begin(G); const ev = G.ev; G.ev = []; await playEv(ev); await suite(g); if (G !== g) return; busy = false; render(clone(G)); save(); next(); }, 'pri']]);
+  const m = box('Main de départ', `<p>${G.first === 0 ? 'Vous commencez.' : 'Vous jouez en second, avec une carte et 1 perle de Réserve en plus.'} Touchez les cartes à remplacer.</p><div class="trio">${H.map(c => `<button data-u="${c.u}">${card(c.id)}</button>`).join('')}</div>`, [['Garder', async () => { depart = false; mulligan(G, 0, [...out]); const g = G; render(clone(G)); say(1, 0); G.ev = []; begin(G); const ev = G.ev; G.ev = []; await playEv(ev); await suite(g); if (G !== g) return; busy = false; render(clone(G)); save(); next(); }, 'pri']]);
   m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { const u = +b.dataset.u; out.has(u) ? out.delete(u) : out.add(u); b.classList.toggle('sel'); m.querySelector('.btn').textContent = out.size ? `Remplacer ${out.size} carte${out.size > 1 ? 's' : ''}` : 'Garder'; sfx.click(); });
 }
 function resume() { const s = store.get('duel'); if (!s) return home(); G = s.G; ctx = s.ctx; log = s.log || []; busy = true; file = []; depart = true; sel = null; const g = G, cam = /dive|boss/.test(ctx.mode) ? null : Entree.prise(); stage(); show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); Entree.va(cam, opt.fast).then(() => { if (G === g) { depart = false; busy = false; render(clone(G)); next(); } }); } else { depart = false; busy = false; next(); } }
@@ -2549,7 +2557,7 @@ function home() {
 }
 /* Progression : un code à copier d'une adresse du jeu à l'autre. Préfixe E1z = compressé, E1j = simple. */
 const passe = async (b, F) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new F('deflate-raw'))).arrayBuffer());
-const CLES = /^(coll|conseils|deck\.\w+|dive|diveS|duel|opt|phare|pick|run|stats)$/;
+const CLES = /^(coll|conseils|deck\.\w+|dive|diveS|duel|opt|phare|oeufs|pick|run|stats)$/;
 async function codeProg() {
   const o = {}; for (const k of Object.keys(localStorage)) if (k.startsWith('estran.') && CLES.test(k.slice(7))) o[k.slice(7)] = store.get(k.slice(7));
   let b = new TextEncoder().encode(JSON.stringify(o)), t = 'E1j.'; if (window.CompressionStream) try { b = await passe(b, CompressionStream); t = 'E1z.'; } catch {}
@@ -2653,7 +2661,7 @@ async function offlineBox() {
 $('#screen').addEventListener('click', ev => { if (ev.target.id === 'hl') { sfx.click(); offlineBox(); } });
 addEventListener('resize', size); size(); requestAnimationFrame(frame); setTimeout(home);
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ duel: !!G })); hot?.ready?.(d => { if (d?.duel && store.get('duel')) resume(); });
-window.UI = { dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
+window.UI = { vibre, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
 window.__estran = { get G() { return G; }, get busy() { return busy; }, launch, doAct, think, sync: () => render(clone(G)) };
 }
 
@@ -3236,7 +3244,7 @@ const Traversee = (() => {
   function carte() {
     const id = ++gen, g = lieux(), M = r.map, R = CarteR.routes(r), o = Object.fromEntries(R.map(x => [x.k, x])), P = g.P; pos = g; Scene.set({ z: 1, off: 1 }); Son.play('accueil'); const y0 = $('.mer') ? $('#screen').scrollTop : -1, cote = Math.max(44, 48 * Math.min(g.s, 1.35));
     show(`<div class="mer ${g.vert ? 'haute' : ''}" style="height:${g.H}px;--e:${cote}px"><svg class="cap-r" viewBox="0 0 ${g.W} ${g.H}" aria-hidden="true">${g.L.map(l => { const c = l.a === r.at && o[l.b] ? o[l.b].ok ? 'ouv' : 'fer' : r.faits.includes(l.a) && (r.faits.includes(l.b) || l.b === r.at) && Math.abs(M[l.b].r - M[l.a].r) === 1 ? 'fait' : M[l.a].r < M[r.at].r || M[l.a].r === M[r.at].r && l.a !== r.at ? 'loin' : ''; return `<path class="om" d="${l.d}"/><path class="${c}" data-l="${l.a}>${l.b}" d="${l.d}"/>`; }).join('')}</svg>${g.L.filter(l => l.p !== 'c').map(l => { const ok = CarteR.passe(r, l.p); return `<span class="pas-m ${ok ? 'ok' : ''} ${M[l.a].r < M[r.at].r ? 'loin' : ''}" style="left:${l.mi[0]}px;top:${l.mi[1]}px">${l.p === 'h' ? 'haute' : 'basse'}</span>`; }).join('')}${Object.keys(M).filter(k => k !== 'port').map(k => { const n = M[k], a = CarteR.lutte(n) && CarteR.adversaire(r, k), e = o[k], fait = r.faits.includes(k); return `<button class="esc ${n.t} ${e ? e.ok ? 'ouv' : 'fer' : ''} ${fait ? 'fait' : ''} ${!fait && !e && n.r <= M[r.at].r && k !== r.at ? 'loin' : ''}" data-k="${k}" style="left:${P[k][0]}px;top:${P[k][1]}px" aria-label="${CarteR.nom(n)}, ${GENRE[n.t]}${e ? e.ok ? ', route ouverte' : ', route fermée' : ''}">${a ? pic(a.art, a.h) : ICONE[n.t]}</button>`; }).join('')}<div class="nav" style="left:${P[r.at][0]}px;top:${P[r.at][1]}px">${NAVIRE(VOILE[r.h])}</div></div>
-<div class="top mer-h"><button class="btn sm" id="bk">Retour</button><h2>Traversée de ${HEROES[r.h].n}</h2></div>
+<div class="top mer-h"><button class="btn sm" id="bk">Retour</button><h2>Traversée ${/^[AEIOUYÉÈH]/.test(HEROES[r.h].n) ? 'd’' : 'de '}${HEROES[r.h].n}</h2></div>
 <div class="mer-b"><div class="mar m${r.mer}"><i aria-hidden="true"></i><div><b>${MAREE[r.mer][0]}</b><span>${r.pend ? 'Le navire est à quai.' : r.pilote ? 'Vous connaissez la passe : toutes les routes sont ouvertes.' : MAREE[r.mer][1]} ${plus()}</span></div></div><div class="btns">${r.pend ? `<button class="btn pri" id="go">${r.pend.perdu ? 'Retenter' : 'Accoster'}</button>` : `<button class="btn" id="at" ${r.nuit || r.pilote ? 'disabled' : ''}>Attendre la marée</button>`}<button class="btn" id="ca">La cale</button></div></div>`, 'mer-e');
     Mer.monter($('.mer'), g, r.mer, calm); Object.assign(Mer.bat, { x: P[r.at][0], y: P[r.at][1], v: 0 });
     const S = $('#screen'); S.scrollTop = y0 >= 0 ? y0 : P[r.at][1] - innerHeight * .62; if (y0 >= 0) voir(P[r.at][1]);
@@ -3305,15 +3313,79 @@ const Traversee = (() => {
   /* ---------- entrées depuis le jeu ---------- */
   function accueil() {
     r = store.get('run');
-    if (!r) { Scene.set({ z: 1, f: 'cite' }); show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Traversée</h2></div><p style="margin:0;max-width:44em">Tracez votre route sur la carte marine, du port à la Grande Marée. À marée haute, le navire passe au-dessus des bancs de sable. À marée basse, il franchit les raz. La marée tourne après chaque escale. Vous partez avec 20 cartes, et vous avez droit à une seule défaite. Qui embarque ?</p><div class="pick">${Object.keys(HEROES).filter(h => DECKS[h] && !HEROES[h].foe).map(h => cap(h)).join('')}</div></div>`, 'shade'); on('bk', home); $$('.cap').forEach(b => { b.onclick = () => { sfx.click(); r = CarteR.neuf(b.dataset.h); garder(r); carte(); }; }); return; }
-    if (!r.map) { r = CarteR.reprendre(r); garder(r); } if (r.pend && r.pend.t !== 'duel') return escale(); carte();
+    if (!r) { Scene.set({ z: 1, f: 'cite' }); show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Traversée</h2></div><p style="margin:0;max-width:44em">Tracez votre route sur la carte marine, du port à la Grande Marée. À marée haute, le navire passe au-dessus des bancs de sable. À marée basse, il franchit les raz. La marée tourne après chaque escale. Vous partez avec 26 cartes, et vous avez droit à une seule défaite. Qui embarque ?</p><div class="pick">${Object.keys(HEROES).filter(h => DECKS[h] && !HEROES[h].foe).map(h => cap(h)).join('')}</div></div>`, 'shade'); on('bk', home); $$('.cap').forEach(b => { b.onclick = () => { sfx.click(); r = CarteR.neuf(b.dataset.h); garder(r); carte(); }; }); return; }
+    if (!r.map || r.v < 3) { r = CarteR.reprendre(r); garder(r); } if (r.pend && r.pend.t !== 'duel') return escale(); carte();
   }
   function finDuel(w) {
-    r = store.get('run'); if (!r) return home(); if (!r.map) { r = CarteR.reprendre(r); if (!r.pend) CarteR.partir(r, CarteR.ici(r).to[0][0]); }
+    r = store.get('run'); if (!r) return home(); if (!r.map || r.v < 3) { r = CarteR.reprendre(r); if (!r.pend) CarteR.partir(r, CarteR.ici(r).to[0][0]); }
     if (!w) { const g = Archipel.gain(15); if (--r.life <= 0) { const n = CarteR.nom(CarteR.ici(r)); store.set('run', null); return void box('La mer a gagné', `<p>Le voyage s’arrête ici : ${n}.</p>${g}`, [['Accueil', home, 'pri']]); } r.pend.perdu = 1; garder(r); return carte(); }
     const fin = CarteR.ici(r).t === 'fin', g = Archipel.gain(fin ? 300 : CarteR.ici(r).t === 'fort' ? 60 : 40); if (CarteR.gagne(r, bon)) { store.set('run', null); return void box('Traversée accomplie', `${g}<p>${HEROES[r.h].n} a passé la Grande Marée. L’horizon est dégagé.</p>`, [['Accueil', home, 'pri']]); }
     garder(r); carte(); butin();
   }
   let rz; addEventListener('resize', () => { if (!$('.mer') || document.documentElement.clientWidth === pos.W) return; clearTimeout(rz); rz = setTimeout(() => { if ($('.mer') && !$('.mer-b.part') && $('#modal').hidden) { $('.mer').remove(); carte(); } }, 200); });
   return { accueil, finDuel };
+})();
+
+;
+// ESTRAN : les surprises. Des bêtes et des objets passent dans le décor ; on les touche, ils réagissent. Jamais devant une action : si un bouton ou une carte est sous le doigt, c'est lui qui répond.
+const Oeufs = (() => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, rn = (a, b) => a + Math.random() * (b - a), any = L => L[Math.random() * L.length | 0], $ = s => document.querySelector(s);
+  const IMG = { meduse: FAUNE_IMG.meduse, ...(window.OEUFS_IMG || {}) }, fx = UI.fx, son = UI.sfx;
+  const LIB = '.btn,button,a,input,textarea,.card,.tok,.hc,.hero,.slot,.cap,.esc,.say,.tip,#modal:not([hidden]) *';
+  const pl = document.createElement('div'), me = document.createElement('div'); pl.id = 'oeufs'; me.id = 'oeufs2'; for (const e of [pl, me]) e.setAttribute('aria-hidden', 'true'); $('#faune').after(pl); $('#screen').after(me);
+
+  /* ---------- trouvailles ---------- */
+  const NOMS = { titre: 'La gamme de l’estran', meduse: 'La méduse chatouilleuse', sable: 'Le trou dans le sable', eau: 'Ce qui dormait dessous', navire: 'La corne de brume', crabe: 'Le crabe pressé', bernard: 'Le locataire', etoile: 'L’étoile qui tourne', mouette: 'La mouette vexée', bouteille: 'Le courrier du large', tortue: 'La première baignade', globe: 'Le globe susceptible', pieuvre: 'L’encre fraîche' };
+  const possible = () => Object.keys(NOMS).filter(k => ['titre', 'sable', 'eau', 'navire'].includes(k) || IMG[k]);
+  let boite;
+  function dit(t, s) { boite?.remove(); const d = boite = document.createElement('div'); d.className = 'trouv'; d.setAttribute('role', 'status'); if (s) { const b = document.createElement('b'); b.textContent = s; d.append(b); } d.append(t); document.body.append(d); setTimeout(() => { d.classList.add('fini'); setTimeout(() => d.remove(), 600); }, 3600); }
+  function trouve(k, mot) { const L = UI.store.get('oeufs', []), neuf = !L.includes(k); if (neuf) { L.push(k); UI.store.set('oeufs', L); const P = possible(); son.relic(); dit(mot || NOMS[k], `Trouvaille ${P.filter(x => L.includes(x)).length} sur ${P.length}${mot ? ' : ' + NOMS[k] : ''}`); } else if (mot) dit(mot); UI.vibre(18); }
+
+  /* ---------- les visiteurs ----------
+     ou : plage (duel), menu, carte. h : hauteur, part de l'écran. y : bande de passage. v : largeurs d'écran par seconde. */
+  const MOTS = ['« Si vous lisez ceci, j’ai manqué de rhum et d’enveloppes. »', '« Île trouvée. Très bien. Pas de prise électrique. »', '« Cherche équipage sérieux. L’ancien chantait. »', '« Rendez cette bouteille : elle est consignée. »', '« Le trésor est sous le X. J’ai oublié le X. »'];
+  const tour = (e, k = [{ transform: 'none' }, { transform: 'rotate(360deg)' }], o = {}) => e.animate(k, { duration: 900, easing: 'cubic-bezier(.3,1.2,.5,1)', ...o });
+  const V = {
+    crabe: { ou: ['plage'], h: .055, y: [.6, .72], v: .07, pas: 1, touche(o, x, y) { o.v *= -2.4; tour(o.i, [{ transform: 'none' }, { transform: 'translateY(-26px) rotate(-14deg)' }, { transform: 'translateY(0) rotate(8deg)' }, { transform: 'none' }], { duration: 620 }); Faune.nuage(x, y + 10, .6); son.tic(3); } },
+    bernard: { ou: ['plage'], h: .05, y: [.6, .72], v: .035, pas: 1, touche(o, x, y) { o.arret = 2.2; tour(o.i, [{ transform: 'none' }, { transform: 'translateY(12%) scale(1.04,.72)', offset: .12 }, { transform: 'translateY(12%) scale(1.02,.74) rotate(3deg)', offset: .75 }, { transform: 'none' }], { duration: 2200 }); son.shield(); } },
+    tortue: { ou: ['plage'], h: .05, y: [.58, .7], v: .028, pas: 1, touche(o, x, y) { o.vy = -.09; o.v *= .4; fx.petals(x, y, ['#ffe9a8', '#bff0d8'], 12); son.heal(); } },
+    mouette: { ou: ['plage', 'carte'], h: .075, y: [.12, .3], v: .11, vol: 1, touche(o, x, y) { o.vy = -.22; o.v *= 1.9; fx.petals(x, y, ['#ffffff', '#e8edf0'], 10); son.page(); } },
+    bouteille: { ou: ['plage', 'carte'], h: .06, y: [.34, .42], v: .022, flot: 1, touche(o, x, y) { fx.splash(x, y, .7); son.bub(); o.pars = 1; return any(MOTS); } },
+    etoile: { ou: ['menu', 'plage'], h: .055, y: [.6, .74], v: 0, d: 16, touche(o, x, y) { tour(o.i, [{ transform: 'none' }, { transform: 'scale(1.35) rotate(400deg)', offset: .6 }, { transform: 'rotate(432deg)' }], { duration: 1500 }); fx.dust?.(x, y, .5); son.shard(any([0, 1, 2, 3, 4])); } },
+    meduse: { ou: ['menu'], h: .15, y: [.75, .95], v: .012, vy: -.035, d: 26, flot: 1, touche(o, x, y) { o.vy = -.2; tour(o.i, [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'scale(1.3,.7)', filter: 'brightness(1.9) hue-rotate(40deg)', offset: .25 }, { transform: 'scale(.86,1.2)', filter: 'brightness(1.6) hue-rotate(80deg)', offset: .55 }, { transform: 'none', filter: 'brightness(1)' }], { duration: 1500 }); fx.bubbles(x, y, 16, 40); son.bub(); son.shard(2); } },
+    globe: { ou: ['menu'], h: .07, y: [.3, .7], v: .03, flot: 1, touche(o, x, y) { o.arret = 2.6; o.i.src = IMG.globe2 || IMG.globe; tour(o.i, [{ transform: 'scale(.7)' }, { transform: 'scale(1.9)', offset: .14 }, { transform: 'scale(1.7)', offset: .3 }, { transform: 'scale(1.75)', offset: .85 }, { transform: 'scale(1)' }], { duration: 2600 }).onfinish = () => { o.i.src = IMG.globe; o.v *= 2; }; fx.bubbles(x, y, 14, 34); son.bub(); } },
+    pieuvre: { ou: ['menu', 'carte'], h: .075, y: [.35, .75], v: .02, flot: 1, touche(o, x, y) { fx.smoke(x, y, '#1a1030', 16, 60, .4, .8); o.v *= -5; o.pars = 1; son.bub(); } },
+  };
+  let L = [], prochain = 0, avant = 0, dernier = '', lieu = '';
+  const ici = () => { if (!$('#modal').hidden || document.body.classList.contains('entre')) return ''; if (!$('#game').hidden) return Scene.mer ? 'plage' : ''; if ($('.mer')) return 'carte'; return $('#screen').firstChild && !$('.plunge,.veil,.boss-in,.lampe,#lamp') ? 'menu' : ''; };
+  function fais(k, x, y) { const d = V[k], i = new Image(), b = document.createElement('div'), g = Math.random() < .5 ? 1 : -1, W = innerWidth, H = innerHeight, h = Math.max(34, d.h * Math.min(H, 950)); b.className = 'oeuf'; i.src = IMG[k]; i.style.height = h + 'px'; b.append(i); (lieu === 'plage' ? pl : me).append(b); if (d.v && g < 0) i.style.scale = '-1 1';
+    const o = { k, d, b, i, h, t0: performance.now(), x: x ?? (d.v > .015 ? (g > 0 ? -h : W + h) : rn(.12, .88) * W), y: y ?? rn(...d.y) * H, v: d.v * g, vy: d.vy || 0, ph: rn(0, 6), arret: 0 }; L.push(o); return o; }
+  function pas(t) {
+    requestAnimationFrame(pas); if (document.hidden || t - avant < 24) return; const dt = Math.min(.06, (t - avant) / 1000), s = t / 1000, W = innerWidth, H = innerHeight, l = ici(); avant = t;
+    if (l !== lieu) { L.forEach(o => o.b.remove()); L = []; lieu = l; prochain = s + rn(5, 11); }
+    if (l && s > prochain && !L.length) { const P = Object.keys(V).filter(k => IMG[k] && V[k].ou.includes(l) && (k !== dernier || Object.keys(IMG).length < 3)); if (P.length) fais(dernier = any(P)); prochain = s + (l === 'menu' ? rn(30, 60) : rn(16, 34)); }
+    for (const o of L.slice()) { const a = (t - o.t0) / 1000; if (o.arret > 0) o.arret -= dt; else { o.x += o.v * W * dt; o.y += o.vy * H * dt; }
+      const bal = o.d.pas ? Math.abs(Math.sin(a * 9)) * -3 : o.d.flot ? Math.sin(a * 1.6 + o.ph) * 7 : o.d.vol ? Math.sin(a * 2.2) * 9 : 0, r = o.d.pas ? Math.sin(a * 9) * 4 : o.d.flot ? Math.sin(a * 1.1 + o.ph) * 9 : o.d.vol ? Math.sin(a * 2.2) * 5 : 0;
+      const fin = o.d.d ? Math.min(1, (o.d.d - a) / 1.5) : 1; if (o.pars) o.al = (o.al ?? 1) - dt * .8; o.b.style.opacity = Math.max(0, Math.min(1, a / .8, fin, o.al ?? 1)); o.b.style.transform = `translate(${o.x}px,${o.y + bal}px) translate(-50%,-50%) rotate(${r}deg)`;
+      if (fin <= 0 || (o.al ?? 1) <= 0 || o.x < -o.h * 2 || o.x > W + o.h * 2 || o.y < -o.h * 2) { o.b.remove(); L.splice(L.indexOf(o), 1); } }
+  }
+
+  /* ---------- le doigt ---------- */
+  let bas = null, creuse = { n: 0, x: 0, y: 0, t: 0 }; const gamme = [];
+  addEventListener('pointerdown', e => { bas = { x: e.clientX, y: e.clientY, t: e.timeStamp, i: e.target }; }, { passive: true });
+  addEventListener('pointerup', e => {
+    const b = bas; bas = null; if (!b || e.timeStamp - b.t > 450 || Math.hypot(e.clientX - b.x, e.clientY - b.y) > 12) return; const x = b.x, y = b.y, c = b.i.closest ? b.i : null; if (!c) return;
+    const le = c.closest('.home h1 span'); if (le) return lettre(le); const l = ici(); if (!l) return;
+    if (l === 'carte' && !c.closest('.esc,.btn')) { const n = $('.nav')?.getBoundingClientRect(); if (n && Math.hypot(n.left + n.width / 2 - x, n.top + n.height / 2 - y) < Math.max(30, n.width * .6)) return navire(x, y); }
+    if (c.closest(LIB)) return;
+    const o = L.find(o => Math.hypot(o.x - x, o.y - y) < Math.max(34, o.h * .62)); if (o) { const mot = o.d.touche(o, x, y); trouve(o.k, mot); return; }
+    if (l === 'plage') { const q = creuse; if (Math.hypot(q.x - x, q.y - y) > 46 || e.timeStamp - q.t > 1600) q.n = 0; Object.assign(q, { n: q.n + 1, x, y, t: e.timeStamp }); const mer = y < Scene.mer.front * innerHeight - 6; if (mer) { fx.splash(x, y, .35 + q.n * .12); Scene.goutte(x, y, .5); } else Faune.nuage(x, y, .35 + q.n * .1); son.tic(q.n); if (q.n >= 5) { q.n = 0; mer ? dessous(x, y) : trou(x, y); } }
+  }, { passive: true });
+  function lettre(e) { const L = [...e.parentNode.children], i = L.indexOf(e), r = e.getBoundingClientRect(); e.animate([{ transform: 'none' }, { transform: 'perspective(400px) translateY(-16px) rotateY(180deg) scale(1.15)', offset: .4 }, { transform: 'perspective(400px) rotateY(360deg)' }], { duration: 900, easing: 'cubic-bezier(.3,1.3,.5,1)' }); son.combo(i, 1); fx.splash(r.left + r.width / 2, r.bottom - 8, .5);
+    gamme.push(i); if (gamme.length > 6) gamme.shift(); if (gamme.join('') === '012345') { gamme.length = 0; setTimeout(() => { son.win(); L.forEach((s, j) => s.animate([{ transform: 'none' }, { transform: 'translateY(-22px) scale(1.12)' }, { transform: 'none' }], { duration: 700, delay: j * 90, easing: 'ease-in-out' })); fx.surge?.(1); for (let j = 0; j < 3; j++) setTimeout(() => { if (ici() === 'menu') { const o = fais('meduse', innerWidth * (.2 + j * .3), innerHeight * .98); o.vy = -.09; } }, j * 500); trouve('titre'); }, 500); } }
+  function navire(x, y) { $('.nav svg, .nav img')?.animate([{ translate: '0 0', rotate: '0deg' }, { translate: '0 -14px', rotate: '-9deg', offset: .3 }, { translate: '0 3px', rotate: '6deg', offset: .65 }, { translate: '0 0', rotate: '0deg' }], { duration: 1100, easing: 'ease-in-out' }); fx.splash(x, y + 12, .8); son.creak(); trouve('navire', any(['« Terre ! » crie la vigie. C’était un crabe.', 'L’équipage salue. Quelqu’un salue trop longtemps.', 'Le mousse demande si on arrive bientôt.', 'La corne de brume enroue tout le monde.'])); }
+  function dessous(x, y) { Faune.bras(x, y + 20, innerHeight * .3, 130); son.roar('varech'); setTimeout(() => { fx.splash(x, y, 1.5); fx.shake(9); }, 900); trouve('eau'); }
+  function trou(x, y) { son.crack(); Faune.nuage(x, y, 1.3); fx.shake(4); const k = IMG.marmotte; if (k) { const b = document.createElement('div'), i = new Image(), h = Math.min(120, innerHeight * .15); b.className = 'oeuf trou'; i.src = k; i.style.height = h + 'px'; b.style.cssText = `left:${x}px;top:${y}px`; b.append(i); pl.append(b); i.animate([{ transform: 'translateY(105%)' }, { transform: 'translateY(0)', offset: .18 }, { transform: 'translateY(6%) rotate(-5deg)', offset: .4 }, { transform: 'translateY(3%) rotate(5deg)', offset: .65 }, { transform: 'translateY(0)', offset: .82 }, { transform: 'translateY(105%)' }], { duration: 3400, easing: 'ease-in-out' }).onfinish = () => { Faune.nuage(x, y, .8); b.remove(); }; trouve('sable', any(['« Occupé ! »', '« C’est ma plage, ça. »', '« Moins fort, je creuse. »'])); } else { const b = document.createElement('div'); b.className = 'oeuf perle'; b.style.cssText = `left:${x}px;top:${y}px`; pl.append(b); b.animate([{ transform: 'translate(-50%,-20%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,-190%) scale(1.2) rotate(200deg)', opacity: 1, offset: .35 }, { transform: 'translate(-50%,-60%) scale(1) rotate(330deg)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-60%) scale(1) rotate(360deg)', opacity: 0 }], { duration: 2600, easing: 'ease-in-out' }).onfinish = () => b.remove(); fx.petals(x, y - 30, ['#fff', '#ffe9d8'], 12); trouve('sable'); } }
+  if (!calm) requestAnimationFrame(pas);
+  return { fais: (k, x, y) => { lieu = ici(); prochain = 1e9; return fais(k, x, y); }, get L() { return L; }, NOMS, V, IMG };
 })();
