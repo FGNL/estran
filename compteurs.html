@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Estran : fréquentation</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="icon" href="icone-180.png"><link rel="stylesheet" href="polices/polices.css">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0c2a2f;color:#f8e9c8;font:500 18px/1.4 "Alegreya Sans",system-ui,sans-serif;padding:32px 20px 48px}
+main{max-width:620px;margin:auto}h1{font:700 34px/1.1 Almendra,Georgia,serif;margin:0 0 24px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 32px;border-block:2px solid #b98439;padding:18px 0}
+dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end}dt{font-size:16px;color:#dcb473}dd{margin:0;font:800 clamp(30px,10vw,46px)/1.1 Alegreya,Georgia,serif}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-weight:700;color:#dcb473;text-align:left;font-size:16px}td,th{padding:9px 0;border-bottom:1px solid #f8e9c826}td+td,th+th{text-align:right;width:24%}
+p{color:#dcd0b4;font-size:16px;margin:24px 0 0}
+</style></head><body><main><h1>Fréquentation d’Estran</h1>
+<dl id="t"></dl><table><thead><tr><th scope="col">Jour</th><th scope="col">Appareils</th><th scope="col">Parties</th></tr></thead><tbody id="j"></tbody></table>
+<p id="e" role="status">Lecture des compteurs…</p>
+<p>Un même joueur compte deux fois s’il joue sur deux appareils, ou dans Safari puis par l’icône de l’écran d’accueil. Les leçons du tutoriel et les énigmes ne comptent pas comme des parties. La version du jeu dans Claude n’est pas comptée.</p></main>
+<script>
+const lit = async k => { const r = await fetch('https://abacus.jasoncameron.dev/get/estran-fgnl/' + k, { cache: 'no-store', referrerPolicy: 'no-referrer' }); if (r.status === 404) return 0; if (!r.ok) throw r.status; return (await r.json()).value; }; // 404 : rien compté encore
+const f = n => n.toLocaleString('fr-FR'), $ = i => document.getElementById(i);
+(async () => {
+  try {
+    const T = [['appareils', 'appareils'], ['ouvertures', 'ouvertures'], ['parties', 'parties lancées']], J = Array.from({ length: 10 }, (_, i) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - i); return d; }); // 23 lectures : la limite du service est de 30 en 10 s
+    const c = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const [t, j] = await Promise.all([Promise.all(T.map(x => lit(x[0]))), Promise.all(J.map(d => Promise.all([lit('actifs-' + c(d)), lit('parties-' + c(d))])))]);
+    $('t').innerHTML = T.map((x, i) => `<div><dt>${x[1]}</dt><dd>${f(+t[i])}</dd></div>`).join('');
+    $('j').innerHTML = J.map((d, i) => `<tr><td>${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</td><td>${f(+j[i][0])}</td><td>${f(+j[i][1])}</td></tr>`).join('');
+    $('e').textContent = 'À jour à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '.';
+  } catch { $('e').textContent = 'Le service de comptage ne répond pas. Rechargez la page dans une minute.'; }
+})();
+</script></body></html>
