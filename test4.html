@@ -16,7 +16,7 @@
 html.icone{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}@media (orientation:landscape){html.icone{min-height:100lvh}}</style>
 <script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches){document.documentElement.classList.add('icone');let h=innerHeight,n=0;const t=setInterval(()=>{if(innerHeight!==h){h=innerHeight;dispatchEvent(new Event('resize'))}if(++n>40)clearInterval(t)},150)}/* iOS agrandit la page juste après l'ouverture */</script>
 <link rel="stylesheet" href="polices/polices.css">
-<link rel="stylesheet" href="test3-style.css">
+<link rel="stylesheet" href="test4-style.css">
 </head><body>
 <canvas id="sea" aria-hidden="true"></canvas>
 <div id="gulls" aria-hidden="true"></div>
@@ -39,5 +39,5 @@ html.icone{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}@med
   const S = { getItem: k => M.has(k) ? M.get(k) : null, setItem: (k, v) => { M.set(k, String(v)); }, removeItem: k => { M.delete(k); }, clear: () => M.clear(), key: i => [...M.keys()][i] ?? null };
   Object.defineProperty(window, 'localStorage', { configurable: true, value: new Proxy(S, { get: (o, k) => k in o ? o[k] : k === 'length' ? M.size : M.get(k), set: (o, k, v) => { M.set(k, String(v)); return true; }, deleteProperty: (o, k) => { M.delete(k); return true; }, ownKeys: () => [...M.keys()], getOwnPropertyDescriptor: (o, k) => M.has(k) ? { value: M.get(k), enumerable: true, configurable: true, writable: true } : undefined }) }); }
 </script>
-<script src="test3-jeu.js"></script>
-<script src="test3.js"></script></body></html>
+<script>window.ESTRAN_ANIM=1/* toutes les animations, quel que soit le réglage de l appareil */</script><script src="test4-jeu.js"></script>
+<script src="test4.js"></script></body></html>
