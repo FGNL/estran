@@ -2191,7 +2191,7 @@ const Fleches = (() => {
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('estran.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('estran.' + k, JSON.stringify(v)); } catch {} } };
+const store = { bac: null, get(k, d) { if (store.bac && k in store.bac) return structuredClone(store.bac[k]) ?? d; try { return JSON.parse(localStorage.getItem('estran.' + k)) ?? d; } catch { return d; } }, set(k, v) { if (store.bac && k !== 'opt') { store.bac[k] = structuredClone(v ?? null); return; } try { localStorage.setItem('estran.' + k, JSON.stringify(v)); } catch {} } };
 const opt = store.get('opt', { snd: 1, mus: 1, fast: 0 });
 let file = []; // coups déjà joués dont l'animation attend son tour
 const sleep = ms => new Promise(r => setTimeout(r, (opt.fast ? ms * .5 : ms) * (file.length ? .55 : 1)));
@@ -2728,7 +2728,7 @@ async function launch(o) {
 }
 function resume(s = store.get('duel')) { if (!s) return home(); G = s.G; ctx = s.ctx; log = s.log || []; busy = true; file = []; depart = true; sel = null; const g = G, cam = /dive|boss/.test(ctx.mode) ? null : Entree.prise(); stage(); show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); Entree.va(cam, opt.fast).then(() => { if (G === g) { depart = false; busy = false; render(clone(G)); next(); } }); } else { depart = false; busy = false; render(clone(G)); next(); } }
 // Décor et musique du combat en cours
-function stage() { const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.eau ? { z: 1, f: 'kelp' } : null); Son.play('plage'); } }
+function stage() { const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
 function finish() {
   if (ctx.mode === 'lecon') { const w = G.win === 0; G = null; busy = false; zoom(); clearAim(); return Tuto.fin(w); }
   store.set('duel', null); zoom(); clearAim(); const w = G.win === 0; if (ctx.mode === 'dive') { const q = G.P[0], T = G.T; G = null; busy = false; return Plongee.end(w, q, T, ctx.setup); }
@@ -2747,7 +2747,7 @@ const on = (id, f) => { $('#' + id).onclick = () => { sfx.click(); f(); }; };
 function home() {
   Scene.set(null); Son.play('accueil'); const st = store.get('stats', { w: 0, n: 0 }), run = store.get('run'), d = store.get('duel'), nw = !st.n && !d && !run && !store.get('phare')?.n;
   show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map((c, i) => `<span style="animation-delay:${-i * .45}s">${c}</span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div><div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas ? `<em class="pas">${col.cas}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="rg">Règles</button><button class="btn" id="vo">Volume</button></div></div><div class="pied">${st.n ? `<p>${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}<button class="lnk" id="dc">Dos de cartes</button>${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="tr">Transférer ma progression</button></div></div>`);
-  if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('pl', () => Plongee.phare()); on('vo', () => volBox()); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Archipel.map()); on('co', () => Archipel.collection()); on('ru', runHome); on('de', () => decks()); on('rg', () => rules()); on('tr', transfert); on('dc', () => Dos.menu(home));
+  if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('pl', () => Tuto.porte('plongee', () => Plongee.phare())); on('vo', () => volBox()); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Tuto.porte('archipel', () => Archipel.map())); on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('ru', () => Tuto.porte('traversee', runHome)); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules()); on('tr', transfert); on('dc', () => Dos.menu(home));
 }
 /* Progression : un code à copier d'une adresse du jeu à l'autre. Préfixe E1z = compressé, E1j = simple. */
 const passe = async (b, F) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new F('deflate-raw'))).arrayBuffer());
@@ -2855,7 +2855,8 @@ async function offlineBox() {
 $('#screen').addEventListener('click', ev => { if (ev.target.id === 'hl') { sfx.click(); offlineBox(); } });
 addEventListener('resize', size); size(); requestAnimationFrame(frame); setTimeout(home);
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ duel: !!G })); hot?.ready?.(d => { if (d?.duel && store.get('duel')) resume(); });
-window.UI = { pose, vie, conseilsVus: k => { seenT.push(...k); store.set('conseils', seenT); }, premiere: () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: 0, first1: 1 }),
+window.UI = { dkNet: () => { dk = { h: 'recif', c: '', r: '', q: '', p: 0 }; },
+  bac: { ouvre() { store.bac = {}; this.col = structuredClone(col); }, mets(o) { Object.assign(store.bac, structuredClone(o)); }, collection(o) { const n = Object.assign(Arch.fresh(), o); Object.keys(col).forEach(k => delete col[k]); Object.assign(col, n); keepCol(); }, ferme() { const c = this.col; store.bac = null; this.col = null; if (c) { Object.keys(col).forEach(k => delete col[k]); Object.assign(col, c); syncCol(); } } }, pose, vie, conseilsVus: k => { seenT.push(...k); store.set('conseils', seenT); }, premiere: () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: 0, first1: 1 }),
   prise: { get G() { return G; }, set G(v) { G = v; if (!v) { busy = false; file = []; } }, copie: () => clone(G), remet(S) { G = S; G.ev = []; file = []; busy = false; sel = null; clearAim(); zoom(); render(clone(G)); }, pose(S, c) { ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); resume({ G: S, ctx: c, log: [] }); } },
   vibre, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
 window.__estran = { get G() { return G; }, get busy() { return busy; }, launch, doAct, think, sync: () => render(clone(G)) };
@@ -3367,7 +3368,7 @@ const Archipel = (() => {
     show(`<div class="plunge ${w ? 'won' : ''}"><div><small>${b.n}${o.fury ? ', en Fureur' : ''}</small><h2>${w ? 'Vaincu' : 'La marée vous rend'}</h2><p class="cit">« ${Arch.V[k][w ? 'lose' : 'win']} »</p>${first ? `<div class="trio one gr">${card(b.tr)}</div><p>${C[b.tr].n} rejoint votre collection.</p>` : ''}<p>${w ? `En ${plur(Math.ceil(T / 2), 'manche')}, avec ${left} PV restants.` : b.rule[0] + ' : ' + b.rule[1]}</p>${g}${nu ? `<p class="gagne">${Arch.ISLES[i + 1][0]} est maintenant à portée de voile.</p>` : ''}<div class="btns"><button class="btn pri" id="go">${w ? 'Reprendre la mer' : 'Réessayer'}</button>${w ? '' : '<button class="btn" id="mp">L’Archipel</button>'}</div></div></div>`, 'ile');
     on('go', () => w ? map(nu ? i + 1 : i) : UI.launch(Arch.setup(k, o.h0, myDeck(o.h0), o.fury))); if (!w) on('mp', () => map(i)); if (first && !calm) setTimeout(() => { const e = $('.trio.one'); if (e) FX2.reveal(ctr(e), 'l'); }, 400);
   }
-  return { gain, take, map, sheet, intro, phase, end, collection, open };
+  return { net: () => { f = { r: '', q: '', p: 0, s: '', o: '' }; }, gain, take, map, sheet, intro, phase, end, collection, open };
 })();
 
 ;
@@ -3691,18 +3692,161 @@ const Tuto = (() => {
     { id: 'monde', n: 'Le monde d’Estran', d: 'Où jouer, et comment gagner des cartes', i: 'island' },
   ];
 
+  /* ---------- une leçon par mode : Wynne guide sur les vrais écrans, avec une sauvegarde d'essai (UI.bac) ----------
+     Pas d'une visite : t texte, m élément montré, tape : ce qu'on peut toucher (sans lui : bouton « Suite »), tant : on reste sur ce pas tant que c'est vrai,
+     pret : attendre cette condition, si : pas sauté sinon, avant : à faire en arrivant, arret : le toucher ne va pas jusqu'au jeu */
+  const vu_ = e => !!e && e.getClientRects().length > 0, un = s => () => $$(s).find(vu_), fenetre = () => !$('#modal').hidden, txt = s => un(s)()?.textContent || '';
+  const essai = id => { // ce que chaque mode trouve à la place de la vraie sauvegarde
+    const B = UI.bac;
+    if (id === 'traversee') {
+      const n = (r, x, y, t, nom, to) => ({ r, f: 1, x, y, t, n: nom, to });
+      B.mets({ run: { v: 3, h: 'recif', i: 0, life: 2, deck: [...DECKS.recif].slice(0, 26), rel: [], at: 'port', faits: ['port'], mer: 0, plus: 0, nuit: 0, pilote: 0, vus: [], pend: null, map: {
+        port: { ...n(-1, .045, .5, 'port', 0, [['a', 'h'], ['b', 'b']]), f: 1.5 }, a: n(0, .24, .26, 'epave', 0, [['c', 'c']]), b: n(0, .24, .76, 'duel', 1, [['d', 'c']]), c: n(1, .46, .3, 'duel', 6, [['e', 'h'], ['f', 'b']]), d: n(1, .46, .74, 'rencontre', 0, [['f', 'c']]), e: n(2, .68, .24, 'fort', 0, [['fin', 'c']]), f: n(2, .68, .72, 'abri', 0, [['fin', 'c']]), fin: { ...n(6, .93, .5, 'fin', 0, []), f: 1.5 } } } });
+      Traversee.accueil();
+    }
+    if (id === 'archipel') { UI.bac.collection({ boss: {} }); Archipel.map(0); }
+    if (id === 'plongee') { Object.assign(Plongee, { ph: { ...Dive.newPhare(), n: 1, said: ['a', 'b', 'c'] }, run: null }); Plongee.phare(); }
+    if (id === 'collection') { UI.bac.collection({ cas: 1, nac: 100, own: {}, neuf: [], pts: 20, open: 0 }); Archipel.net(); Archipel.collection(); }
+    if (id === 'decks') { B.mets({ 'deck.recif': null }); UI.dkNet(); UI.decks(); }
+    if (id === 'defis') { B.mets({ defis: null }); DefisUI.ecran(); }
+  };
+  const plongeeEssai = () => { // une petite carte, toujours la même
+    const N = (r, c, t, to) => ({ r, c, t, to, f: 0 }), r = Plongee.run;
+    r.map = { '0.0': N(0, 0, 'combat', ['1.1']), '0.2': N(0, 2, 'tresor', ['1.1']), '1.1': N(1, 1, 'source', ['2.0', '2.2']), '2.0': N(2, 0, 'elite', ['3.1']), '2.2': N(2, 2, 'evenement', ['3.1']), '3.1': N(3, 1, 'marchand', ['boss']), boss: { ...r.map.boss, t: 'boss' } }; r.hp = r.max - 16; r.or = 30; r.pend = null; Plongee.run = r; Plongee.map();
+  };
+  const M = [
+    { id: 'traversee', n: 'La Traversée', d: 'Choisir sa route, attendre la marée', i: 'ship', ou: 'Ouvrir la Traversée', va: () => Traversee.accueil(), bravo: ['Banc de sable : passez à marée haute.', 'Tourbillon : passez à marée basse.', 'Après chaque escale, la marée change.'],
+      vis: [
+        { t: 'Voici votre <b>carte marine</b>. Votre navire est ici, au port.', m: un('.nav') },
+        { t: 'Il faut aller d’île en île, jusqu’à la dernière. Elle est là.', m: un('.esc[data-k=fin]') },
+        { t: 'Je veux aller sur cette île : une <b>épave</b>. Il y a un trésor, et pas de combat.', m: un('.esc[data-k=a]') },
+        { t: 'Mais un <b>banc de sable</b> barre la route. Touchez-le.', m: un('.pas-m.p-h'), tape: '.pas-m.p-h' },
+        { t: 'Fermé à marée basse, ouvert à marée <b>haute</b>. Touchez Compris.', evite: '.pas-l', m: un('#modal .btn.pri'), tape: '#modal .btn', pret: fenetre },
+        { t: 'La mer est basse. On peut attendre qu’elle monte. Touchez ce bouton.', m: un('#at'), tape: '#at' },
+        { t: 'Attendre a un prix : l’adversaire suivant aura 3 vies de plus. Touchez <b>Attendre</b>.', m: un('#modal .btn.pri'), tape: '#modal .btn.pri', pret: fenetre },
+        { t: 'La mer est montée : le passage est <b>ouvert</b> !', m: un('.pas-m.p-h.ok'), joie: 1 },
+        { t: 'Touchez l’île de l’épave.', m: un('.esc[data-k=a]'), tape: '.esc[data-k=a]' },
+        { t: 'Touchez <b>Mettre le cap</b>.', m: un('#modal .btn.pri'), tape: '#modal .btn.pri', pret: fenetre },
+        { t: 'Choisissez une <b>relique</b>. Elle vous aidera pendant tout le voyage.', m: un('.pick'), tape: '.pick .cap' },
+        { t: 'Très bon choix ! On repart.', m: un('#go'), tape: '#go', joie: 1 },
+        { t: 'Regardez : la mer est redescendue. Elle change après <b>chaque escale</b>.', m: un('.mar') },
+        { t: 'Cette île est un <b>duel</b>. Imaginons que vous l’avez gagné…', m: un('.esc[data-k=c]') },
+        { t: 'Un duel gagné vous donne une <b>carte</b>. Choisissez-en une pour la suite du voyage.', m: un('#modal .trio'), tape: '#modal .trio button', pret: fenetre,
+          avant: () => { const r = store.get('run'); Object.assign(r, { at: 'c', faits: [...new Set([...r.faits, 'a'])], pend: { t: 'butin', cards: ['tortue', 'torpille', 'requin'].filter(i => C[i]), rel: null } }); store.set('run', r); Traversee.accueil(); } },
+        { t: 'Dernière chose : vous pouvez perdre <b>une fois</b>. À la deuxième défaite, le voyage s’arrête.', m: un('#ca') },
+      ] },
+    { id: 'archipel', n: 'L’Archipel', d: 'Battre un maître et sa règle spéciale', i: 'hero_crapaudin', ou: 'Ouvrir l’Archipel', va: () => Archipel.map(0), cache: 'maree pouvoir reserve peche pioche eveil', bravo: ['Chaque maître a sa propre règle.', 'Lisez-la, puis jouez autrement.', 'Un maître battu vous donne sa carte.'],
+      vis: [
+        { t: 'Voici l’<b>Archipel</b> : quatre îles, et trois maîtres sur chacune.', m: un('#is') },
+        { t: 'Battez deux maîtres, et l’île suivante s’ouvre. Touchez <b>Baron Crapaudin</b>.', m: un('.mtr [data-k=crapaudin]'), tape: '.mtr [data-k=crapaudin]' },
+        { t: 'Chaque maître a une <b>règle spéciale</b>. Lisez-la toujours avant de jouer.', m: un('.rg p') },
+        { t: 'Si vous le battez, il vous donne cette carte.', m: un('#tr') },
+        { t: 'Essayons ! Touchez <b>Défier</b>.', m: un('#go'), tape: '#go', arret: 1 },
+      ],
+      foe: 'crapaudin', scene: { isle: 1 }, s: { h1: 6, mx: 2, main: ['crabe', 'boulet'], pioche: ['golem', 'golem', 'golem'], moi: ['golem'] }, adv: [],
+      pas: [
+        { t: 'Sa règle : quand vous posez une créature, il en reçoit une aussi. Regardez : posez le crabe.', m: main('crabe'), ok: joue('crabe'), de: main('crabe'), vers: dom('#b0') },
+        { t: 'Vous voyez ? Il a reçu une <b>breloque</b>. Contre lui, posez peu de créatures, mais des fortes.', m: bete('breloque', 1) },
+        { t: 'Un <b>sort</b> n’est pas une créature : il ne reçoit rien. Lancez le boulet sur lui.', m: main('boulet'), ok: joue('boulet', 'h1'), de: main('boulet'), vers: dom('#h1') },
+        { t: 'Il lui reste 4 vies. Votre golem en enlève 4. Attaquez !', m: bete('golem'), ok: attaque('golem', 'h1'), de: bete('golem'), vers: dom('#h1') },
+      ] },
+    { id: 'plongee', n: 'Les Grandes Profondeurs', d: 'Le Phare, la descente, les reliques', i: 'suit_recif', ou: 'Aller au Phare', va: () => Plongee.phare(), bravo: ['Votre vie ne remonte pas après un combat.', 'Les reliques vous aident jusqu’au boss.', 'Même perdue, une plongée rallume le Phare.'],
+      vis: [
+        { t: 'Voici le <b>Phare</b>. Il est éteint. Vous plongez pour le rallumer.', m: un('.lum') },
+        { t: 'Touchez <b>Plonger</b>.', m: un('#go'), tape: '#go' },
+        { t: 'Qui descend ? Touchez <b>Wynne</b>. Oui, moi !', m: un('.cap[data-h=recif]'), tape: '.cap[data-h=recif]' },
+        { t: 'Vous êtes sous l’eau. Vous descendez étape par étape, jusqu’au <b>boss</b>, tout en bas.', m: un('.nd.boss'), arrive: plongeeEssai },
+        { t: 'Votre <b>vie</b> est ici. Attention : elle ne remonte pas après un combat.', m: un('.hpv') },
+        { t: 'Vous choisissez le chemin. Ceci est un <b>combat</b>.', m: un('.nd.combat') },
+        { t: 'Et ceci est un <b>trésor</b>. Touchez-le.', m: un('.nd.tresor'), tape: '.nd.tresor' },
+        { t: 'Prenez une <b>relique</b>. Elle agit dans tous vos combats, jusqu’à la fin.', m: un('.pick'), tape: '.pick .cap' },
+        { t: 'Elle est à vous ! L’étape suivante est une <b>poche d’air</b>. Touchez-la.', m: un('.nd.source.open'), tape: '.nd.source.open', joie: 1 },
+        { t: 'Ici, on reprend des forces. Touchez <b>Reprendre son souffle</b>.', m: un('#a'), tape: '#a' },
+        { t: 'Votre vie est remontée. Gardez ces étapes pour les moments difficiles.', m: un('.hpv'), joie: 1 },
+        { t: 'Chaque combat donne des <b>éclats</b>. Ils rallument le Phare, même si vous perdez.', m: un('.stat .ecl') },
+      ] },
+    { id: 'collection', n: 'La Collection', d: 'Ouvrir un casier, créer une carte', i: 'k_casier', ou: 'Ouvrir ma Collection', va: () => { Archipel.net(); Archipel.collection(); }, bravo: ['Chaque partie vous rapproche d’un casier.', 'Un casier contient 5 cartes.', 'Les doubles donnent de la nacre, pour créer des cartes.'],
+      vis: [
+        { t: 'Ici, on s’entraîne : votre vraie collection ne bouge pas. Un <b>casier</b> contient 5 cartes. Touchez <b>Ouvrir</b>.', m: un('#op'), tape: '#op' },
+        { t: 'Touchez le casier <b>trois fois</b>.', m: un('.ouvre #cs'), tape: '#cs', tant: () => !un('.main5')() },
+        { t: 'Touchez chaque carte pour la retourner.', m: un('.main5'), tape: '.flip:not(.vu)', tant: () => !un('#al')() },
+        { t: 'Et voilà ! Touchez <b>Album</b> pour les ranger.', m: un('#al'), tape: '#al', joie: 1 },
+        { t: 'Cette barre se remplit après chaque partie, même perdue. Pleine, elle donne un casier.', m: un('.cof .jauge') },
+        { t: 'Une carte sombre vous manque encore. Celle-ci, vous pouvez la <b>créer</b>. Touchez-la.', m: un('.slot.mk'), tape: '.slot.mk' },
+        { t: 'Créer une carte coûte de la <b>nacre</b>. Touchez <b>Créer</b>.', m: un('#modal .btn.pri'), tape: '#modal .btn.pri', pret: () => /^Créer/.test(txt('#modal .btn.pri')) },
+        { t: 'Le jeu demande toujours si vous êtes sûr. Touchez <b>Confirmer</b>.', m: un('#modal .btn.pri'), tape: '#modal .btn.pri', pret: () => /^Confirmer/.test(txt('#modal .btn.pri')) },
+        { t: 'Elle est dans la collection ! Touchez <b>Fermer</b>.', m: () => $$('#modal .btns .btn').find(b => b.textContent === 'Fermer'), tape: '#modal .btns .btn:last-child', pret: () => un('#modal .fiche')() && !un('#modal .fiche.lock')(), joie: 1 },
+        { t: 'Des cartes en trop ? Ce bouton les change en nacre.', m: un('#rd') },
+      ] },
+    { id: 'decks', n: 'Mes decks', d: 'Changer une carte de son deck', i: 'k_maquereautigre', ou: 'Ouvrir mes decks', va: () => UI.decks(), bravo: ['Un deck a toujours 30 cartes.', 'Touchez une carte pour l’ajouter ou la retirer.', '« Deck conseillé » remet tout comme avant.'],
+      vis: [
+        { t: 'Votre <b>deck</b>, ce sont les cartes que vous emportez. Il en faut toujours <b>30</b>.', m: un('.deckw .top b') },
+        { t: 'Chaque capitaine a son propre deck.', m: un('#ds') },
+        { t: 'Regardons les cartes. Touchez <b>Voir le deck</b>.', m: un('#vd'), tape: '#vd', si: () => un('#vd')() },
+        { t: 'Touchez cette carte pour la <b>retirer</b>.', m: un('#modal .lig, aside.liste .lig'), tape: '.lig', pret: () => !un('#vd')() || fenetre() },
+        { t: 'Il en reste 29. Fermez la liste.', m: un('#modal .btns .btn.pri:last-child'), tape: '#modal .btns .btn.pri:last-child', pret: fenetre, si: () => un('#vd')() || fenetre() },
+        { t: 'Il manque une carte. Touchez celle-ci pour l’<b>ajouter</b>.', m: () => un('.cards .slot.out')() || un('.cards .slot')(), tape: '.cards .slot', tant: () => !/^30/.test(txt('.deckw .top b')), pret: () => !fenetre() },
+        { t: '30 sur 30 : votre deck est <b>prêt</b> !', m: un('.deckw .top b'), joie: 1, pret: () => /^30/.test(txt('.deckw .top b')) },
+      ] },
+    { id: 'defis', n: 'Les Défis', d: 'Résoudre une énigme en un seul tour', i: 'k_medusemiroir', absent: () => typeof DefisUI !== 'object', ou: 'Ouvrir les Défis', va: () => DefisUI.ecran(), cache: 'maree pouvoir reserve peche pioche eveil', bravo: ['Une énigme se gagne en un seul tour.', 'Rien n’est caché : prenez votre temps.', 'Vous pouvez reculer et recommencer.'],
+      vis: [
+        { t: 'Voici les <b>Défis</b> : des parties courtes, avec une idée spéciale.', m: un('.mtr') },
+        { t: 'Ici, une <b>règle</b> change le duel. Elle est différente chaque semaine.', m: un('#dr') },
+        { t: 'Ici, vous choisissez deux <b>coffres</b> de cartes. Ils font votre deck.', m: un('#dc') },
+        { t: 'Ici, un duel <b>éclair</b>, très rapide.', m: un('#dx') },
+        { t: 'Et voici les <b>énigmes</b>. Essayons-en une : touchez ici.', m: un('#de'), tape: '#de', arret: 1 },
+      ],
+      s: { h1: 4, mx: 3, main: ['harpon', 'boulet'], pioche: ['golem', 'golem', 'golem'], moi: ['golem'], elle: ['tortue'] }, adv: [],
+      pas: [
+        { t: 'Une <b>énigme</b> : il faut gagner pendant ce tour. Je ne jouerai pas.' },
+        { t: 'Ma tortue est un <b>Rempart</b> : elle me protège. Elle a 5 vies.', m: bete('tortue', 1) },
+        { t: 'Dans quel ordre jouer ? Commencez par vos <b>deux sorts</b> sur la tortue, puis attaquez-moi.', libre: 1, de: () => main('harpon')() || main('boulet')() || bete('golem')(), vers: () => bete('tortue', 1)() || $('#h1') },
+      ] },
+  ];
+  const modes = () => M.filter(x => !x.absent?.()), toutes = () => [...L, ...modes()];
+  let v = null, j = 0, veille = 0, ancien = null, depuis = 0, agi = 0, dejaLa = -1;
+
+  function visite(x) {
+    quitte(); range(); l = null; prise.G = null; ancien = { ph: Plongee.ph, run: Plongee.run }; UI.bac.ouvre(); v = x; j = 0; agi = 0; dejaLa = -1; depuis = performance.now(); note_(x.id); essai(x.id); arrive(); veille = setInterval(guette, 120);
+  }
+  function quitte() { // la vraie sauvegarde revient, intacte
+    clearInterval(veille); v = null; if (!ancien) return; Object.assign(Plongee, ancien); ancien = null; UI.bac.ferme(); $('#modal').hidden = true;
+  }
+  const arrive = () => { const p = v?.vis[j]; p?.avant?.(); };
+  function avance() { range(); j++; depuis = performance.now(); const x = v; if (j >= x.vis.length) { quitte(); show(''); return x.pas ? table(x) : reussie(x); } arrive(); }
+  function guette() {
+    if (!v) return; const p = v.vis[j], t = performance.now() - depuis; if (p.tant && agi && !p.tant()) { agi = 0; return avance(); } if (t < 380) return;
+    if (p.si && !p.si()) return avance(); if (p.arrive && dejaLa !== j) { if (un('.chart')()) { dejaLa = j; p.arrive(); depuis = performance.now(); } return; }
+    if (p.pret && !p.pret() || p.m && !vu_(p.m())) { if (t > 15000) avance(); return; } // un élément introuvable ne bloque jamais la leçon
+    if (vu !== p || !bulle) { const e = p.m?.(); if (e) cadre(e, p); montre(p); } else if (p.m?.() && !p.m().classList.contains('montre')) { marque(p); bulle.place?.(); }
+  }
+  function cadre(e, p) { // l'élément montré doit être à l'écran, avec de la place pour la bulle
+    const r = e.getBoundingClientRect(), H = innerHeight; if (r.top < H * .12 || r.bottom > H * .8) e.scrollIntoView({ block: r.height > H * .6 ? 'start' : 'center', behavior: 'instant' });
+  }
+  document.addEventListener('click', ev => { // pendant une visite, seul l'élément montré répond
+    if (!v || !ev.isTrusted || ev.target.closest?.('.lec,.voile')) return; const p = v.vis[j], ok = p.tape && bulle && ev.target.closest?.(p.tape) && vu === p;
+    if (!ok) { ev.stopPropagation(); ev.preventDefault(); return bulle && non(); } if (p.arret) { ev.stopPropagation(); ev.preventDefault(); sfx.click(); } if (p.tant) { agi = 1; return; } setTimeout(avance);
+  }, true);
+  const note_ = id => { const e = etat(); (e.p ??= {})[id] = 1; garde(); };
+  function porte(id, f) { // première ouverture d'un mode : la leçon est proposée une seule fois
+    const x = modes().find(y => y.id === id); if (!x || etat().p?.[id] || faite(id)) return f();
+    box(x.n, `<div class="inv">${img('prof') ? `<img src="${img('prof')}" alt="">` : ''}<p>Première visite ? Je vous montre comment ça marche. C’est l’affaire d’une minute.</p></div>`, [['Montrez-moi', () => visite(x), 'pri'], ['Entrer directement', () => { note_(id); f(); }]]);
+  }
+
   /* ---------- déroulement ---------- */
   let l = null, i = 0, fait = false, tour = 0, vu = null, snap = null, bulle = null, voile = null, demo = 0, timer = 0;
   const finies = () => L.filter(x => etat().f.includes(x.id)).length, faite = id => etat().f.includes(id), prochaine = () => L.find(x => !faite(x.id));
   const melange = s => { // la table de départ, toujours la même
-    const S = newGame({ h0: 'braise', h1: 'recif', d0: s.pioche, d1: Array(9).fill('golem'), hp1: s.h1, first: 0, seed: 7, son: s.son }), [a, b] = S.P, pose = (p, id) => { const d = C[id]; S.P[p].board.push({ u: ++S.uid, id, o: p, a: d.a, h: d.h, m: d.h, k: d.k || 0, z: 0, s: 0, n: 0, x: 0, dd: 0 }); };
+    const S = newGame({ h0: 'braise', h1: s.foe || 'recif', d0: s.pioche, d1: Array(9).fill('golem'), hp1: s.h1, first: 0, seed: 7, son: s.son }), [a, b] = S.P, pose = (p, id) => { const d = C[id]; S.P[p].board.push({ u: ++S.uid, id, o: p, a: d.a, h: d.h, m: d.h, k: d.k || 0, z: 0, s: 0, n: 0, x: 0, dd: 0 }); };
     a.deck = s.pioche.slice(); a.hand = s.main.map(id => ({ u: ++S.uid, id, d: 0 })); b.hand = []; b.res = 0; a.mx = b.mx = s.mx - 1; a.q = s.q || 0; S.tl = s.tl || 9;
     (s.moi || []).forEach(id => pose(0, id)); (s.elle || []).forEach(id => pose(1, id)); if (s.son) b.hero = 'recif'; S.ev = []; begin(S); S.ev = []; return S;
   };
   function lance(id) {
-    const x = L.find(y => y.id === id); if (!x.pas) return monde();
+    const x = toutes().find(y => y.id === id); if (x.vis) return visite(x); quitte(); if (!x.pas) return monde(); table(x);
+  }
+  function table(x) {
     range(); l = x; i = tour = 0; fait = false; vu = snap = null;
-    prise.pose(melange(x.s), { mode: 'lecon', lvl: 0, foeName: '', setup: { mode: 'lecon', h0: 'braise', h1: 'recif', eau: x.eau } }); $('#game').classList.add('lecon', ...x.cache.split(' ').map(c => 'sans-' + c));
+    prise.pose(melange({ ...x.s, foe: x.foe }), { mode: 'lecon', lvl: 0, foeName: '', setup: { mode: 'lecon', h0: 'braise', h1: x.foe || 'recif', eau: x.eau, scene: x.scene } }); $('#game').classList.add('lecon', ...x.cache.split(' ').map(c => 'sans-' + c));
   }
   function permet(A) { // ui.js demande avant chaque coup
     if (!l) return true; const p = l.pas[i]; if (!p || fait) return false;
@@ -3725,22 +3869,23 @@ const Tuto = (() => {
 
   /* ---------- la bulle de Wynne ---------- */
   function montre(p) {
-    range(); vu = p; marque(p); const c = p.m?.(), n = l.pas.length, act = !!(p.ok || p.libre);
-    voile = document.createElement('div'); voile.className = 'voile' + (act ? ' agit' : ''); voile.innerHTML = '<i></i>'; document.body.append(voile);
+    range(); vu = p; marque(p); const c = p.m?.(), a0 = (l || v).vis?.length || 0, n = a0 + ((l || v).pas?.length || 0), k0 = v ? j : a0 + i, act = !!(p.ok || p.libre || p.tape);
+    voile = document.createElement('div'); voile.className = 'voile' + (act ? ' agit' : '') + (v ? ' dessus' : ''); voile.innerHTML = '<i></i>'; document.body.append(voile);
     const spot = voile.firstChild, vise = () => { if (!c?.isConnected) return spot.style.cssText = 'left:50%;top:-40px;width:0;height:0'; const r = c.getBoundingClientRect(); spot.style.cssText = `left:${r.left - 7}px;top:${r.top - 7}px;width:${r.width + 14}px;height:${r.height + 14}px`; }; vise();
-    const b = bulle = document.createElement('div'); b.className = 'lec' + (p.carte ? ' grande' : ''); b.setAttribute('role', 'dialog'); b.setAttribute('aria-live', 'polite');
+    const b = bulle = document.createElement('div'); b.className = 'lec' + (p.carte ? ' grande' : '') + (v ? ' dessus' : ''); b.setAttribute('role', 'dialog'); b.setAttribute('aria-live', 'polite');
     const w = img(p.joie ? 'joie' : 'prof'), k = p.carte && C[p.carte];
     b.innerHTML = `<div class="lq">${w ? `<img class="wy" src="${w}" alt="">` : `<span class="wy pic">${art('hero_recif', 'recif')}</span>`}<div><b class="ln">Wynne</b><p>${p.t}</p></div></div>
       ${k ? `<div class="ana${k.sp_ ? ' sort' : ''}"><div class="c3"><div class="c3i">${card(p.carte)}</div></div><ol><li class="p"><b>${k.c}</b> perle${k.c > 1 ? 's' : ''} à payer</li>${k.sp_ ? '<li class="e">Son effet est écrit en bas</li>' : `<li class="a"><b>${k.a}</b> d’attaque : les vies qu’elle enlève</li><li class="v"><b>${k.h}</b> de vie : à 0, elle disparaît</li>`}</ol></div>` : ''}
-      <div class="lp${act ? ' fin' : ''}">${act ? '' : '<button class="lnk" data-z="menu">Quitter</button>'}<span class="ava" aria-label="Étape ${i + 1} sur ${n}"><i style="width:${(i + 1) / n * 100}%"></i></span>${act ? '' : `<button class="btn sm pri" data-z="ok">${p.btn || 'Suite'}</button>`}</div><i class="bec"></i>`;
-    document.body.append(b); UI.vie(1, 'parle'); if (p.joie) sfx.buff();
-    const suite = () => { if (vu !== p) return; sfx.click(); if (p.f) return p.f(); range(); i++; suis(true); };
-    const q = b.querySelector('[data-z=menu]'); if (q) q.onclick = e => { e.stopPropagation(); sfx.click(); menu(); }; const ok = b.querySelector('[data-z=ok]'); if (ok) { ok.onclick = suite; voile.onclick = () => performance.now() - t0 > 700 && suite(); }
+      <div class="lp${act ? ' fin' : ''}">${act && !v ? '' : '<button class="lnk" data-z="menu">Quitter</button>'}<span class="ava" aria-label="Étape ${k0 + 1} sur ${n}"><i style="width:${(k0 + 1) / n * 100}%"></i></span>${act ? '' : `<button class="btn sm pri" data-z="ok">${p.btn || 'Suite'}</button>`}</div><i class="bec"></i>`;
+    document.body.append(b); if (!v && !l.foe) UI.vie(1, 'parle'); if (p.joie) sfx.buff();
+    const suite = () => { if (vu !== p) return; sfx.click(); if (p.f) return p.f(); if (v) return avance(); range(); i++; suis(true); };
+    const q = b.querySelector('[data-z=menu]'); if (q) q.onclick = e => { e.stopPropagation(); sfx.click(); v ? ecran() : menu(); }; const ok = b.querySelector('[data-z=ok]'); if (ok) { ok.onclick = suite; voile.onclick = () => performance.now() - t0 > 700 && suite(); }
     let t0 = performance.now(); const place = () => { if (bulle !== b) return; vise(); const ev = c || p.vers?.(); b.classList.add('on'); // « on » compte dans le placement
       if (p.carte || !ev) { b.style.maxWidth = ''; b.style.left = '50%'; b.style.top = '50%'; b.classList.add('milieu'); return; }
-      const d = p.vers?.(), Z = [c, d].filter(Boolean), g = UI.pose(b, ev, [360, 460, 600], Z), r = ev.getBoundingClientRect(), x = r.left + r.width / 2, bas = g.y + g.h <= r.top + 4, near = x > g.x && x < g.x + g.w && (bas ? r.top - g.y - g.h < 40 : g.y >= r.bottom - 4 && g.y - r.bottom < 40); b.classList.toggle('lo', near && bas); b.classList.toggle('hi', near && !bas); b.style.setProperty('--x', Math.max(20, Math.min(g.w - 20, x - g.x)) + 'px'); };
+      const d = p.vers?.(), Z = [c, d, ...(p.evite ? $$(p.evite) : [])].filter(Boolean); if (v && act) { const q = ctr(ev), z = 104 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1); Z.push({ getBoundingClientRect: () => ({ left: q.x - 4, top: q.y - 4, right: q.x + z * .8, bottom: q.y + z }) }); } // la bulle laisse sa place au gant
+      const g = UI.pose(b, ev, [360, 460, 600], Z), r = ev.getBoundingClientRect(), x = r.left + r.width / 2, bas = g.y + g.h <= r.top + 4, near = x > g.x && x < g.x + g.w && (bas ? r.top - g.y - g.h < 40 : g.y >= r.bottom - 4 && g.y - r.bottom < 40); b.classList.toggle('lo', near && bas); b.classList.toggle('hi', near && !bas); b.style.setProperty('--x', Math.max(20, Math.min(g.w - 20, x - g.x)) + 'px'); };
     b.place = place; place(); timer = setTimeout(() => { place(); timer = setTimeout(place, 420); }, 380); // les cartes finissent de se poser
-    if (act && p.de) geste(p); if (k && !calm) tourne(b.querySelector('.c3i'));
+    if (act && (p.de || p.tape)) geste(p); if (k && !calm) tourne(b.querySelector('.c3i'));
   }
   addEventListener('resize', () => setTimeout(() => { bulle?.place?.(); }, 60));
   // le doigt est posé : la bulle et la main s'effacent, l'aperçu de la carte prend la place
@@ -3755,7 +3900,7 @@ const Tuto = (() => {
     const moi = ++demo, vit = () => demo === moi && vu === p; await sleep(650); const g = document.createElement('div'); g.className = 'gant'; g.innerHTML = img('gant') ? `<img class="g1" src="${img('gant')}" alt=""><img class="g2" src="${img('pince') || img('gant')}" alt="">` : '<svg viewBox="0 0 64 64"><path d="M20 6c4-2 8 0 9 4l5 18 14 4c6 2 9 7 8 13l-3 13H30L12 40c-4-4 1-10 6-7l7 4-9-24c-1-3 1-6 4-7z" fill="#a9672f" stroke="#3a1f0c" stroke-width="2.5" stroke-linejoin="round"/><path d="M28 58h26v-7H29z" fill="#e0b565" stroke="#3a1f0c" stroke-width="2.5"/></svg>';
     if (!vit()) return; document.body.append(g);
     while (vit()) {
-      const a = p.de(), z = p.vers?.(); if (!a || tient) { g.style.opacity = 0; await sleep(200); continue; } const A = ctr(a), B = z ? ctr(z) : A, dx = B.x - A.x, dy = B.y - A.y, tap = !z;
+      const a = (p.de || p.m)(), z = p.vers?.(); if (!a || tient) { g.style.opacity = 0; await sleep(200); continue; } const A = ctr(a), B = z ? ctr(z) : A, dx = B.x - A.x, dy = B.y - A.y, tap = !z;
       g.style.opacity = ''; g.classList.remove('serre'); let f = null;
       const pos = (x, y, h, r = 0) => `translate3d(${x}px,${y}px,0) perspective(500px) rotateX(${h * .5}deg) rotateZ(${r}deg) scale(${1 + h * .008})`;
       if (calm) { g.style.transform = pos(B.x, B.y, 0); await sleep(1500); g.style.transform = pos(A.x, A.y, 0); await sleep(1200); continue; }
@@ -3780,16 +3925,19 @@ const Tuto = (() => {
   /* ---------- fin d'une leçon, menus ---------- */
   function note(id) { const e = etat(); if (!e.f.includes(id)) e.f.push(id); garde(); if (id === 'pas') UI.conseilsVus(['jouer', 'ennemi', 'attendre']); if (id === 'combat') UI.conseilsVus(['rempart']); }
   function finit(w) {
-    const x = l; range(); l = null; if (!w) return lance(x.id); note(x.id); sfx.win(); for (let k = 0; k < 5; k++) setTimeout(() => fx.burst(Math.random() * innerWidth, Math.random() * innerHeight * .5, ['#ffcf5a', '#fff', '#7fe0e0'], 34, 9), k * 160);
-    const s = prochaine(); box('Leçon réussie !', `${img('joie') ? `<img class="wyg" src="${img('joie')}" alt="">` : ''}<ul class="ret">${x.bravo.map(t => `<li>${t}</li>`).join('')}</ul>`, [[s ? 'Leçon suivante' : 'Jouer une vraie partie', () => s ? lance(s.id) : partie(), 'pri'], ['Toutes les leçons', ecran]]);
+    const x = l; range(); l = null; if (!w) return x.vis ? table(x) : lance(x.id); reussie(x);
   }
-  function menu() { if (!l) return; const x = l; box('Pause', '', [['Continuer la leçon', () => { vu = null; suis(true); }, 'pri'], ['Recommencer la leçon', () => lance(x.id)], ['Volume', () => UI.volBox(menu)], ['Toutes les leçons', ecran], ['Accueil', () => { sort(); UI.home(); }]]); range(); }
-  const sort = () => { range(); l = null; prise.G = null; };
+  function reussie(x) {
+    note(x.id); sfx.win(); for (let k = 0; k < 5; k++) setTimeout(() => fx.burst(Math.random() * innerWidth, Math.random() * innerHeight * .5, ['#ffcf5a', '#fff', '#7fe0e0'], 34, 9), k * 160);
+    const s = prochaine(), B = x.vis ? [[x.ou, () => { sort(); x.va(); }, 'pri'], ['Toutes les leçons', ecran]] : [[s ? 'Leçon suivante' : 'Jouer une vraie partie', () => s ? lance(s.id) : partie(), 'pri'], ['Toutes les leçons', ecran]]; box('Leçon réussie !', `${img('joie') ? `<img class="wyg" src="${img('joie')}" alt="">` : ''}<ul class="ret">${x.bravo.map(t => `<li>${t}</li>`).join('')}</ul>`, B);
+  }
+  function menu() { if (!l) return; const x = l; box('Pause', '', [['Continuer la leçon', () => { vu = null; suis(true); }, 'pri'], ['Recommencer la leçon', () => x.vis ? table(x) : lance(x.id)], ['Volume', () => UI.volBox(menu)], ['Toutes les leçons', ecran], ['Accueil', () => { sort(); UI.home(); }]]); range(); }
+  const sort = () => { quitte(); range(); l = null; prise.G = null; };
   const partie = () => { sort(); store.get('stats')?.n ? UI.home() : UI.premiere(); };
   function ecran() {
     sort(); const s = prochaine(), n = finies();
-    show(`<div class="wrap lecs"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Apprendre à jouer</h2></div><div class="lch">${img('prof') ? `<img src="${img('prof')}" alt="">` : ''}<p>${n === L.length ? 'Vous savez tout ! Rejouez une leçon quand vous voulez.' : n ? 'Reprenons où nous en étions.' : 'Vous n’avez jamais joué aux cartes ? Je vous montre tout, un geste à la fois. Une leçon dure une ou deux minutes.'}</p></div>
-      <div class="lcs">${L.map((x, k) => `<button data-l="${x.id}" class="${faite(x.id) ? 'faite' : x === s ? 'suiv' : ''}"><span class="pic">${art(x.i, 'n')}</span><b>${k + 1}. ${x.n}</b><i>${x.d}</i><em>${faite(x.id) ? '✓' : ''}</em></button>`).join('')}</div>
+    show(`<div class="wrap lecs"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Apprendre à jouer</h2></div><div class="lch">${img('prof') ? `<img src="${img('prof')}" alt="">` : ''}<p>${n === L.length ? modes().every(x => faite(x.id)) ? 'Vous savez tout ! Rejouez une leçon quand vous voulez.' : 'Vous connaissez les bases ! Découvrez maintenant les autres façons de jouer.' : n ? 'Reprenons où nous en étions.' : 'Vous n’avez jamais joué aux cartes ? Je vous montre tout, un geste à la fois. Une leçon dure une ou deux minutes.'}</p></div>
+      ${[L, modes()].map((G, g) => `<h3 class="lct">${g ? 'Les autres façons de jouer' : 'Les bases'}</h3><div class="lcs">${G.map((x, k) => `<button data-l="${x.id}" class="${faite(x.id) ? 'faite' : x === s ? 'suiv' : ''}"><span class="pic">${art(x.i, 'n')}</span><b>${g ? '' : k + 1 + '. '}${x.n}</b><i>${x.d}</i><em>${faite(x.id) ? '✓' : ''}</em></button>`).join('')}</div>`).join('')}
       <div class="act"><button class="btn pri" id="go">${s ? n ? 'Continuer' : 'Commencer' : 'Jouer une partie'}</button></div></div>`, 'shade clair');
     $$('.lcs button').forEach(b => { b.onclick = () => { sfx.click(); lance(b.dataset.l); }; }); on('bk', UI.home); on('go', () => s ? lance(s.id) : partie());
   }
@@ -3798,7 +3946,7 @@ const Tuto = (() => {
     show(`<div class="wrap lecs"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Le monde d’Estran</h2></div>${don ? '<p class="don">Merci d’avoir suivi mes leçons. Voici un <b>casier</b> en cadeau !</p>' : ''}<div class="mnd">${V.map(([x, y, n, t]) => `<div><i class="im" style="--x:${x};--y:${y}"></i><div><h3>${n}</h3><p>${t}</p></div></div>`).join('')}</div><div class="act"><button class="btn pri" id="go">${don ? 'Ouvrir mon casier' : 'Jouer une partie'}</button></div></div>`, 'shade clair');
     note('monde'); if (don) { e.don = 1; garde(); UI.col.cas++; UI.keepCol(); } on('bk', ecran); on('go', don ? () => Archipel.collection() : partie);
   }
-  return { permet, adverse, suis, fin: finit, menu, ecran, lance, range, get actif() { return !!l; }, get debut() { return finies() === 0; }, L, get pas() { return i; }, melange };
+  return { permet, adverse, suis, fin: finit, menu, ecran, lance, range, porte, modes, visite, get enVisite() { return v && { id: v.id, j, n: v.vis.length, p: v.vis[j] }; }, get bulle() { return !!bulle; }, get actif() { return !!l; }, get debut() { return finies() === 0; }, L, get pas() { return i; }, melange };
 })();
 
 ;

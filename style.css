@@ -609,3 +609,9 @@ body:has(.lec.efface) #zoom{opacity:1}
 #game.lecon #w1 .quest{display:none}body:has(#game.lecon:not([hidden])) .say{display:none}
 .lecon .pearls{width:max-content}@media(min-width:701px) and (min-height:600px){.lec{font-size:max(20px,calc(17px*var(--z,1)))}.lec.grande{max-width:min(600px,96vw)}}
 .lp .btn{font-size:1.05em}
+
+/* ---------- tutoriel : une leçon par mode ---------- */
+.voile.dessus{z-index:78}.lec.dessus{z-index:82}body:has(.lec.dessus) .gant{z-index:86}.lec.dessus .lp.fin{margin-top:4px}
+.lct{font:700 23px/1 var(--ti);margin:6px 0 -4px;width:100%;text-align:left}
+.inv{display:flex;align-items:center;gap:14px;text-align:left}.inv img{width:clamp(84px,24vw,130px);flex:none;filter:drop-shadow(0 8px 8px #0009)}.inv p{margin:0;font-size:19px}
+@media(max-height:500px){.lch img{width:84px}}
