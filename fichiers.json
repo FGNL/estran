@@ -1,5 +1,5 @@
 {
-"./": "3da74f8525fdffea",
+"./": "292007ee951cde6a",
 "art/anemone.jpg": "86d341014c2cb3f0",
 "art/angler.jpg": "d801fcba80ff870b",
 "art/antenna.jpg": "894cec51c9a8501a",
@@ -498,7 +498,7 @@
 "art/z3_p.jpg": "a69de82366738df4",
 "icone-180.png": "2500d9d98a89a3b4",
 "icone-512.png": "a9937eb36c9910c7",
-"jeu.js": "2d605e6ab755e343",
+"jeu.js": "b0ec6e5a0b6411f3",
 "manifest.webmanifest": "c63b74b3a58ea7ab",
 "musique-accueil.js": "5a5436282f861508",
 "musique-auberge.js": "3f851ed9e8577e1a",
@@ -512,6 +512,6 @@
 "musique-trouble.js": "a1912e87ab28c520",
 "site.js": "6717741d0da2ad4e",
 "sons-credits.json": "80f00238f63c593c",
-"sons.js": "6db97b37ac1d51d2",
+"sons.js": "0ea59389ffc34cff",
 "style.css": "95ebd3a18b626d11"
 }

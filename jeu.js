@@ -1645,7 +1645,7 @@ const Son = (() => {
     for (const k in window.ESTRAN_NOTES || {}) { const [i] = k.split('_'); if (buf[k]) (NOTES[i] ??= []).push([ESTRAN_NOTES[k], k]); }
     const L = late; late = null; for (const [t, f] of L.slice(-3)) if (performance.now() - t < 700) f();
   }
-  const NOTES = {}, TARD = /^(fl_|lf_|lg_|m_|k_)/;
+  const NOTES = {}, TARD = /^(fl_|lf_|im_|lg_|m_|k_)/;
   function note(i, n, v = 1, at = 0, wet = 0) { // une note d'un vrai instrument : la prise la plus proche, accordée
     const L = NOTES[i]; if (!L) return; let b = L[0]; for (const x of L) if (Math.abs(x[0] - n) < Math.abs(b[0] - n)) b = x; smp(b[1], i === 'glock' ? v : v * .42, 2 ** ((n - b[0]) / 12), at, wet, 1);
   }
@@ -1800,10 +1800,11 @@ const Son = (() => {
     n: () => { smp('page', .6, 1, 0, .15); smp('souffle', .5); smp('grelots', .22, 1.1, .05, .3); }, recif: () => { smp('pas_eau', .6, 1, 0, .15); arp('marimba', [72, 76, 79, 84], .42, .05); }, braise: () => { smp('feu', .8, 1, 0, .15); smp('grosse_caisse', .5, 1.2); },
     abysse: () => { smp('bulles', .7, 1, 0, .3); smp('gong', .4, .7, 0, .5); }, orage: () => { smp('tonnerre', .8, 1, 0, .15); smp('triangle', .25, .8, 0, .4); },
   };
+  let choque = -9; // heure de la dernière arrivée de flèche : le coup qui la suit se fait plus discret
   const sfx = {
     click: () => { const m = matiere(); if (!m || !smp(m, .5)) smp('touche', .28, 1.1); }, card: () => smp('card', .7), play: () => smp('pose', .9), page: () => smp('page', .6),
     unit: d => { const r = 1.25 - Math.min(9, d.c) * .06; smp('pose', .8, r); (UNIT[d.f] || UNIT.n)(r); if (d.k & 1) smp('grelots', .35, 1, .08, .4); }, spell: f => (CAST[f] || CAST.n)(),
-    hit: n => { const r = Math.max(.75, 1.15 - n * .04); smp('coup', .8, r); smp('tambour', Math.min(.8, .35 + n * .05), r); if (n >= 4) smp('coupfort', Math.min(1, .5 + n * .06), 1, 0, .2); },
+    hit: n => { const r = Math.max(.75, 1.15 - n * .04); const d = AC && AC.currentTime - choque < .3 ? .5 : 1; smp('coup', .8 * d, r); smp('tambour', Math.min(.8, .35 + n * .05) * d, r); if (n >= 4) smp('coupfort', Math.min(1, .5 + n * .06), 1, 0, .2); },
     die: (L = []) => { L.slice(0, 3).forEach((d, i) => { const c = Math.min(9, d.c || 1), v = .85 - .2 * i, t = i * .09; if (!smp('m_' + d.fam, v, 1.2 - c * .05, t, .08)) smp('mort', v, 1, t); if (c >= 6) smp('m_gros', .75, 1.25 - c * .05, t + .14, .2); }); if (!L.length) smp('mort', .8); }, heal: () => arp('harpe', [60, 64, 67, 72], .5, .07), buff: () => { smp('etoffe', .6); arp('harpe', [64, 71], .4, .07, .03); }, shield: () => { smp('armure', .6); smp('metal', .45, .9, .03, .2); },
     ice: () => { smp('glace', .7); arp('glock', [89, 94, 99], .16, .05); }, turn: () => { smp('cloche_bord', .32, 1, 0, .2); smp('cloche_bord', .26, 1, .22, .2); }, tide: () => { smp('mareem', .45); smp('galets', .3, .9, .1, .2); },
     awake: () => { smp('cloche', .5, 1.2, 0, .4); arp('harpe', [60, 64, 67, 72, 76], .55, .09); smp('grelots', .3, 1, .3, .4); },
@@ -1815,6 +1816,7 @@ const Son = (() => {
     shard: i => note('glock', [84, 86, 88, 91, 93][i % 5], .3, 0, .7), boss: () => { smp('coupfort', .9, .7, 0, .5); smp('gong', .5, .6, 0, .6); smp('grosse_caisse', .6, .7, .1, .5); smp('grosse_caisse', .5, .65, .75, .5); }, crack: () => { smp('verre', .7); smp('casse', .8, .9); },
     legende: id => { const L = LEG[id.replace('+', '')]; if (!L) return sfx.awake(); smp('cloche', .3, 1.2, 0, .4); jouer(L, .16); },
     fele: q => smp('k_fele', .85, 1 / q, 0, .1), eclate: gros => { smp('k_eclat', 1, gros ? .88 : 1, 0, .3); smp('m_gros', .8, .9, .02, .3); }, gouffre: q => smp('k_gouffre', .85, 1 / q, 0, .15),
+    impact: (k, v = 1) => { if (smp('im_' + k, .9 * v, 1, 0, .14)) choque = AC.currentTime; else if (v < 1) smp('lame', .6); }, // ce que fait la flèche en touchant : déflagration, glace qui éclate, morsure…
     lamp: () => { smp('lampe', .22); note('glock', 91, .13, 0, .6); }, dial: () => smp('lampe', .5, 1.3), heart: () => smp('coeur', .9), open: () => { smp('cloche', .7, .8, .2, .6); arp('harpe', [53, 60, 65, 71], .6, .3, 0, .7); smp('gong', .35, .5, 0, .7); smp('galets', .4, .6, 0, .4); },
   };
   for (const k in sfx) { const f = sfx[k]; sfx[k] = (...a) => { if (!late) f(...a); else if (AC) late.push([performance.now(), () => f(...a)]); }; }
@@ -2521,18 +2523,20 @@ function surge(haute) { // la vague traverse le décor (calculée dans scene.js)
   if (deep()) { for (let i = 0; i < 80; i++) { const k = Math.random(); bubbles(rn(0, W), H * (1.05 - k * .9), 1, 30, k * 60); } return; }
   for (let i = 0; i < 90; i++) { const k = Math.random(), x = Math.random() * W, y = H * (1.05 - k * 1.1); add({ k: 'streak', solid: i % 3, x, y, vx: rn(-1.6, 1.6), vy: rn(-8, -3), g: .24, r: rn(1.6, 4), c: ['#fff8e8', '#ffe2a8', '#bfe6dc'][i % 3], d: 36, w: k * 96, al: .85 }); if (i % 4 === 0) add({ k: 'puff', x, y, vy: -1, r: 26, r1: 74, c: '#eef6ef', d: 54, w: k * 96, al: .3 }); }
 }
+let choc = null; // le sort en route : style de sa flèche et cible, jusqu'à ce qu'il touche
+const touche = () => { if (choc) sfx.impact(choc.k); choc = null; };
 async function cast(f, a, b) { // un sort ciblé, animé selon son élément
   const cs = FXC[f];
-  if (f === 'orage') { light(a.x, a.y, '#8fd0ff', 80); await sleep(90); zap(a, b); zap(a, b, '#c8b8ff', 5); light(b.x, b.y, '#bfe4ff', 170, 22); await sleep(130); flash('#cfe8ff', 14); burst(b.x, b.y, ['#fff', '#8fd0ff', '#ffe9a8'], 24, 9); smoke(b.x, b.y, '#3b4450', 6, 32, .7, .45); shake(7); await sleep(110); }
-  else if (f === 'braise') { comet(a, b); await sleep(310); boom(b.x, b.y); flash('#ff9d4a', 12); shake(9); await sleep(90); }
-  else if (f === 'recif') { bolt(a, b, cs); await sleep(210); petals(b.x, b.y, cs); await sleep(150); }
-  else if (f === 'abysse') { swirl(b.x, b.y, cs, 105, 42, 1); await sleep(430); smoke(b.x, b.y, '#1c1030', 10, 46, .2, .75); light(b.x, b.y, '#9a62ff', 130, 26); ring(b.x, b.y, '#7a4ad0', 100); await sleep(60); }
-  else { bolt(a, b, cs); await sleep(230); splash(b.x, b.y, 1.1); slash(b.x, b.y, -.6); }
+  if (f === 'orage') { light(a.x, a.y, '#8fd0ff', 80); await sleep(90); touche(); zap(a, b); zap(a, b, '#c8b8ff', 5); light(b.x, b.y, '#bfe4ff', 170, 22); await sleep(130); flash('#cfe8ff', 14); burst(b.x, b.y, ['#fff', '#8fd0ff', '#ffe9a8'], 24, 9); smoke(b.x, b.y, '#3b4450', 6, 32, .7, .45); shake(7); await sleep(110); }
+  else if (f === 'braise') { comet(a, b); await sleep(310); touche(); boom(b.x, b.y); flash('#ff9d4a', 12); shake(9); await sleep(90); }
+  else if (f === 'recif') { bolt(a, b, cs); await sleep(210); touche(); petals(b.x, b.y, cs); await sleep(150); }
+  else if (f === 'abysse') { swirl(b.x, b.y, cs, 105, 42, 1); await sleep(430); touche(); smoke(b.x, b.y, '#1c1030', 10, 46, .2, .75); light(b.x, b.y, '#9a62ff', 130, 26); ring(b.x, b.y, '#7a4ad0', 100); await sleep(60); }
+  else { bolt(a, b, cs); await sleep(230); touche(); splash(b.x, b.y, 1.1); slash(b.x, b.y, -.6); }
 }
 async function castAll(f, p) { // un sort de zone : il frappe chaque créature visée
   const T = $$('#b' + (1 - p) + ' .tok').map(ctr), cs = FXC[f], mid = { x: W / 2, y: H * .44 };
-  if (f === 'orage' && T.length) { for (let i = 0; i < 9; i++) add({ k: 'puff', x: W * i / 8, y: T[0].y - 120 + rn(-20, 20), vx: rn(-.4, .4), r: 70, r1: 130, c: i % 2 ? '#1d2830' : '#33424b', d: 80, al: .75 }); await sleep(240); T.forEach((t, i) => { zap({ x: t.x + rn(-50, 50), y: t.y - 190 }, t, '#8fd0ff', i * 4); light(t.x, t.y, '#bfe4ff', 120, 24); }); await sleep(120); flash('#cfe8ff', 16); T.forEach(t => burst(t.x, t.y, ['#fff', '#8fd0ff'], 12, 7)); shake(10); await sleep(140); }
-  else if (f === 'braise' && T.length) { T.forEach(t => comet({ x: t.x - 120, y: t.y - 250 }, t)); await sleep(320); T.forEach(t => boom(t.x, t.y, .58)); flash('#ff9d4a', 14); shake(12); await sleep(60); }
+  if (f === 'orage' && T.length) { for (let i = 0; i < 9; i++) add({ k: 'puff', x: W * i / 8, y: T[0].y - 120 + rn(-20, 20), vx: rn(-.4, .4), r: 70, r1: 130, c: i % 2 ? '#1d2830' : '#33424b', d: 80, al: .75 }); await sleep(240); touche(); T.forEach((t, i) => { zap({ x: t.x + rn(-50, 50), y: t.y - 190 }, t, '#8fd0ff', i * 4); light(t.x, t.y, '#bfe4ff', 120, 24); }); await sleep(120); flash('#cfe8ff', 16); T.forEach(t => burst(t.x, t.y, ['#fff', '#8fd0ff'], 12, 7)); shake(10); await sleep(140); }
+  else if (f === 'braise' && T.length) { T.forEach(t => comet({ x: t.x - 120, y: t.y - 250 }, t)); await sleep(320); touche(); T.forEach(t => boom(t.x, t.y, .58)); flash('#ff9d4a', 14); shake(12); await sleep(60); }
   else if (f === 'recif') { const M = $$('#b' + p + ' .tok').map(ctr); (M.length ? M : [mid]).forEach(t => petals(t.x, t.y, cs, 12)); await sleep(260); }
   else if (f === 'abysse') { swirl(mid.x, mid.y, cs, 160, 60, 1); await sleep(440); smoke(mid.x, mid.y, '#1c1030', 12, 70, .2, .7); }
   else { swirl(mid.x, mid.y, ['#eafaf2', '#8fcfc4', '#ffe6b0'], 190, 64); await sleep(430); splash(mid.x, mid.y, 2); shake(8); }
@@ -2722,6 +2726,8 @@ const who = p => p ? 'Adversaire' : 'Vous';
 async function playEv(L) {
   for (let i = 0; i < L.length; i++) {
     const e = L[i], nx = L[i + 1], same = nx && nx.t === e.t; const at = e.tg != null ? E(e.tg) : null;
+    if (/^(play|pow|atk|turn|onde)$/.test(e.t)) { const k = e.t === 'play' ? Fleches.pour(e.id) : e.t === 'pow' && e.tg != null ? Fleches.pour(0, e.v.P[e.p].hero) : ''; choc = k && (e.tg != null || e.spell && k !== 'corde') ? { k, tg: e.tg } : null; }
+    else if (choc && (choc.tg == null ? /^(dmg|freeze|heal|die)$/.test(e.t) : e.tg === choc.tg || e.us?.includes(choc.tg))) touche(); // sorts à mise en scène et créatures qui visent en arrivant : au premier effet sur la cible
     switch (e.t) {
       case 'turn': render(e.v); if (e.p === 1 && e.v.T > 4) talk(1, 'prov', .16); if (e.p === 0) { sfx.turn(); await banner('À vous', 0, 650); } else await sleep(250); log.push(`— ${who(e.p)}, manche ${Math.ceil(e.v.T / 2)}`); break;
       case 'draw': render(e.v); sfx.card(); await sleep(same ? 90 : 170); break;
@@ -2731,7 +2737,7 @@ async function playEv(L) {
         render(e.v); if (e.spell) { const f = C[e.id].f || 'n'; if (!await FX2.spell(e.id, from, e.tg != null ? ctr(at) : null, e.p)) { sfx.spell(f); if (e.tg != null) await cast(f, from, ctr(at)); else await castAll(f, e.p); } } break; }
       case 'summon': if (C[e.id].l) await legend(e.id); render(e.v); sfx.unit(C[e.id]); { const c = ctr(E(e.tg)), f = C[e.id].f || 'n'; setTimeout(() => { land(c.x, c.y + 34, C[e.id].l ? 1.7 : C[e.id].c >= 5 ? 1.3 : .9); FX2.summon(C[e.id], c); if (f !== 'n') burst(c.x, c.y + 20, FXC[f], 10, 4, -.04); shake(C[e.id].l ? 13 : C[e.id].c >= 5 ? 7 : 2); }, 190); if (C[e.id].l) { rays(c.x, c.y, '#ffcf5a'); burst(c.x, c.y, ['#ffcf5a', '#fff'], 44, 11); } } await sleep(same ? 110 : 230); break;
       case 'atk': {
-        const a = E(e.a), b = E(e.tg); log.push(`${nm(e.a)} attaque ${nm(e.tg)}`); if (a && b && !calm) { const A = ctr(a), B = ctr(b), dx = (B.x - A.x) * .8, dy = (B.y - A.y) * .8; a.style.zIndex = 20; FX3.bond(a, opt.fast ? 300 : 460); await a.animate([{ transform: 'none' }, { transform: `translate(${-dx * .1}px,${-dy * .12}px) scale(1.14)`, offset: .45, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: `translate(${dx}px,${dy}px) scale(1.1)` }], { duration: opt.fast ? 220 : 330 }).finished; a.animate([{ transform: `translate(${dx}px,${dy}px) scale(1.1)` }, { transform: `translate(${dx}px,${dy}px) scale(1.1)`, offset: .2 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }).onfinish = () => a.style.zIndex = ''; burst(B.x, B.y, ['#fff', '#ffcf5a'], 12, 8); sfx.slash(); const fm = C[find(V, e.a)?.id]; if (fm?.fam) FX2.strike(fm, A, B); else { slash(B.x, B.y, Math.atan2(dy, dx) + 1); slash(B.x, B.y, Math.atan2(dy, dx) + 2.2); } } break; }
+        const a = E(e.a), b = E(e.tg); log.push(`${nm(e.a)} attaque ${nm(e.tg)}`); if (a && b && !calm) { const A = ctr(a), B = ctr(b), dx = (B.x - A.x) * .8, dy = (B.y - A.y) * .8; a.style.zIndex = 20; FX3.bond(a, opt.fast ? 300 : 460); await a.animate([{ transform: 'none' }, { transform: `translate(${-dx * .1}px,${-dy * .12}px) scale(1.14)`, offset: .45, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: `translate(${dx}px,${dy}px) scale(1.1)` }], { duration: opt.fast ? 220 : 330 }).finished; a.animate([{ transform: `translate(${dx}px,${dy}px) scale(1.1)` }, { transform: `translate(${dx}px,${dy}px) scale(1.1)`, offset: .2 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }).onfinish = () => a.style.zIndex = ''; burst(B.x, B.y, ['#fff', '#ffcf5a'], 12, 8); const fm = C[find(V, e.a)?.id]; if (fm) sfx.impact(Fleches.attaque(fm.id), .8); else sfx.slash(); if (fm?.fam) FX2.strike(fm, A, B); else { slash(B.x, B.y, Math.atan2(dy, dx) + 1); slash(B.x, B.y, Math.atan2(dy, dx) + 2.2); } } break; }
       case 'dmg': { sfx.hit(e.n); if (isHero(e.tg)) vie(+e.tg[1], 'coup'); num(at, '-' + e.n); const c = ctr(at); Scene.goutte(c.x, c.y, Math.min(1.6, .4 + e.n * .15)); light(c.x, c.y, '#ff6a3c', 46 + e.n * 9, 14); burst(c.x, c.y, ['#ff7a48', '#ffd9a0'], 8 + e.n * 2, 4 + e.n * .7); if (deep()) { bubbles(c.x, c.y, 5 + e.n * 2, 22); if (e.n >= 3) Scene.shock(c.x, c.y, .22 + e.n * .07); if (e.tg === 'h0' && e.n >= 4) visor(c.x + 30, c.y - H * .16, Math.min(1, .45 + e.n * .07)); } if (e.n >= 5) { punch(c, Math.min(.07, .02 + e.n * .005)); } if (e.n >= 4 || isHero(e.tg)) shake(Math.min(14, 3 + e.n * 1.4)); at?.animate([{ filter: 'brightness(3)' }, { filter: 'none' }], 200); render(e.v); if (isHero(e.tg)) { const p = +e.tg[1], q = e.v.P[p]; if (q.hp > 0 && q.hp <= 7 && !(q.hp + e.n <= 7)) { spoke = 0; talk(p, 'low'); } else if (e.n >= 4) Math.random() < .5 ? talk(p, 'hit') : talk(1 - p, 'big'); } await sleep(same ? 60 : 210); break; }
       case 'retour': { render(e.v); await FX2.revive(ctr(at)); break; }
       case 'fureur': { FX2.fury(at, ctr(at)); await sleep(90); break; }
