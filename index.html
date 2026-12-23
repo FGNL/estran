@@ -7,12 +7,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Estran">
-<meta name="estran-version" content="00566991442d">
+<meta name="estran-version" content="bafaf7b48f17">
 <meta name="theme-color" content="#0b1b1e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="icon" href="icone-180.png">
 <script src="site.js" defer></script>
+<style>/* iOS : une page plus courte que l'écran laisse une bande vide en bas, de la hauteur de la barre d'état (WebKit 301108). Ouverte par son icône, la page fait donc tout l'écran. */
+html.icone{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}@media (orientation:landscape){html.icone{min-height:100lvh}}</style>
+<script>if(navigator.standalone||matchMedia('(display-mode:standalone)').matches){document.documentElement.classList.add('icone');let h=innerHeight,n=0;const t=setInterval(()=>{if(innerHeight!==h){h=innerHeight;dispatchEvent(new Event('resize'))}if(++n>40)clearInterval(t)},150)}/* iOS agrandit la page juste après l'ouverture */</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,500;0,700;0,800;1,500&family=Alegreya:wght@800&family=Almendra:wght@700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head><body>
