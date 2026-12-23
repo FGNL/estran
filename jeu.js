@@ -1061,7 +1061,7 @@ const ART_FILES = new Set([/*+*/"hero_bernard", "hero_varech", "hero_veilleur", 
 const ART_ALT = { petrel: 'thunder', current: 'whirl', voltEel: 'eel', icegolem: 'ice', strike: 'bolt', fish: 'palefish', tentacle: 'kraken', spark: 'bolt', pearl: 'diver' }; // image voisine tant que la vraie manque
 // visuels 3D (v_*, fond transparent) : remplacent l'image du même nom. Les petits (boutons, gemmes…) sont intégrés au style par visuels.py
 const ART3D = { k_casier: 'v_casier', k_casierouvert: 'v_casierouvert' };
-const VIS = ['v_cases', 'v_effets'];
+const VIS = ['v_cases', 'v_effets', 'v_dos'];
 const planche = k => k.replace(/^(f_\w+)_[pl]$/, '$1'); // fonds marins : paysage en haut, portrait couché dessous, dans une seule image (limite de 512 fichiers en ligne)
 const artCache = {}, artFile = k => { k = ART3D[k] || planche(k); return `art/${k}.${k.startsWith('v_') ? 'webp' : 'jpg'}`; }, artURL = k => window.ESTRAN_IMG?.[planche(k)] || artFile(k); // la copie hors ligne porte ses images en elle
 
@@ -2452,8 +2452,8 @@ function render(v) {
   const hand = $('#hand'), old = new Map([...hand.children].map(e => [e.dataset.u, e]));
   for (const c of V.P[0].hand) {
     let e = old.get(String(c.u)); const d = C[c.id], co = cost(V, 0, c);
-    if (!e) { e = document.createElement('div'); e.dataset.u = c.u; e.tabIndex = 0; { const k = $('#k0').getBoundingClientRect(), h = hand.getBoundingClientRect(); e.style.transform = `translate(${k.left - h.left - 30}px,${k.top - h.top - 30}px) rotateY(150deg) scale(.5)`; } hand.append(e); e.offsetWidth; }
-    old.delete(String(c.u)); if (e.dataset.c !== String(co)) { e.dataset.c = co; e.innerHTML = card(c.id, { cost: co }); e.setAttribute('aria-label', `${d.n}, coût ${co}`); }
+    if (!e) { e = document.createElement('div'); e.dataset.u = c.u; e.tabIndex = 0; { const k = $('#k0').getBoundingClientRect(), h = hand.getBoundingClientRect(); e.style.transform = `translate(${k.left - h.left - 30}px,${k.top - h.top - 30}px) scale(.5)`; } hand.append(e); e.offsetWidth; }
+    old.delete(String(c.u)); if (e.dataset.c !== String(co)) { const neuve = !e.dataset.c; e.dataset.c = co; e.innerHTML = card(c.id, { cost: co }); if (neuve) Dos.tire(e); e.setAttribute('aria-label', `${d.n}, coût ${co}`); }
     const gc = R === V ? c : R.P[0].hand.find(x => x.u === c.u), on = mine && !R.pend && !!gc && canPlay(R, 0, gc), t = d.x || '', acc = on && V.P[0].pl && /<b>Accord|carte déjà jouée/.test(t);
     e.className = 'hc' + (on ? ' on' : mine ? ' off' : '') + (on && t.includes(V.tide ? '<b>Flux' : '<b>Reflux') ? ' tideon' : '') + (acc ? ' acc' : '') + (sel?.u === c.u ? ' up' : '') + (gc ? '' : ' att') + (drag?.e === e && drag.moved && !drag.s?.view ? ' drag' : '');
   }
@@ -2694,7 +2694,7 @@ const EMO = () => `<div class="emo">${[['salut', 'Saluer'], ['bravo', 'Félicite
 const emoWire = () => $$('.emo button').forEach(b => { b.onclick = () => { $('#modal').hidden = true; sfx.click(); say(0, b.dataset.e); const g = G; setTimeout(() => { if (G === g && G && !$('#game').hidden && Math.random() < .75) say(1, b.dataset.e === 'salut' ? Arch.V[V.P[1].hero]?.bye ? 'bye' : 'salut' : b.dataset.e === 'prov' ? 'prov' : Math.random() < .5 ? 'bravo' : 'prov'); }, 1500); }; });
 const relHTML = r => r.length ? `<div class="rel">${r.map(k => `<span><b>${RELICS[k][0]}</b> : ${RELICS[k][1]}</span>`).join('')}</div>` : '';
 const swapBox = () => box('Repêcher', '<p>Une fois par tour, pour 1 perle (ou 1 de Réserve), glissez une carte de votre main sur ce bouton : elle passe sous la pioche et vous en tirez une autre.</p>');
-function deckBox(p) { const n = {}; V.P[p].deck.forEach(i => n[i] = (n[i] || 0) + 1); box('Votre pioche', `<p>${V.P[p].deck.length} cartes, ordre inconnu.</p><div class="list">${Object.keys(n).sort((a, b) => C[a].c - C[b].c).map(i => `<div><b>${C[i].c}</b> ${C[i].n}${n[i] > 1 ? ' ×' + n[i] : ''}</div>`).join('')}</div>`); }
+function deckBox(p) { const n = {}; V.P[p].deck.forEach(i => n[i] = (n[i] || 0) + 1); box('Votre pioche', `<p>${V.P[p].deck.length} cartes, ordre inconnu.</p><div class="list">${Object.keys(n).sort((a, b) => C[a].c - C[b].c).map(i => `<div><b>${C[i].c}</b> ${C[i].n}${n[i] > 1 ? ' ×' + n[i] : ''}</div>`).join('')}</div>`, [['Fermer', null, 'pri'], ['Changer le dos', () => Dos.menu(() => { if (G) { show(''); $('#game').hidden = false; render(V); } else home(); })]]); }
 function sondeBox() { const m = box('Sonder', `<p>Prenez une carte. Les autres passent sous la pioche.</p><div class="trio">${G.pend.opts.map((i, k) => `<button data-i="${k}">${card(i)}</button>`).join('')}</div>`, []); m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { m.hidden = true; doAct({ t: 'pick', i: +b.dataset.i }); }); }
 async function credits(back) { // les auteurs des sons et des musiques enregistrés
   await Son.credits(); const L = window.ESTRAN_CREDITS || [], esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -2716,11 +2716,12 @@ async function launch(o) {
   ctx = { mode: o.mode, lvl: o.lvl, foeName: o.foeName || '', setup: o }; G = newGame({ ...o, seed: undefined, first: undefined }); log = []; busy = true; file = []; depart = true; sel = null; aiMulligan(G, 1); const g0 = G, cam = /dive|boss/.test(o.mode) ? null : Entree.prise(); stage(); preload([...(o.d0 || DECKS[o.h0]), ...(o.d1 || DECKS[o.h1])]); if (o.mode === 'dive') { show('<i></i>', 'veil'); await Plongee.intro(o); if (G !== g0) return; } if (o.mode === 'boss') { show('<i></i>', 'veil'); await Archipel.intro(o); if (G !== g0) return; }
   show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); await Entree.va(cam, opt.fast); if (G !== g0) return; } const out = new Set(), H = G.P[0].hand;
   const m = box('Main de départ', `<p>${G.first === 0 ? 'Vous commencez.' : 'Vous jouez en second, avec une carte et 1 perle de Réserve en plus.'} Touchez les cartes à remplacer.</p><div class="trio">${H.map(c => `<button data-u="${c.u}">${card(c.id)}</button>`).join('')}</div>`, [['Garder', async () => { depart = false; mulligan(G, 0, [...out]); const g = G; render(clone(G)); say(1, 0); G.ev = []; begin(G); const ev = G.ev; G.ev = []; await playEv(ev); await suite(g); if (G !== g) return; busy = false; render(clone(G)); save(); next(); }, 'pri']]);
+  m.querySelectorAll('.trio button').forEach((b, i) => Dos.tire(b, 200 + i * 130));
   m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { const u = +b.dataset.u; out.has(u) ? out.delete(u) : out.add(u); b.classList.toggle('sel'); m.querySelector('.btn').textContent = out.size ? `Remplacer ${out.size} carte${out.size > 1 ? 's' : ''}` : 'Garder'; sfx.click(); });
 }
 function resume() { const s = store.get('duel'); if (!s) return home(); G = s.G; ctx = s.ctx; log = s.log || []; busy = true; file = []; depart = true; sel = null; const g = G, cam = /dive|boss/.test(ctx.mode) ? null : Entree.prise(); stage(); show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); Entree.va(cam, opt.fast).then(() => { if (G === g) { depart = false; busy = false; render(clone(G)); next(); } }); } else { depart = false; busy = false; next(); } }
 // Décor et musique du combat en cours
-function stage() { const g = $('#game'); g.className = ''; if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(null); Son.play('plage'); } }
+function stage() { const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(null); Son.play('plage'); } }
 function finish() {
   store.set('duel', null); zoom(); clearAim(); const w = G.win === 0; if (ctx.mode === 'dive') { const q = G.P[0], T = G.T; G = null; busy = false; return Plongee.end(w, q, T, ctx.setup); }
   if (ctx.mode === 'boss') { const T = G.T, left = G.P[0].hp; G = null; busy = false; return Archipel.end(w, ctx.setup, T, left); }
@@ -2737,8 +2738,8 @@ function show(html, cls = '') { if (tipOn && html) { tipOn.e.remove(); tipOn = n
 const on = (id, f) => { $('#' + id).onclick = () => { sfx.click(); f(); }; };
 function home() {
   Scene.set(null); Son.play('accueil'); const st = store.get('stats', { w: 0, n: 0 }), run = store.get('run'), d = store.get('duel'), nw = !st.n && !d && !run && !store.get('phare')?.n;
-  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map((c, i) => `<span style="animation-delay:${-i * .45}s">${c}</span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div><div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? '<button class="btn pri" id="p1">Première partie</button>' : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas ? `<em class="pas">${col.cas}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="rg">Règles</button><button class="btn" id="vo">Volume</button></div></div><div class="pied">${st.n ? `<p>${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="tr">Transférer ma progression</button></div></div>`);
-  if (d) on('re', resume); if (nw) on('p1', () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: 0, first1: 1 })); on('pl', () => Plongee.phare()); on('vo', () => volBox()); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Archipel.map()); on('co', () => Archipel.collection()); on('ru', runHome); on('de', () => decks()); on('rg', () => rules()); on('tr', transfert);
+  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map((c, i) => `<span style="animation-delay:${-i * .45}s">${c}</span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div><div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? '<button class="btn pri" id="p1">Première partie</button>' : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas ? `<em class="pas">${col.cas}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="rg">Règles</button><button class="btn" id="vo">Volume</button></div></div><div class="pied">${st.n ? `<p>${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}<button class="lnk" id="dc">Dos de cartes</button>${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="tr">Transférer ma progression</button></div></div>`);
+  if (d) on('re', resume); if (nw) on('p1', () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: 0, first1: 1 })); on('pl', () => Plongee.phare()); on('vo', () => volBox()); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Archipel.map()); on('co', () => Archipel.collection()); on('ru', runHome); on('de', () => decks()); on('rg', () => rules()); on('tr', transfert); on('dc', () => Dos.menu(home));
 }
 /* Progression : un code à copier d'une adresse du jeu à l'autre. Préfixe E1z = compressé, E1j = simple. */
 const passe = async (b, F) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new F('deflate-raw'))).arrayBuffer());
@@ -2796,12 +2797,12 @@ function decks() {
   const courbe = `<div class="curve" aria-label="Courbe de coût">${cu.map((v, i) => `<i style="height:${v / mx * 100}%">${i + 1}${i === 6 ? '+' : ''}</i>`).join('')}</div>`, etat = bad ? 'Il vous manque des exemplaires de certaines cartes : le deck conseillé est joué à la place.' : plein ? 'Prêt à jouer.' : `Encore ${30 - L.length}. Un deck incomplet n’est pas joué : le deck conseillé le remplace.`;
   const actes = `${L.length < 30 ? '<button class="btn sm pri" data-z="plus">Compléter</button>' : ''}<button class="btn sm" data-z="base">Deck conseillé</button>`;
   const cout = `<div class="seg" id="cs">${[['', 'Toutes'], ['in', 'Dans le deck'], ...[1, 2, 3, 4, 5].map(i => [i, i]), [6, '6+']].map(([v, l]) => `<button data-v="${v}" class="${String(dk.c) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  show(`<div class="wrap deckw"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Mes decks</h2><b class="${plein ? 'bon' : ''}">${L.length}/30</b></div><div class="seg" id="ds">${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${dk.h === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div><div class="duo2"><div class="gauche">${filters(dk, cout, dk.c !== '')}<div class="cards">${pool.slice(dk.p * PAGE(), dk.p * PAGE() + PAGE()).map(d => `<div class="slot ${n[d.id] ? '' : 'out'}" role="button" tabindex="0" data-i="${d.id}" aria-label="Ajouter ${d.n}">${card(d.id)}${n[d.id] ? `<span class="qt">×${n[d.id]}</span>` : ''}</div>`).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(dk.p, P)}</div><aside class="liste"><h3>Votre deck</h3>${courbe}<p>${etat}</p><div class="ligs">${lignes}</div><div class="btns">${actes}</div></aside></div><div class="act tel"><button class="btn pri" id="vd">Voir le deck, ${L.length}/30</button></div></div>`, 'shade'); $('#screen').scrollTop = y;
+  show(`<div class="wrap deckw"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Mes decks</h2><b class="${plein ? 'bon' : ''}">${L.length}/30</b></div><div class="seg" id="ds">${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${dk.h === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div><button class="dosk" id="dd"><i class="dosm"></i><span>${Dos.mien()[1]}<br><em>Changer le dos</em></span></button><div class="duo2"><div class="gauche">${filters(dk, cout, dk.c !== '')}<div class="cards">${pool.slice(dk.p * PAGE(), dk.p * PAGE() + PAGE()).map(d => `<div class="slot ${n[d.id] ? '' : 'out'}" role="button" tabindex="0" data-i="${d.id}" aria-label="Ajouter ${d.n}">${card(d.id)}${n[d.id] ? `<span class="qt">×${n[d.id]}</span>` : ''}</div>`).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(dk.p, P)}</div><aside class="liste"><h3>Votre deck</h3>${courbe}<p>${etat}</p><div class="ligs">${lignes}</div><div class="btns">${actes}</div></aside></div><div class="act tel"><button class="btn pri" id="vd">Voir le deck, ${L.length}/30</button></div></div>`, 'shade'); $('#screen').scrollTop = y;
   const cable = z => { z.querySelectorAll('.lig').forEach(b => { b.onclick = () => { const D = L.slice(); D.splice(D.indexOf(b.dataset.i), 1); set(D); if (z.id === 'modal') voir(); }; });
     z.querySelectorAll('[data-z]').forEach(b => { b.onclick = () => { if (b.dataset.z === 'base') { store.set('deck.' + dk.h, null); sfx.click(); decks(); } else { const D = L.slice(), q = i => D.filter(x => x === i).length; for (const i of [...DECKS[dk.h], ...DECKS[dk.h], ...Object.values(C).filter(d => !d.tok && known(d) && (!d.f || d.f === dk.h)).sort((a, b) => a.c - b.c).map(d => d.id)]) if (D.length < 30 && q(i) < mxOf(C[i])) D.push(i); set(D); } if (z.id === 'modal') voir(); }; }); };
   const voir = () => $('#vd').click(); cable($('.liste'));
   $('#vd').onclick = () => { const h = $('.modl')?.scrollTop || 0, m = box('Votre deck', `<div class="liste modl">${$('.liste').innerHTML.replace('<h3>Votre deck</h3>', '')}</div>`, [['Fermer', null, 'pri']]); cable(m); };
-  on('bk', home); $$('#ds button').forEach(b => b.onclick = () => { dk.h = b.dataset.v; dk.p = 0; decks(); }); $$('#cs button').forEach(b => b.onclick = () => { const v = b.dataset.v; dk.c = v === '' || v === 'in' ? v : +v; dk.p = 0; decks(); }); filterWire(dk, decks);
+  on('bk', home); on('dd', () => Dos.menu(decks)); $$('#ds button').forEach(b => b.onclick = () => { dk.h = b.dataset.v; dk.p = 0; decks(); }); $$('#cs button').forEach(b => b.onclick = () => { const v = b.dataset.v; dk.c = v === '' || v === 'in' ? v : +v; dk.p = 0; decks(); }); filterWire(dk, decks);
   $$('.slot').forEach(b => { b.onclick = () => { const i = b.dataset.i; if (L.length >= 30) return void banner('Deck complet', 0, 500); if ((n[i] || 0) >= mxOf(C[i])) return void banner('Déjà au maximum', 0, 500); set([...L, i]); }; b.onkeydown = e => { if (e.key === 'Enter') b.click(); }; });
 }
 /* filtres et pages, communs aux decks et à la collection */
@@ -2828,7 +2829,7 @@ async function grab(k) { // l'image d'origine, sinon une copie redessinée si la
 }
 async function buildOffline(step) {
   if (!window.ESTRAN_PACK) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'hors-ligne.js'; s.onload = ok; s.onerror = () => no(Error('pack')); document.head.append(s); });
-  const K = [...new Set([...ART0, ...DECOR].map(planche)), ...VIS, 'back', 'wood', 'parchment'], img = {}; let n = 0; await Promise.all(Array.from({ length: 6 }, async () => { for (let k; (k = K[n++]);) { try { img[k] = await grab(k); } catch {} step(Math.min(n, K.length) / K.length); } }));
+  const K = [...new Set([...ART0, ...DECOR].map(planche)), ...VIS, 'wood', 'parchment'], img = {}; let n = 0; await Promise.all(Array.from({ length: 6 }, async () => { for (let k; (k = K[n++]);) { try { img[k] = await grab(k); } catch {} step(Math.min(n, K.length) / K.length); } }));
   const son = await Son.pack();
   const p = window.ESTRAN_PACK, css = p.css.replace(/url\(art\/(\w+)\.(?:jpg|webp)\)/g, (m, k) => `url(${img[k] || 'data:,'})`), tag = (t, x) => `<${t}>${x}</${t}>`;
   return new Blob([p.head, tag('style', css), '</head><body>', p.body, tag('script', 'window.ESTRAN_IMG=' + JSON.stringify(img)), ...Object.keys(son).map(k => tag('script', `window.${k}=${JSON.stringify(son[k])}`)), ...p.js.map(x => tag('script', x)), '</body></html>'], { type: 'text/html' });
@@ -2849,6 +2850,54 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => ({ duel: !!G })); hot?.rea
 window.UI = { vibre, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
 window.__estran = { get G() { return G; }, get busy() { return busy; }, launch, doAct, think, sync: () => render(clone(G)) };
 }
+
+;
+// ESTRAN, dos de cartes : choix du joueur, dos des adversaires, cartes qui se retournent en arrivant. Une seule planche, art/v_dos.webp, 4 par rangée.
+const Dos = (() => {
+  const { $, $$, store, opt, show, on, sfx, calm } = UI;
+  // l'ordre est celui de la planche ; l'identifiant est gardé dans les réglages (opt.dos), donc repris par le transfert de progression
+  const L = [
+    ['vague', 'La Grande Vague', 'Bois, émail et nacre. Le dos d’origine.'],
+    ['phare', 'Le Phare', 'Il veille encore, même éteint.'],
+    ['kraken', 'Le Kraken', 'Ne le regardez pas trop longtemps.'],
+    ['meduse', 'La Méduse', 'Du verre soufflé par les grands fonds.'],
+    ['rose', 'La Rose des vents', 'Pour ceux qui savent où ils vont.'],
+    ['corail', 'Le Récif', 'Taillé dans du corail tombé tout seul.'],
+    ['perle', 'La Perle', 'La Réserve porte chance, dit-on.'],
+    ['marmotte', 'Le Capitaine Marmotte', 'Elle a le pied marin, et le poil sec.'],
+    ['baleine', 'La Baleine de lune', 'Elle ne remonte que les nuits claires.'],
+    ['banquise', 'Le Narval de glace', 'Froid au toucher, même en été.'],
+    ['braise', 'La Tortue de braise', 'À ne pas poser sur une nappe.'],
+    ['orage', 'La Raie d’orage', 'Vos cheveux se dressent un peu.'],
+  ];
+  const rang = id => Math.max(0, L.findIndex(d => d[0] === id)), pos = i => `${(i % 4) * 100 / 3}% ${(i / 4 | 0) * 50}%`;
+  const FOE = { recif: 'corail', braise: 'braise', abysse: 'kraken', orage: 'orage', banquise: 'banquise', boreal: 'banquise', divas: 'perle', vulcaine: 'braise', generaloursin: 'corail', cendrelune: 'baleine', minuit: 'meduse', coquillevide: 'perle', leviathan: 'kraken' };
+  const mien = () => L[rang(opt.dos)];
+  const pose = () => document.documentElement.style.setProperty('--dos', pos(rang(opt.dos)));
+  // le dos de l'adversaire dépend de lui, toujours le même
+  function adverse(h) { let n = 0; for (const c of h) n = n * 31 + c.charCodeAt(0) >>> 0; const p = pos(FOE[h] ? rang(FOE[h]) : 1 + n % (L.length - 1)); for (const e of ['#backs', '#k1']) $(e).style.setProperty('--dos', p); }
+  // une carte arrive de dos puis se retourne ; e contient la carte
+  function tire(e, delai = 0) {
+    const c = e.querySelector('.card'); if (calm || !c) return; const d = document.createElement('span'), P = 'perspective(800px) ', o = { duration: opt.fast ? 260 : 460, delay: delai, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'backwards' };
+    d.className = 'dos'; d.setAttribute('aria-hidden', 'true'); d.style.pointerEvents = 'none'; c.style.backfaceVisibility = c.style.webkitBackfaceVisibility = 'hidden'; e.append(d);
+    c.animate([{ transform: P + 'rotateY(-180deg)' }, { transform: P + 'rotateY(0deg)' }], o); const a = d.animate([{ transform: P + 'rotateY(0deg)' }, { transform: P + 'rotateY(180deg)' }], { ...o, fill: 'both' });
+    a.onfinish = a.oncancel = () => { d.remove(); c.style.backfaceVisibility = c.style.webkitBackfaceVisibility = ''; };
+  }
+  function menu(retour) {
+    const [id, n, t] = mien();
+    show(`<div class="wrap dosw"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Dos de cartes</h2></div><div class="dosg"><div class="dosp"><div class="dosb" id="dg"><span class="dos"></span></div><div role="status"><h3 id="dn">${n}</h3><p id="dt">${t}</p></div></div>
+      <div class="dosl" role="radiogroup" aria-label="Dos de cartes">${L.map(([k, n], i) => `<button class="dosc" role="radio" aria-checked="${k === id}" data-k="${k}" style="--dos:${pos(i)}"><span class="dosb"><span class="dos"></span></span><b>${n}</b></button>`).join('')}</div></div></div>`, 'shade');
+    on('bk', retour);
+    $$('.dosc').forEach(b => { b.onclick = () => {
+      if (b.dataset.k === mien()[0]) return; opt.dos = b.dataset.k; store.set('opt', opt); sfx.card(); const g = $('#dg .dos'), [, n, t] = mien();
+      $$('.dosc').forEach(x => x.setAttribute('aria-checked', x === b)); $('#dn').textContent = n; $('#dt').textContent = t;
+      if (calm) return pose(); g.getAnimations().forEach(a => a.cancel()); const P = 'perspective(900px) ', v = g.style; v.setProperty('--dos', getComputedStyle(document.documentElement).getPropertyValue('--dos')); pose();
+      g.animate([{ transform: P + 'rotateY(0deg)' }, { transform: P + 'rotateY(89deg)' }], { duration: 150, easing: 'ease-in' }).onfinish = () => { v.removeProperty('--dos'); g.animate([{ transform: P + 'rotateY(-89deg) scale(1.04)' }, { transform: P + 'rotateY(0deg)' }], { duration: 260, easing: 'cubic-bezier(.2,1.2,.4,1)' }); };
+      b.querySelector('.dos').animate([{ transform: 'none' }, { transform: 'scale(1.09)' }, { transform: 'none' }], 300);
+    }; });
+  }
+  pose(); return { menu, tire, adverse, mien, L };
+})();
 
 ;
 // ESTRAN : images détourées (algue, méduse, sable, tentacule) intégrées au code, car un artifact est limité à 512 fichiers. Originaux : estran-visuels/originaux/anim-*.png
