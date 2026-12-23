@@ -1284,6 +1284,41 @@ void main(){float k=float(gl_VertexID),L=mix(.8,2.1,h1(k+.5)),c=floor(T/L+h1(k))
 };
 
 ;
+// ESTRAN, allure : la finesse des images s'adapte à l'appareil. 0 : tout, 1 : léger, 2 : très léger (anciennes tablettes).
+// En automatique, le jeu part de la finesse retenue la dernière fois et l'allège si les images traînent vraiment, sans se laisser tromper par
+// le mode économie d'énergie, qui plafonne l'affichage à 30 images par seconde sur un appareil rapide. Paramètres > Image permet de forcer.
+const Allure = (() => {
+  const JOURS = 4, CLE = 'estran.allure', lis = () => { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch { return {}; } }, ecris = o => { try { localStorage.setItem(CLE, JSON.stringify(o)); } catch {} };
+  const R = { // finesse de départ et plancher, par niveau
+    mer: [1, .74, .54], merMin: [.6, .42, .34], pasMer: [30, 40, 46], carte: [950000, 430000, 250000], fx: [2, 1.25, 1], scene: [2, 1, .62], sceneMin: [1, .62, .42], casier: [1, .62, .45], casierMin: [.5, .36, .3], relief: [2, 0, 0], faune: [1.5, 1, .75], vignettes: [24, 12, 8],
+  };
+  let n = 0, auto = true, S = [], cout = 0, plafond = false, prets = [];
+  { const s = lis(); if (s.n > 0) { n = Math.min(2, s.n); if (Date.now() - (s.t || 0) > JOURS * 864e5) ecris({ n: --n, t: Date.now() }); } } // de temps en temps, on retente un cran plus fin
+  const pose = () => { document.documentElement.classList.toggle('leger', n > 0); document.documentElement.classList.toggle('leger2', n > 1); }; pose();
+  const change = v => { n = v; S = []; pose(); for (const f of prets) f(n); };
+
+  // Étalon : combien de temps la puce graphique met-elle à remplir une petite image chargée de calculs ? Quelques dizaines de millisecondes, à la demande.
+  function etalon() {
+    if (cout) return cout; try {
+      const c = document.createElement('canvas'), N = 384; c.width = c.height = N; const g = c.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' }), p = g.createProgram();
+      for (const [t, s] of [[g.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'], [g.FRAGMENT_SHADER, 'precision highp float;uniform float u;void main(){vec2 p=gl_FragCoord.xy*.013+u;float s=0.;for(int i=0;i<48;i++){p=fract(p*vec2(1.234,1.456)+.17);p+=dot(p,p+4.32);s+=fract(p.x*p.y);}gl_FragColor=vec4(fract(s));}']]) { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); g.attachShader(p, o); }
+      g.linkProgram(p); g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.viewport(0, 0, N, N);
+      const u = g.getUniformLocation(p, 'u'), px = new Uint8Array(4), tour = k => { const t = performance.now(); for (let i = 0; i < k; i++) { g.uniform1f(u, i * .37); g.drawArrays(g.TRIANGLES, 0, 3); } g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t; };
+      tour(1); let k = 4, t = tour(k); while (t < 12 && k < 256) { k *= 2; t = tour(k); } if (t < 60) t = Math.min(t, tour(k), tour(k)); cout = Math.max(.01, t / k * 1e6 / (N * N)); g.getExtension('WEBGL_lose_context')?.loseContext(); // en ms par million de points
+    } catch { cout = 99; } return cout;
+  }
+  // une durée d'image, donnée par la boucle du jeu ; rend vrai quand la finesse vient de baisser
+  function image(ms) {
+    if (!auto || ms > 200 || n > 1 && S.length > 400) return false; S.push(ms); if (S.length < 90) return false; const L = S; S = []; const moy = L.reduce((a, b) => a + b, 0) / L.length; if (moy < 23 || n > 1) return false;
+    if (plafond || L.filter(x => x > 30 && x < 37).length > L.length * .93 && etalon() < SEUIL) { plafond = true; if (moy < 36) return false; } // bridé à 30, pas à la peine
+    change(n + 1); ecris({ n, t: Date.now() }); return true;
+  }
+  const SEUIL = .25; // iPhone 14 : 0,1 ; iPad lent : 0,4
+  function regle(v) { const av = auto; auto = !v; plafond = false; if (v) change(v === 1 ? 0 : 2); else if (!av) change(Math.min(2, lis().n || 0)); } // réglage du joueur : 0 automatique, 1 belle, 2 légère
+  return { image, etalon, regle, quand: f => prets.push(f), v: k => R[k][n], get bride() { return plafond; }, get n() { return n; }, get auto() { return auto; }, get cout() { return cout; } };
+})();
+
+;
 // ESTRAN : décor animé (WebGL). La peinture sert de texture ; l'eau, l'écume, la lumière et la marée sont calculées.
 const Scene = (() => {
   const FS = `precision highp float;
@@ -1401,11 +1436,11 @@ void main(){
     const o = innerWidth < innerHeight ? '_p' : '_l', k = (spot?.isle ? 'i' + spot.isle : spot?.ph ? 'ph0' : spot ? 'z' + (spot.z || 1) : home ? 'home' : 'bg_low') + o; if (k === fixe) return; fixe = k; cv.style.visibility = 'hidden'; document.body.style.background = `#0b2a30 url(${artURL(k)}) center/cover no-repeat fixed`;
   }
   function load(k) { // charge une peinture une seule fois
-    if (tx[k] || !DECOR.has(k)) return tx[k]; const e = tx[k] = { ok: 0 }, im = new Image(); im.onerror = () => { rates[k] = (rates[k] || 0) + 1; setTimeout(() => { if (tx[k] === e) tx[k] = null; }, Math.min(60000, 1000 * 3 ** rates[k])); }; im.onload = () => { if (!gl) return; const src = k.startsWith('f_') ? decoupe(im, k.endsWith('_p')) : im; e.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, e.t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); e.r = src.width / src.height; e.ok = 1; }; im.src = artURL(k); return e;
+    if (tx[k] || !DECOR.has(k)) { if (tx[k]) tx[k].vu = performance.now(); return tx[k]; } if (Allure.n) for (const q in tx) { const o = tx[q]; if (o?.ok && o !== was && performance.now() - o.vu > 15000) { gl.deleteTexture(o.t); tx[q] = null; } } /* mémoire comptée : les lieux quittés s'en vont */ const e = tx[k] = { ok: 0, vu: performance.now() }, im = new Image(); im.onerror = () => { rates[k] = (rates[k] || 0) + 1; setTimeout(() => { if (tx[k] === e) tx[k] = null; }, Math.min(60000, 1000 * 3 ** rates[k])); }; im.onload = () => { if (!gl) return; const src = k.startsWith('f_') ? decoupe(im, k.endsWith('_p')) : im; e.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, e.t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); e.r = src.width / src.height; e.ok = 1; }; im.src = artURL(k); return e;
   }
   const sous = () => !!spot && !spot.isle && !spot.ph; // sous l'eau, derrière un voile : un peu moins fin
   function taille(W, H, dpr, bord) { // la plage du duel coûte moins cher à calculer : elle est rendue plus fine
-    const k = bord ? Math.min(Math.max(.6, Math.min(1.3, dpr * .65) * fin), 1500 / Math.max(W, H)) : Math.min(1.1, Math.max(.6, Math.min(1.1, dpr * .6) * fin), 1300 / Math.max(W, H)) * (flou ? .8 : 1); return [W * k | 0, H * k | 0];
+    const f = fin * Allure.v('mer'), bas = Allure.v('merMin'), k = bord ? Math.min(Math.max(bas, Math.min(1.3, dpr * .65) * f), 1500 / Math.max(W, H)) : Math.min(1.1, Math.max(bas, Math.min(1.1, dpr * .6) * f), 1300 / Math.max(W, H)) * (flou ? .8 : 1); return [W * k | 0, H * k | 0];
   }
   let flou = false, repos = 0;
   function size(W, H, dpr, bord) {
@@ -1588,18 +1623,21 @@ void main(){
 }`;
   const N = 640, COL = { recif: [1, .82, .58], braise: [1, .6, .28], abysse: [.78, .62, 1], orage: [.62, .84, 1], n: [1, .84, .56] }, SEL = '.tok .pic,#zoom .pic,.crew .pic,.hero .pic,.cap .pic,.cine .pic,.trio .card .pic';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, tex = new Map(), list = new Map(), ptr = { x: .5, y: .3, on: false, el: null };
-  let gl, cv, U = {}, scanT = 0, turn = 0, slow = 16, level = 2, prev = 0, gy = null, neuve = 0, px = 0, py = 0, rang = 0, copies = [];
+  let gl, cv, U = {}, scanT = 0, turn = 0, slow = 16, level = Allure.v('relief'), tour = 0, prev = 0, gy = null, neuve = 0, px = 0, py = 0, rang = 0, copies = [];
   const verse = () => { for (const [o, x, y, w, h] of copies) o.x.drawImage(cv, x, N - y - h, w, h, 0, 0, w, h); copies = []; px = py = rang = 0; }; // toutes les vignettes partagent une planche, recopiée en une fois
-  function init() {
-    if (still) return; cv = document.createElement('canvas'); cv.width = cv.height = N;
+  let pertes = 0; function bati() { // refait à neuf si l'appareil reprend la carte graphique
+    cv = document.createElement('canvas'); cv.width = cv.height = N;
     try {
-      gl = cv.getContext('webgl', { antialias: false, alpha: false }); if (!gl) return;
+      gl = cv.getContext('webgl', { antialias: false, alpha: false }); if (!gl) return false;
       const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(pr, o); }, pr = gl.createProgram();
       sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}'); sh(gl.FRAGMENT_SHADER, FS); gl.bindAttribLocation(pr, 0, 'a'); gl.linkProgram(pr); gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       for (const k of ['K', 'cad', 'tilt', 'L', 'T', 'Z', 'foil', 'seed', 'C', 'nO', 'eau', 'O1', 'O2', 'O3', 'fum', 'lue', 'ond']) U[k] = gl.getUniformLocation(pr, k);
-    } catch (e) { console.warn('relief', e.message); gl = null; return; }
-    cv.addEventListener('webglcontextlost', off);
+    } catch (e) { console.warn('relief', e.message); gl = null; return false; }
+    const moi = cv; cv.addEventListener('webglcontextlost', () => { if (moi !== cv) return; off(); tex.clear(); copies = []; if (++pertes < 4) setTimeout(function re() { if (document.hidden) setTimeout(re, 2000); else bati(); }, 3000); }); return true;
+  }
+  function init() {
+    if (still) return; if (!bati()) return;
     const mv = e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; };
     addEventListener('pointermove', mv, { passive: true }); addEventListener('pointerdown', mv, { passive: true });
     for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerType !== 'mouse') ptr.on = false; });
@@ -1611,7 +1649,7 @@ void main(){
     if (!im.lu) { im.lu = 1; im.decode().then(() => { im.lu = 2; }, () => { im.lu = 2; }); } if (im.lu < 2 || neuve) return null; neuve = 1; // décodée à côté, puis une seule nouvelle par image
     const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(im, 0, 0, 512, 512); t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE);
-    tex.set(k, t); if (tex.size > 24) { const [a, b] = tex.entries().next().value; gl.deleteTexture(b); tex.delete(a); } return t;
+    tex.set(k, t); if (tex.size > Allure.v('vignettes')) { const [a, b] = tex.entries().next().value; gl.deleteTexture(b); tex.delete(a); } return t;
   }
   function vue(p, t, o) { if (t - (o.vt || 0) > 300) { o.vt = t; const r = p.getBoundingClientRect(); o.vu = r.bottom > -40 && r.top < innerHeight + 40 && r.right > -40 && r.left < innerWidth + 40; } return o.vu; } // hors de l'écran : rien à calculer
   function scan() {
@@ -1623,7 +1661,7 @@ void main(){
     }
   }
   function one(p, o, t) {
-    const w0 = p.clientWidth, h0 = p.clientHeight; if (!w0 || !h0) return; const q = Math.min(devicePixelRatio || 1, o.big ? 2 : 1.6, N / w0, N / h0), w = Math.round(w0 * q), h = Math.round(h0 * q);
+    const w0 = p.clientWidth, h0 = p.clientHeight; if (!w0 || !h0) return; const q = Math.min(devicePixelRatio || 1, [o.big ? 2 : 1.6, o.big ? 1.5 : 1, 1][Allure.n], N / w0, N / h0), w = Math.round(w0 * q), h = Math.round(h0 * q);
     const tx = texture(o.im); if (!tx) return; if (o.c.width !== w || o.c.height !== h) { o.c.width = w; o.c.height = h; }
     if (px + w > N) { px = 0; py += rang; rang = 0; } if (py + h > N) verse();
     const s = t / 1000, lit = ptr.el === o.box || o.big && ptr.on; let a = Math.sin(s * .8 + o.seed) * .5, b = Math.cos(s * .63 + o.seed) * .38;
@@ -1641,10 +1679,12 @@ void main(){
     if (e) { const r = e.getBoundingClientRect(); lean(e)(Math.max(-1, Math.min(1, (ptr.x - r.left) / r.width * 2 - 1)), Math.max(-1, Math.min(1, (ptr.y - r.top) / r.height * 2 - 1))); }
     const z = document.querySelector('#zoom:not([hidden]) .card'); if (z) { const o = list.get(z.querySelector('.pic')), s = t / 1000; lean(z)(o ? o.tx : Math.sin(s * .8) * .5, o ? o.ty : Math.cos(s * .6) * .4); z.classList.add('tilt'); }
   }
+  const allege = () => { if (!level) for (const [p, o] of list) if (o.tok) { o.c.remove(); p.classList.remove('rl'); list.delete(p); } }; // plus de relief sur les jetons
+  Allure.quand(() => { level = Allure.v('relief'); allege(); });
   function tick(t, cache) { // cache : une fenêtre couvre le jeu, seules ses images vivent
-    if (still) return; const dt = Math.min(200, t - prev); prev = t; if (dt < 190) slow += (dt - slow) * .03; if (slow > 44 && level) { level--; slow = 20; if (!level) for (const [p, o] of list) if (o.tok) { o.c.remove(); p.classList.remove('rl'); list.delete(p); } }
-    if (t - scanT > 220) { scanT = t; scan(); } hover(t); if (!gl) return;
-    neuve = 0; try { const L = [...list].filter(([p, o]) => p.isConnected && (level || !o.tok) && (!cache || p.closest('#modal,#zoom,.cine')) && vue(p, t, o)), B = L.filter(([p, o]) => o.big || o.anime || o.box === ptr.el), R = L.filter(x => !B.includes(x)); for (const x of B) one(...x, t); const n = Math.min(R.length, level > 1 ? 4 : 2); for (let i = 0; i < n; i++) one(...R[(turn + i) % R.length], t); turn += n; verse(); }
+    if (still) return; const dt = Math.min(200, t - prev); prev = t; if (dt < 190) slow += (dt - slow) * .03; if (slow > 44 && level) { level--; slow = 20; allege(); }
+    if (t - scanT > 220) { scanT = t; scan(); } hover(t); if (!gl || Allure.n && tour++ % 2) return; // appareil modeste : une fois sur deux
+    neuve = 0; try { const L = [...list].filter(([p, o]) => p.isConnected && (level || !o.tok) && (!cache || p.closest('#modal,#zoom,.cine')) && vue(p, t, o)), B = L.filter(([p, o]) => o.big || o.anime || o.box === ptr.el), R = L.filter(x => !B.includes(x)); if (Allure.n > 1 && B.length > 1) one(...B[(tour >> 1) % B.length], t); else for (const x of B) one(...x, t); const n = Math.min(R.length, level > 1 ? 4 : 2); for (let i = 0; i < n; i++) one(...R[(turn + i) % R.length], t); turn += n; verse(); }
     catch (e) { console.warn('relief', e.message); off(); } // image non lisible par WebGL : on garde l'illustration simple
   }
   init(); return { tick, scan, get on() { return !!gl; }, get level() { return level; }, get count() { return list.size; } };
@@ -2635,8 +2675,8 @@ Son.vol(opt.vm, opt.vs, opt.va);
 Son.silencieux(opt.sil); for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, audio, { capture: true, passive: true });
 
 /* ---------- décor : la plage et la marée ---------- */
-const sea = $('#sea'), glOn = Scene.init(sea), sc = glOn ? null : sea.getContext('2d'), fx = $('#fx'), fc = fx.getContext('2d'); let W, H, dpr;
-function size() { W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1); if (glOn) Scene.size(W, H, dpr); else { sea.width = W; sea.height = H; } fx.width = W * dpr; fx.height = H * dpr; if (V && !$('#game').hidden) layHand(); drawSea(performance.now()); }
+const sea = $('#sea'), glOn = (Allure.regle(opt.img || 0), Scene.init(sea)), sc = glOn ? null : sea.getContext('2d'), fx = $('#fx'), fc = fx.getContext('2d'); let W, H, dpr;
+function size() { W = innerWidth; H = innerHeight; dpr = Math.min(Allure.v('fx'), devicePixelRatio || 1); if (glOn) Scene.size(W, H, Math.min(2, devicePixelRatio || 1)); else { sea.width = W; sea.height = H; } fx.width = W * dpr; fx.height = H * dpr; if (V && !$('#game').hidden) layHand(); drawSea(performance.now()); }
 function shore(y, amp, t, k) { sc.beginPath(); for (let x = -10; x <= W + 10; x += 14) { const v = y + Math.sin(x * .011 + k) * amp + Math.sin(x * .027 + k * 2 + t * .0009) * amp * .42 + Math.sin(t * .0012 + k) * 5; x < 0 ? sc.moveTo(x, v) : sc.lineTo(x, v); } }
 function drawSea(t) {
   const goal = V && !$('#game').hidden ? V.tide : .35; tideA += (goal - tideA) * (glOn ? .028 : .035);
@@ -2687,9 +2727,10 @@ let slow = 16, eased = 4000, defile = -1e9, voile = 0;
 addEventListener('scroll', e => { if (e.target.id === 'screen') defile = performance.now(); }, { capture: true, passive: true });
 // Le décor se fige sous une fenêtre presque opaque et pendant un défilement de menu ; sous l'eau, dans les menus, 20 images par seconde suffisent.
 function fige(t) { if ($('#modal').hidden && !$('#fin,#lgd')) voile = 0; else voile ||= t; return voile && t - voile > 400 || $('#game').hidden && t - defile < 130; }
+Allure.quand(() => size()); // la finesse vient de changer
 function frame(t) {
-  if (t - seaT > 30 && !calm && !document.hidden) { seaT = t; const f = fige(t); if (!f && (t - merT > 45 || !$('#game').hidden || !Scene.spot?.z)) { merT = t; drawSea(t); } if (t - defile > 130) Relief.tick(t, voile && f); if (t - ambT > 170) { ambT = t; ambient(); } }
-  if (t - last < 200) { slow += (t - last - slow) * .02; if (slow > 27 && t - eased > 5000 && glOn && Scene.ease()) { eased = t; size(); } } const dt = Math.min(40, t - last) / 16.7; last = t;
+  if (t - seaT > Allure.v('pasMer') && !calm && !document.hidden) { seaT = t; const f = fige(t); if (!f && (t - merT > 45 || !$('#game').hidden || !Scene.spot?.z)) { merT = t; drawSea(t); } if (t - defile > 130) Relief.tick(t, voile && f); if (t - ambT > 170) { ambT = t; ambient(); } }
+  if (t - last < 200) { slow += (t - last - slow) * .02; if (t > 4000 && Allure.image(t - last)) { slow = 16; eased = t; } if (slow > 27 && !Allure.bride && t - eased > 5000 && glOn && Scene.ease()) { eased = t; size(); } } const dt = Math.min(40, t - last) / 16.7; last = t;
   if (P.length || fx.dirty) {
     fc.setTransform(dpr, 0, 0, dpr, 0, 0); fc.globalCompositeOperation = 'source-over'; fc.clearRect(0, 0, W, H); fx.dirty = P.length; const L = P; P = [];
     for (const p of L) { if (p.w > 0) { p.w -= dt; P.push(p); continue; } if ((p.l -= dt / p.d) <= 0) continue; if (p.fn) { fc.globalAlpha = 1; fc.save(); p.fn(1 - p.l); fc.restore(); } else drawP(p, dt); P.push(p); }
@@ -3164,12 +3205,12 @@ const volBox = back => glisse(box('Volume', reglettes(), [['Terminé', back || n
 function params() { // réglages de l'accueil
   Son.silencieux(opt.sil);
   const tg = (k, l) => [`${l} : ${opt[k] ? 'oui' : 'non'}`, () => { opt[k] ^= 1; store.set('opt', opt); params(); }];
-  const m = box('Paramètres', reglettes(), [['Dos de cartes', () => Dos.menu(home)], tg('fast', 'Vitesse rapide'), ...(navigator.vibrate || inter ? [tg('vib', 'Vibrations')] : []), ...(navigator.audioSession ? [tg('sil', 'Son en silencieux')] : []), ['Transférer', transfert], ['Crédits', () => credits(params)], ['Réinitialiser le jeu', razBox, 'rz'], ['Terminé', null, 'pri fin']]);
+  const m = box('Paramètres', reglettes(), [['Dos de cartes', () => Dos.menu(home)], tg('fast', 'Vitesse rapide'), [`Image : ${['automatique', 'belle', 'légère'][opt.img || 0]}`, () => { opt.img = ((opt.img || 0) + 1) % 3; store.set('opt', opt); Allure.regle(opt.img); params(); }], ...(navigator.vibrate || inter ? [tg('vib', 'Vibrations')] : []), ...(navigator.audioSession ? [tg('sil', 'Son en silencieux')] : []), ['Transférer', transfert], ['Crédits', () => credits(params)], ['Réinitialiser le jeu', razBox, 'rz'], ['Terminé', null, 'pri fin']]);
   glisse(m); m.firstChild.classList.add('param');
 }
 const razBox = () => box('Réinitialiser le jeu ?', '<p>Tout repart du tout début : votre collection, vos decks, vos casiers, vos victoires et vos parties en cours seront effacés de cet appareil.</p><p>Seuls le volume et les vibrations sont gardés.</p>', [['Garder ma partie', params, 'pri'], ['Continuer', () => box('Tout effacer ?', '<p><b>C’est définitif.</b> Une progression effacée ne peut pas être récupérée.</p>', [['Tout effacer', raz, 'rz'], ['Annuler', params, 'pri']])]]);
 function raz() {
-  G = null; const garde = Object.fromEntries(['vm', 'vs', 'va', 'vib', 'sil', 'snd', 'mus', 'calme'].filter(k => opt[k] != null).map(k => [k, opt[k]]));
+  G = null; const garde = Object.fromEntries(['vm', 'vs', 'va', 'vib', 'sil', 'snd', 'mus', 'calme', 'img'].filter(k => opt[k] != null).map(k => [k, opt[k]]));
   try { Object.keys(localStorage).filter(k => k.startsWith('estran.')).forEach(k => localStorage.removeItem(k)); } catch {} store.set('opt', garde); location.reload();
 }
 function glisse(m) {
@@ -3194,7 +3235,7 @@ async function launch(o) {
 }
 function resume(s = store.get('duel')) { if (!s) return home(); G = s.G; ctx = s.ctx; log = s.log || []; busy = true; file = []; depart = true; sel = null; const g = G, cam = /dive|boss/.test(ctx.mode) ? null : Entree.prise(); stage(); show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); Entree.va(cam, opt.fast).then(() => { if (G === g) { depart = false; busy = false; render(clone(G)); next(); } }); } else { depart = false; busy = false; render(clone(G)); next(); } }
 // Décor et musique du combat en cours
-function stage() { { const g = G; setTimeout(() => G === g && (Fin.chauffe([G.P[0].hero, G.P[1].hero]), Legendes.chauffe(G.P.flatMap(q => [...q.hand.map(c => c.id), ...q.deck]))), 6000); } const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
+function stage() { Coffre.libere(); { const g = G; setTimeout(() => G === g && Fin.chauffe([G.P[0].hero, G.P[1].hero]), 500); setTimeout(() => G === g && (Legendes.chauffe(G.P.flatMap(q => [...q.hand.map(c => c.id), ...q.deck]))), 6000); } const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
 function finish() {
   $('#game').classList.add(...(G.win === 2 ? ['coule0', 'coule1'] : ['coule' + (1 - G.win)])); // le vaincu ne revient pas derrière le résultat, même après un abandon
   if (ctx.mode === 'lecon') { const w = G.win === 0; G = null; busy = false; zoom(); clearAim(); return Tuto.fin(w); }
@@ -3213,7 +3254,7 @@ function show(html, cls = '') { if (html && window.UI && typeof Tuto === 'object
 const on = (id, f) => { $('#' + id).onclick = () => { sfx.click(); f(); }; };
 function home() {
   if (typeof CarnetUI === 'undefined') return void setTimeout(home, 30); // scripts séparés : la suite n'est pas encore chargée
-  Scene.set(null); Son.play('accueil'); const st = store.get('stats', { w: 0, n: 0 }), run = store.get('run'), d = store.get('duel'), nw = !st.n && !d && !run && !store.get('phare')?.n;
+  setTimeout(() => col.cas && !calm && !Allure.n && $('.home') && Coffre.prepare(), 5000); Scene.set(null); Son.play('accueil'); const st = store.get('stats', { w: 0, n: 0 }), run = store.get('run'), d = store.get('duel'), nw = !st.n && !d && !run && !store.get('phare')?.n;
   show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map(c => `<span${c === 'a' ? ' class="compas"' : ''}></span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div>${CarnetUI.accueil()}<div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas || col.or ? `<em class="pas">${col.cas + (col.or || 0)}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="df">Défis</button><button class="btn" id="vo">Paramètres</button></div></div><div class="pied">${st.n ? `<p>${CarnetUI.titre()}${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="rg">Règles</button></div></div>`);
   if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('pl', () => Tuto.porte('plongee', () => Plongee.phare())); on('vo', params); on('cb', () => Tuto.porte('carnet', () => CarnetUI.ecran())); on('df', () => (Tuto.porte || ((_, f) => f()))('defis', () => DefisUI.ecran())); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Tuto.porte('archipel', () => Archipel.map())); on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('ru', () => Tuto.porte('traversee', runHome)); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules());
 }
@@ -3325,7 +3366,7 @@ addEventListener('resize', size); size(); requestAnimationFrame(frame); setTimeo
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ duel: !!G })); hot?.ready?.(d => { if (d?.duel && store.get('duel')) resume(); });
 window.UI = { dkNet: () => { dk = { h: 'recif', c: '', r: '', q: '', p: 0 }; },
   bac: { ouvre() { store.bac = {}; this.col = structuredClone(col); }, mets(o) { Object.assign(store.bac, structuredClone(o)); }, collection(o) { const n = Object.assign(Arch.fresh(), o); Object.keys(col).forEach(k => delete col[k]); Object.assign(col, n); keepCol(); }, ferme() { const c = this.col; store.bac = null; this.col = null; if (c) { Object.keys(col).forEach(k => delete col[k]); Object.assign(col, c); syncCol(); } } }, pose, vie, conseilsVus: k => { seenT.push(...k); store.set('conseils', seenT); }, premiere: () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: 0, first1: 1 }),
-  prise: { get G() { return G; }, set G(v) { G = v; if (!v) { busy = false; file = []; } }, copie: () => clone(G), remet(S) { G = S; G.ev = []; file = []; busy = false; sel = null; clearAim(); zoom(); render(clone(G)); }, pose(S, c) { ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); resume({ G: S, ctx: c, log: [] }); } },
+  prise: { get G() { return G; }, get occupe() { return busy; }, set G(v) { G = v; if (!v) { busy = false; file = []; } }, copie: () => clone(G), remet(S) { G = S; G.ev = []; file = []; busy = false; sel = null; clearAim(); zoom(); render(clone(G)); }, pose(S, c) { ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); resume({ G: S, ctx: c, log: [] }); } },
   jeu, rules, vibre, get fige() { return fige(performance.now()); }, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
 window.__estran = { get G() { return G; }, get busy() { return busy; }, launch, doAct, think, sync: () => render(clone(G)) };
 }
@@ -3639,20 +3680,29 @@ const Fin = (() => {
   function charge() { // le fichier 3D est lourd : il arrive pendant la partie, jamais au lancement
     if (window.Fin3) return Promise.resolve(); return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fin3.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
   }
+  let pertes = 0, derniers = [];
+  function perdue() { // l'appareil a repris la carte graphique (mémoire, page mise de côté) : la scène en cours s'arrête, puis tout est rebâti au calme
+    faits.clear(); cv?.remove(); cv = planches = attente = null; window.Fin3 = undefined; if (++pertes > 3) { etat = 3; return; } etat = 0; Legendes.oublie(); const suite = () => { if (document.hidden) return void document.addEventListener('visibilitychange', suite, { once: true }); setTimeout(() => { if (etat === 0 && UI.prise.G) { chauffe(derniers); Legendes.chauffe([]); } }, 2500); }; suite();
+  }
   const repos = f => new Promise(r => (window.requestIdleCallback || (g => setTimeout(g, 60)))(() => { f(); r(); }, { timeout: 1500 }));
   function chauffe(heros = []) { // prépare la scène et ses matières pour les vainqueurs possibles : rien à compiler au coup fatal
-    if (UI.calm) return false; if (etat === 0) { etat = 1; attente = (async () => {
+    if (UI.calm) return false; if (heros.length) derniers = heros; if (etat === 0) { etat = 1; attente = (async () => {
       try {
-        await charge(); const I = { ...Fin3.IMAGES }; await Promise.all(['prof', 'feu', 'boum', 'encre'].map(async k => { I[k] = await image(I[k]); })); cv = document.createElement('canvas'); cv.className = 'c3'; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); etat = 3; }); Fin3.monte(cv, I); const R = Fin3.etat?.().R; if (R) R.debug.checkShaderErrors = false; planches = I; etat = 2;
+        await charge(); const I = { ...Fin3.IMAGES }; await Promise.all(['prof', 'feu', 'boum', 'encre'].map(async k => { I[k] = await image(I[k]); })); cv = document.createElement('canvas'); cv.className = 'c3'; { const moi = cv; cv.addEventListener('webglcontextlost', () => { if (moi === cv) perdue(); }); } Fin3.monte(cv, I); const R = Fin3.etat?.().R; if (R) R.debug.checkShaderErrors = false; planches = I; etat = 2;
       } catch (e) { console.warn('fin', e?.message || 'fin3.js absent'); etat = 3; } })(); }
     if (heros.length) attente.then(async () => { for (const m of new Set(heros.map(h => QUI[h] || 0))) if (etat === 2 && !faits.has(m) && !enScene) { faits.add(m); await Fin.occupe; await repos(() => {}); if (enScene) faits.delete(m); else await essai(m); } }); return etat === 2;
   }
-  const faits = new Set(); let enScene = 0;
+  const deux = () => new Promise(r => { let f = 0; const ok = () => { if (!f) { f = 1; r(); } }; requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 120); });
+  async function doux(rend) { // un premier dessin sans à-coup : les programmes finissent de se préparer, puis les objets sont dessinés un par un, une image sur deux
+    let pret = 0; Fin3.compile().then(() => { pret = 1; }, () => { pret = 1; }); for (let i = 0, p = 0; !pret && i < 200 && p < 40; i++, p += presse ? 1 : 0) await new Promise(r => setTimeout(r, 100)); if (etat !== 2) throw Error('3D perdue');
+    const { sc } = Fin3.etat(), L = []; sc.traverse(o => { if (o.material && o.layers.mask) L.push([o, o.layers.mask]); }); try { for (const x of L) x[0].layers.mask = 0; rend(); for (const [o, m] of L) { if (!presse) await deux(); if (etat !== 2) throw Error('3D perdue'); o.layers.mask = m; rend(); o.layers.mask = 0; } } finally { for (const [o, m] of L) o.layers.mask = m; }
+  }
+  const faits = new Set(); let enScene = 0, presse = 0; // presse : une vraie scène attend, on ne traîne plus
   async function essai(m) { // une répétition minuscule, hors écran : les programmes de la carte graphique se préparent à côté, sans figer la partie
     let fini; Fin.occupe = new Promise(r => { fini = r; }); enScene = 1;
     try {
       const c = document.createElement('canvas'), pose = g => g.position.set(0, 0, 0); c.width = c.height = 8; Fin3.prepare(m, [{ cle: '', img: c, inv: 0 }]); Fin3.taille(40, 50, 1, 26, 20);
-      Fin3.joue({ t: 1, k: .5, f: -1, dt: .03, pre: 1, pose, frappe: [0, 1] }); await Promise.race([Fin3.compile(), new Promise(r => setTimeout(r, 2500))]); Fin3.rend(); Fin3.joue({ t: 1.1, k: 1, f: .2, dt: .03, pre: 1, pose, frappe: [0, 1] }); Fin3.rend(); Fin3.libere(); Fin3.taille(8, 8, 1, 8, 4);
+      Fin3.joue({ t: 1, k: .5, f: -1, dt: .03, pre: 1, pose, frappe: [0, 1] }); await doux(() => Fin3.rend()); Fin3.joue({ t: 1.1, k: 1, f: .2, dt: .03, pre: 1, pose, frappe: [0, 1] }); await doux(() => Fin3.rend()); Fin3.libere(); Fin3.taille(8, 8, 1, 8, 4);
     } catch (e) { console.warn('fin', e?.message); } enScene = 0; fini();
   }
 
@@ -3662,11 +3712,11 @@ const Fin = (() => {
     if (UI.calm || document.hidden) { fini(); return; }
     if (etat < 2) { chauffe(); await Promise.race([attente, new Promise(r => setTimeout(r, 1200))]); }
     if (etat !== 2 || !FX3.ok) return Promise.all(KO.map(p => Naufrage.coule(p, TON[m].slice().reverse(), vite)));
-    const W = innerWidth, H = innerHeight, B = Math.min(W * (KO.length > 1 ? .4 : .66), H * .42, 400), X0 = W / 2, Y0 = H * (m === 3 || m === 0 ? .37 : .4), A = FX3.outils(), M = A.M, pl = A.im, L = A.L; let dpr = Math.min(2, devicePixelRatio || 1);
+    const net = Math.min(2, devicePixelRatio || 1), bas = Allure.v('sceneMin'), W = innerWidth, H = innerHeight, B = Math.min(W * (KO.length > 1 ? .4 : .66), H * .42, 400), X0 = W / 2, Y0 = H * (m === 3 || m === 0 ? .37 : .4), A = FX3.outils(), M = A.M, pl = A.im, L = A.L; let dpr = Math.min(Allure.v('scene'), net);
     const box = document.createElement('div'); box.id = 'fin'; box.style.setProperty('--v', TON[m][0]); box.innerHTML = '<i></i><p></p><b></b>'; const voile = box.firstChild, dit = box.children[1], flash = box.lastChild;
     const O = KO.map((p, i) => { const e = UI.$('#h' + p), r = e.getBoundingClientRect(), im = e.querySelector('.pic img'); return { p, e, rc: r, img: im, inv: +e.classList.contains('inv'), sx: r.left + r.width / 2, sy: r.top + r.height / 2, bx: X0 + (KO.length > 1 ? (i ? .24 : -.24) * W : 0), by: Y0, x: 0, y: 0, z: 0, r: 0, d: i ? 1 : -1 }; }); if (O.some(o => !o.img || !o.rc.width)) { fini(); return; }
-    await Fin.occupe; enScene = 1; try { await Promise.all(O.map(o => o.img.decode?.().catch(() => { }))); Fin3.prepare(m, O.map(o => ({ cle: cleDe(o.e, o.img), img: o.img, inv: o.inv }))); Fin3.taille(W, H, dpr, B, Y0); } catch (e) { console.warn('fin', e); enScene = 0; return Promise.all(KO.map(p => Naufrage.coule(p, TON[m].slice().reverse(), vite))); }
-    box.insertBefore(cv, dit); cv.style.opacity = 1; document.body.append(box); UI.$$('.say,.trace').forEach(e => e.remove());
+    voile.style.opacity = 0; document.body.append(box); presse = 1; if (enScene || !faits.has(m)) { requestAnimationFrame(() => requestAnimationFrame(() => { voile.style.opacity = .7; })); await Fin.occupe; if (etat === 2 && !faits.has(m)) { faits.add(m); await essai(m); } } presse = 0; enScene = 1; try { await Promise.all(O.map(o => o.img.decode?.().catch(() => { }))); Fin3.prepare(m, O.map(o => ({ cle: cleDe(o.e, o.img), img: o.img, inv: o.inv }))); Fin3.taille(W, H, dpr, B, Y0); } catch (e) { console.warn('fin', e); enScene = 0; box.remove(); return Promise.all(KO.map(p => Naufrage.coule(p, TON[m].slice().reverse(), vite))); }
+    const toile = cv; box.insertBefore(toile, dit); toile.style.opacity = 1; // gardée à part : cv devient vide si l'appareil reprend la 3D en pleine scène UI.$$('.say,.trace').forEach(e => e.remove());
     const ARRET = 260, LEVE = 1000, MOTS = LEVE + (mots ? Math.min(2100, 900 + mots.length * 20) : 350), EXE = MOTS + DUREE[m], TOMBE = EXE + CHUTE[m], BOUT = TOMBE + 500;
     const J = UI.sfx.joue, secousse = (n, d = 320) => { sec = { n, t: ms, d }; UI.vibre(n > 9 ? 40 : 18); }; let sec = { n: 0, t: 0, d: 1 }, ms = 0, vit = vite ? 1.6 : 1, eclair = 0, coups = 0;
     const frappe = v => { eclair = 1; coups++; secousse(6 + v * 9, 380); J('im_foudre', v, 1.25 - v * .35, 0, .25); J('tonnerre', v, 1.3 - v * .4, .05, .3); };
@@ -3697,8 +3747,8 @@ const Fin = (() => {
     const eclat = (al, c = '#fff', d = 150) => { flash.style.cssText = `background:${c};opacity:${al};transition:none`; requestAnimationFrame(() => requestAnimationFrame(() => { flash.style.cssText = `background:${c};opacity:0;transition:opacity ${d}ms ease-out`; })); };
     const quand = [[0, () => { J('coupfort', 1, .65, 0, .5); J('m_gros', .7, .7, 0, .5); secousse(9, 260); eclat(.35, '#fff3dc', 220); }], [ARRET, () => J('souffle', .5, .6, 0, .4)], [LEVE - 60, () => { J('coeur', .9, .8); if (mots) { dit.textContent = '« ' + mots.replace(/^«\s*|\s*»$/g, '') + ' »'; dit.style.top = Y0 + B * .7 + 'px'; dit.classList.add('on'); } if (m === 2) J('fl_meche', .7, .9); if (m === 4) J('tonnerre', .3, .7, 0, .6); if (m === 3) J('baleine', .4, .6, 0, .8); }], [mix(LEVE, MOTS, .62), () => J('coeur', .7, .7)], [MOTS - 120, () => dit.classList.remove('on')],
       ...acte.sons.map(([k, f]) => [MOTS + k * DUREE[m], f]), [EXE, () => { acte.coup(); secousse([14, 5, 22, 9, 15, 12][m], 420); const a = [.3, 0, .85, 0, .6, .25][m]; if (a) eclat(a, m === 2 ? '#fff0d0' : '#eefaff', m === 2 ? 260 : 170); }],
-      [TOMBE, () => { fini(); trace(); for (const o of O) o.e.style.visibility = ''; voile.style.opacity = cv.style.opacity = 0; }]].sort((a, b) => a[0] - b[0]);
-    const trace = () => { for (const o of O) { const c = document.createElement('canvas'), w = o.e.offsetWidth, q = dpr, y = c.getContext('2d'); if (!w) continue; c.className = 'trace t' + o.p; c.width = c.height = w * 1.5 * q; c.style.cssText = `left:${o.e.offsetLeft - w * .25}px;top:${o.e.offsetTop - w * .25}px;width:${w * 1.5}px;height:${w * 1.5}px`; y.scale(q, q); y.translate(w * .75, w * .75); y.scale(1.3, 1.3); const T = (k, X, Y, z, r = 0, al = 1, sy = 1) => { const b = M[k]; if (!b) return; const s = z / Math.max(b[2], b[3]); y.save(); y.translate(X, Y); y.rotate(r); y.scale(1, sy); y.globalAlpha = al; y.drawImage(pl, b[0], b[1], b[2], b[3], -b[2] * s / 2, -b[3] * s / 2, b[2] * s, b[3] * s); y.restore(); }, tache = (c1, R, sy = .6) => { y.save(); y.scale(1, sy); const g = y.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, c1); g.addColorStop(.55, c1 + 'b0'); g.addColorStop(1, c1 + '00'); y.fillStyle = g; y.beginPath(); y.arc(0, 0, R, 0, 7); y.fill(); y.restore(); };
+      [TOMBE, () => { fini(); trace(); for (const o of O) o.e.style.visibility = ''; voile.style.opacity = toile.style.opacity = 0; }]].sort((a, b) => a[0] - b[0]);
+    const trace = () => { for (const o of O) { const c = document.createElement('canvas'), w = o.e.offsetWidth, q = net, y = c.getContext('2d'); if (!w) continue; c.className = 'trace t' + o.p; c.width = c.height = w * 1.5 * q; c.style.cssText = `left:${o.e.offsetLeft - w * .25}px;top:${o.e.offsetTop - w * .25}px;width:${w * 1.5}px;height:${w * 1.5}px`; y.scale(q, q); y.translate(w * .75, w * .75); y.scale(1.3, 1.3); const T = (k, X, Y, z, r = 0, al = 1, sy = 1) => { const b = M[k]; if (!b) return; const s = z / Math.max(b[2], b[3]); y.save(); y.translate(X, Y); y.rotate(r); y.scale(1, sy); y.globalAlpha = al; y.drawImage(pl, b[0], b[1], b[2], b[3], -b[2] * s / 2, -b[3] * s / 2, b[2] * s, b[3] * s); y.restore(); }, tache = (c1, R, sy = .6) => { y.save(); y.scale(1, sy); const g = y.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, c1); g.addColorStop(.55, c1 + 'b0'); g.addColorStop(1, c1 + '00'); y.fillStyle = g; y.beginPath(); y.arc(0, 0, R, 0, 7); y.fill(); y.restore(); };
       if (m === 0) { tache('#0b4650', w * .52); T(L('gerbe')[0], 0, w * .02, w * .8, 0, .7); T('bulle', w * .2, -w * .12, w * .2); T('bulle', -w * .16, -w * .04, w * .12); } else if (m === 1) { tache('#e6c39a', w * .5, .5); T(L('racine')[1], -w * .06, -w * .16, w * .62, -.12); T(L('racine')[1], w * .12, -w * .05, w * .42, .3); T(fleurs[0], -w * .02, -w * .34, w * .3); T(fleurs[1], w * .22, w * .12, w * .15, 1); } else if (m === 2) { tache('#120a06', w * .58); tache('#120a06', w * .4); T(L('faille')[0], 0, 0, w * .72, .3); T(L('faille')[0], 0, w * .04, w * .5, 2.2); } else if (m === 3) { tache('#07040f', w * .6); T('tourbillon', 0, 0, w * .95, 0, .85, .62); tache('#07040f', w * .22); } else if (m === 4) { tache('#0c1626', w * .5); for (const a of [.4, 1.7, 2.9, 4, 5.3]) T(L('glacon')[0], C(a) * w * .2, S(a) * w * .12, w * .3, a + 1.57); T(L('glacon')[0], 0, -w * .12, w * .5, .1); } else { tache('#cfeeff', w * .5); T('givre', 0, 0, w * .8, .2, .9, .7); T(L('glacon')[1] || L('glacon')[0], w * .16, w * .06, w * .26, .5); }
       (o.e.offsetParent || jeu).append(c); } };
 
@@ -3708,7 +3758,7 @@ const Fin = (() => {
       let t0 = 0, lent = 0; const image1 = t => {
         if (fait) return; if (etat !== 2) return stop(); const reel = t0 ? t - t0 : 16, dt = Math.min(110, reel) * vit; t0 = t; ms += dt; try {
           while (quand.length && quand[0][0] <= ms) quand.shift()[1](); if (ms >= BOUT) return stop(); eclair = Math.max(0, eclair - dt / 230);
-          if (reel > 30 && ms > 120) { if (++lent === 9 && dpr > 1) { dpr = Math.max(1, dpr * .72); lent = 0; Fin3.taille(W, H, dpr, B, Y0); } } else lent = Math.max(0, lent - .34); // appareil à la peine : image un peu moins fine, mouvement gardé
+          if (reel > 30 && ms > 120) { if (++lent === 9 && dpr > bas) { dpr = Math.max(bas, dpr * .72); lent = 0; Fin3.taille(W, H, dpr, B, Y0); } } else lent = Math.max(0, lent - .34); // appareil à la peine : image un peu moins fine, mouvement gardé
           const s = part(ms, sec.t, sec.t + sec.d), a = sec.n * (1 - s) ** 2, k = part(ms, MOTS, EXE), lev = part(ms, ARRET, LEVE), le = lisse(lev), tire = m === 3 ? part(k, .62, 1) : 0, f = ms > EXE ? (ms - EXE) / 1000 : -1; Fin3.tremble(S(ms * .11) * a / B, C(ms * .13) * a * .8 / B);
           for (const o of O) { // place de chacun : arraché avec un sursaut, il tourne dans l'air, puis reste suspendu
             const su = S(part(ms, ARRET, ARRET + 170) * PI) * -.05; o.x = mix(o.sx, o.bx, le); o.y = mix(o.sy, o.by, le) - S(le * PI) * H * .035 + (lev === 1 ? S(ms / 620) * 3 : 0); o.z = mix(o.rc.width, B, lisse(part(ms, ARRET, LEVE + 60))) * (1 + su) * (1 + .035 * S(part(ms, LEVE, LEVE + 260) * PI)); o.r = S(le * PI) * .16 * (o.sx < o.bx ? 1 : -1) + S(ms / 900) * .012; if (ms < ARRET) o.x += S(ms * .5) * 5 * (1 - ms / ARRET);
@@ -3724,7 +3774,7 @@ const Fin = (() => {
   function givre(e) { // sort de glace sur une créature : le même givre que la fin « glace », court, sans casse
     if (UI.calm || !e?.classList?.contains('tok')) return; e.querySelector('.givre')?.remove(); const g = document.createElement('i'); g.className = 'givre'; g.addEventListener('animationend', a => { if (a.target === g && !a.pseudoElement) g.remove(); }); e.append(g); UI.sfx.joue('lg_givre', .45, 1.1, .05, .3);
   }
-  return { coule, chauffe, givre, MODES, QUI, occupe: null, get pret() { return etat === 2; }, get attente() { return attente; }, get toile() { return cv; }, get images() { return planches; }, get pris() { return enScene; }, set pris(v) { enScene = v; } }; // les derniers servent à legendes.js
+  return { coule, chauffe, doux, set presse(v) { presse = v; }, givre, MODES, QUI, occupe: null, get pret() { return etat === 2; }, get attente() { return attente; }, get toile() { return cv; }, get images() { return planches; }, get pris() { return enScene; }, set pris(v) { enScene = v; } }; // les derniers servent à legendes.js
 })();
 
 ;
@@ -3752,7 +3802,7 @@ const Legendes = (() => {
       try {
         Fin.chauffe(); await Fin.attente; if (!Fin.pret || !Fin3.Leg) throw Error('sans 3D'); const [lm, lz, cadre] = await Promise.all(['--lm', '--lz', '--leg'].map(k => image(variable(k)))); if (!lm || !lz) throw Error('sans relief');
         Fin3.Leg.planches(Fin.images); Fin3.Leg.monte({ noms: Fin3.LNOMS, lz, lm, cadre }); etat = 2;
-      } catch (e) { console.warn('legendes', e?.message); etat = 3; }
+      } catch (e) { console.warn('legendes', e?.message); if (window.Fin3) etat = 3; else { etat = 0; attente = null; } } // 3D reprise en route : on réessaiera
     })();
   }
   const fenetre = { fen: [.72, .86, 0, .02, .84, 1] }, calme = () => document.hidden || UI.calm;
@@ -3761,17 +3811,17 @@ const Legendes = (() => {
     if (calme()) return; await charge(); const g = UI.prise.G;
     for (const id of new Set(ids.map(nu).filter(i => carteDe(i)?.l))) {
       if (etat !== 2 || UI.prise.G !== g) return; if (faits.has(id)) continue; await new Promise(r => setTimeout(r, 900)); await new Promise(r => (window.requestIdleCallback || (f => setTimeout(f, 60)))(r, { timeout: 4000 }));
-      if (Fin.pris || calme()) continue; const im = await image(source(carteDe(id))); if (!im || Fin.pris) continue; faits.add(id);
-      let fini; Fin.occupe = new Promise(r => { fini = r; }); Fin.pris = 1; try { const L = Fin3.Leg; L.prepare(id, { cle: carteDe(id).art, img: im, ...fenetre }); Fin3.taille(40, 60, 1, 26, 28); L.joue({ t: 1, dt: .03, a: 1, e: .7, p: 0 }); await Promise.race([Fin3.compile(), new Promise(r => setTimeout(r, 2500))]); L.rend(60); L.joue({ t: 1.1, dt: .03, a: 1, e: 1, p: 1, c: 1, d: 1, f: .1 }); L.rend(60); L.libere(); Fin3.taille(8, 8, 1, 8, 4); } catch (e) { console.warn('legendes', e?.message); } Fin.pris = 0; fini();
+      while (UI.prise.occupe && UI.prise.G === g) await new Promise(r => setTimeout(r, 400)); if (Fin.pris || calme()) continue; const im = await image(source(carteDe(id))); if (!im || Fin.pris) continue; faits.add(id);
+      let fini; Fin.occupe = new Promise(r => { fini = r; }); Fin.pris = 1; try { const L = Fin3.Leg; L.prepare(id, { cle: carteDe(id).art, img: im, ...fenetre }); Fin3.taille(40, 60, 1, 26, 28); L.joue({ t: 1, dt: .03, a: 1, e: .7, p: 0 }); await Fin.doux(() => L.rend(60)); L.joue({ t: 1.1, dt: .03, a: 1, e: 1, p: 1, c: 1, d: 1, f: .1 }); await Fin.doux(() => L.rend(60)); L.libere(); Fin3.taille(8, 8, 1, 8, 4); } catch (e) { console.warn('legendes', e?.message); } Fin.pris = 0; fini();
     }
   }
 
   async function entre(id, place, { hors = false, z: plan = 0 } = {}) { // hors du duel (casier, collection) : place() rend une carte déjà affichée, contenant .pic > img ; elle est cachée jusqu'au choc ; z : plan de la scène
     id = nu(id); if (calme()) return false; if (etat < 2) await Promise.race([charge(), new Promise(r => setTimeout(r, 900))]); if (etat !== 2 || !Fin.pret) return false;
-    await queue; await Fin.occupe; if (Fin.pris || calme()) return false; const d = carteDe(id), L = Fin3.Leg, T = L.TPS, g = UI.prise.G; if (vues.g !== g) vues = { g, L: new Set() };
+    Fin.presse = 1; await queue; await Fin.occupe; Fin.presse = 0; if (Fin.pris || calme()) return false; const d = carteDe(id), L = Fin3.Leg, T = L.TPS, g = UI.prise.G; if (vues.g !== g) vues = { g, L: new Set() };
     const e = place(); if (!e) return true; const im = e.querySelector('.pic img'); if (!im) return false; for (const o of e.parentElement.children) o.getAnimations().forEach(a => { if (a.constructor === Animation) a.finish(); }); // chacun à sa place définitive
     const W = innerWidth, H = innerHeight, B = Math.min(W * .78, H * .46, 560), X0 = W / 2, Y0 = H * .45, r = im.parentElement.getBoundingClientRect(), f = parseFloat(getComputedStyle(im).getPropertyValue('--f')) || .4, z = 1.17, cote = Math.max(r.width, r.height) * z, cy = r.top + r.height / 2 + (.5 - f) * (z - 1) * r.height, tk = r.width; // l'illustration, carrée, déborde de la case : on arrive exactement sur elle
-    const cible = { x: (r.left + r.width / 2 - X0) / B, y: (Y0 - cy) / B, s: cote / B }, fen = [r.width / cote, r.height / cote, 0, (cy - r.top - r.height / 2) / cote, tk * 1.15 / cote, (r.height + tk * .17) / cote]; let dpr = Math.min(2, devicePixelRatio || 1);
+    const cible = { x: (r.left + r.width / 2 - X0) / B, y: (Y0 - cy) / B, s: cote / B }, fen = [r.width / cote, r.height / cote, 0, (cy - r.top - r.height / 2) / cote, tk * 1.15 / cote, (r.height + tk * .17) / cote]; const bas = Allure.v('sceneMin'); let dpr = Math.min(Allure.v('scene'), devicePixelRatio || 1);
     Fin.pris = 1; let q; e.style.visibility = 'hidden'; const lache = () => { e.style.visibility = ''; Fin.pris = 0; };
     try { await im.decode?.().catch(() => { }); q = L.prepare(id, { cle: d.art, img: im, fen }); Fin3.taille(W, H, dpr, B, Y0); } catch (x) { console.warn('legendes', x); lache(); return false; }
     const nomEl = L.RECETTES[id]?.[0] || 'or', [monte, choc] = SONS[nomEl] || SONS.or, box = document.createElement('div'), mots = Arch.L[id]; box.id = 'lgd'; if (plan) box.style.zIndex = plan; box.style.setProperty('--v', VOILE[nomEl] || VOILE.or); box.style.setProperty('--b', L.EL[nomEl].b); box.innerHTML = '<i></i><b></b><p></p>'; const [voile, flash, dit] = box.children, h = document.createElement('strong'); h.textContent = d.n; dit.append(h); if (mots) { const s = document.createElement('span'); s.textContent = `« ${mots} »`; dit.append(s); }
@@ -3789,13 +3839,13 @@ const Legendes = (() => {
       if (fait) return; if (!Fin.pret || UI.prise.G !== g) return stop(); const reel = t0 ? t - t0 : 16, dt = Math.min(90, reel) * (ms < T.d ? vite * tape : 1); t0 = t; ms += dt; if (ms > T.d && quand.length && quand[0][0] <= T.d) ms = Math.min(ms, T.d + 20); // l'instant du choc est toujours montré
       try {
         while (quand.length && quand[0][0] <= ms) quand.shift()[1](); if (ms >= BOUT) return stop(); sec = Math.max(0, sec - dt / 380);
-        if (reel > 30 && ms > 120) { if (++lent === 7 && dpr > 1) { dpr = Math.max(1, dpr * .72); lent = 0; Fin3.taille(W, H, dpr, B, Y0); } } else lent = Math.max(0, lent - .34); // appareil à la peine : image un peu moins fine, mouvement gardé
+        if (reel > 30 && ms > 120) { if (++lent === 7 && dpr > bas) { dpr = Math.max(bas, dpr * .72); lent = 0; Fin3.taille(W, H, dpr, B, Y0); } } else lent = Math.max(0, lent - .34); // appareil à la peine : image un peu moins fine, mouvement gardé
         L.joue({ t: ms / 1000, dt: Math.min(.05, dt / 1000), ...L.phases(ms), cible, k2: 1 }); const a = 16 * sec * sec + 9 * Math.min(1.2, q.choc) ** 2; Fin3.tremble(S(ms * .11) * a / B, Co(ms * .13) * a * .8 / B); cv.style.opacity = 1 - part(ms, T.d + 430, BOUT); L.rend(H * dpr);
       } catch (x) { console.warn('legendes', x); return stop(); } requestAnimationFrame(pas);
     };
     requestAnimationFrame(pas); return impact;
   }
-  return { entre, chauffe, get etat() { return etat; } };
+  return { entre, chauffe, oublie() { etat = 0; attente = null; faits.clear(); }, get etat() { return etat; } };
 })();
 
 ;
@@ -3826,7 +3876,7 @@ const Faune = (() => {
   let vus = [], prochain = 0, plein = false, W = 0, H = 0, k = 1, der = 0;
   function tick(t) {
     if (calm || t - der < (vus.length || !$('#game').hidden ? 30 : 48) || UI.fige) return; der = t; const s = t / 1000, jeu = !$('#game').hidden, mer = jeu && Scene.mer, sous = Scene.spot && !Scene.spot.isle && !Scene.spot.ph && !Scene.spot.off;
-    const k1 = Math.min(jeu ? 1.5 : 1.1, devicePixelRatio || 1); if (W !== innerWidth || H !== innerHeight || k !== k1) { W = innerWidth; H = innerHeight; k = k1; cv.width = W * k; cv.height = H * k; }
+    const k1 = Math.min(jeu ? Allure.v('faune') : 1.1, Allure.v('faune'), devicePixelRatio || 1); if (W !== innerWidth || H !== innerHeight || k !== k1) { W = innerWidth; H = innerHeight; k = k1; cv.width = W * k; cv.height = H * k; }
     if (!mer) vus = vus.filter(v => v.k === 'm' && sous);
     if (mer && mer.front > .6 && s > prochain && vus.length < 2) { // marée haute : une bête passe, jamais deux fois au même endroit
       const g = Math.random() < .5 ? 0 : 1; if (prochain) vus.push(Math.random() < .55 ? { k: 't', t0: s, d: rn(6, 8.5), x: g ? W - rn(.02, .07) * W : rn(.02, .07) * W, y: H * rn(.5, .66), g, h: H * rn(.17, .24) } : { k: 'm', t0: s, d: 17, x: rn(.15, .85) * W, y: H * .72, vx: rn(-.012, .012) * W, h: H * rn(.12, .17) }); prochain = s + rn(5, 11);
@@ -4284,12 +4334,24 @@ void main(){float m=texture2D(N,M.xy+M.zw*t).r,al=smoothstep(.36,.62,m);if(al<.0
   // l'avant de la caisse, repassé devant les créatures
   const VD = COM + `attribute vec2 p;uniform vec4 X;uniform vec2 O,V;varying vec2 t;void main(){t=p/vec2(2048.,4096.);vec2 w=vec2(X.x*p.x+X.y*p.y,X.z*p.x+X.w*p.y)+O;gl_Position=vec4(w.x/V.x,-w.y/V.y,-.02,1.);}`;
   const FD = COM + `uniform sampler2D I;uniform float Y;varying vec2 t;void main(){vec4 a=texture2D(I,t);gl_FragColor=vec4(a.rgb*Y*a.a,a.a);}`;
-  let Z = null; // le contexte est gardé d'un casier à l'autre
-  function moteur() {
-    if (Z) return Z.mort ? null : Z; const cv = document.createElement('canvas'); let gl; cv.id = 'casse'; cv.setAttribute('aria-hidden', 'true');
-    try { gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); } catch {} Z = { cv, gl, mort: !gl }; if (!gl) return null; cv.addEventListener('webglcontextlost', () => { Z.mort = 1; cv.remove(); });
-    const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('casse', gl.getProgramInfoLog(p)); Z.mort = 1; } const U = {}, A = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; U[n] = gl.getUniformLocation(p, n); } for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const n = gl.getActiveAttrib(p, i).name; A[n] = gl.getAttribLocation(p, n); } return { p, U, A }; };
-    Z.a = prog(VS, FS); Z.b = prog(VB, FB); Z.c = prog(VC, FC); Z.d = prog(VD, FD); Z.p = prog(VP, FP); if (Z.mort) return null;
+  let Z = null, etapes = null, enRoute = null; // le contexte est gardé d'un casier à l'autre
+  const moteur = () => { while (etapes && !etapes.next().done); if (!Z) { etapes = bati(); while (!etapes.next().done); } etapes = null; return Z.mort ? null : Z; }; // tout de suite
+  const pause = () => new Promise(r => { let f = 0; const ok = () => { if (!f) { f = 1; r(); } }; requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 150); });
+  function libere() { if (Z?.gl && !Z.mort) { const z = Z; z.mort = 1; z.cv.remove(); Z = etapes = enRoute = null; z.gl.getExtension('WEBGL_lose_context')?.loseContext(); } } // rend une quarantaine de mégaoctets avant un duel
+  function prepare() { // sans à-coup, une étape toutes les deux images : à lancer dès qu'un casier attend d'être ouvert
+    return enRoute ||= (async () => {
+      await image(); try { await im.decode(); } catch {} if (!im.naturalWidth) { enRoute = null; return; } if (!Z) etapes = bati();
+      while (etapes && !etapes.next().done) { if (!Z) return; const { gl, X, P } = Z; let i = 0; do await pause(); while (X && P?.length && i++ < 100 && !P.every(p => gl.getProgramParameter(p, X.COMPLETION_STATUS_KHR))); } etapes = null; if (Z && !Z.mort && !Z.lm) try { await planches(); } catch {}
+    })();
+  }
+  const moitie = i => { const c = document.createElement('canvas'); c.width = i.naturalWidth / 2; c.height = i.naturalHeight / 2; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c; }; // appareil modeste : quatre fois moins de mémoire
+  function* bati() {
+    const cv = document.createElement('canvas'); let gl; cv.id = 'casse'; cv.setAttribute('aria-hidden', 'true');
+    try { gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); } catch {} Z = { cv, gl, mort: !gl }; if (!gl) return; Z.X = gl.getExtension('KHR_parallel_shader_compile'); const moi = Z; cv.addEventListener('webglcontextlost', () => { moi.mort = 1; cv.remove(); if (Z === moi) Z = etapes = enRoute = null; }); // le prochain casier reprend de zéro
+    const lien = ([v, f]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return p; };
+    Z.P = []; for (const c of [[VS, FS], [VB, FB], [VC, FC], [VD, FD], [VP, FP]]) { Z.P.push(lien(c)); } yield;
+    const prog = p => { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('casse', gl.getProgramInfoLog(p)); Z.mort = 1; } const U = {}, A = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; U[n] = gl.getUniformLocation(p, n); } for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const n = gl.getActiveAttrib(p, i).name; A[n] = gl.getAttribLocation(p, n); } return { p, U, A }; };
+    const [pa, pb, pc, pd, pp] = Z.P; Z.a = prog(pa); Z.b = prog(pb); Z.c = prog(pc); Z.d = prog(pd); Z.p = prog(pp); Z.P = null; if (Z.mort) return; yield;
     // chaque contour devient un solide : une face, un dos, une tranche
     const L = []; Z.m = CASSE.m.map((o, i) => { const lid = i < CASSE.n, ox = lid ? 0 : M, h = { b: lid ? 15 : 12, m: 5, c: 11, e: 6 }[o.g], d = L.length / 9, p = o.p, n = p.length / 2, [cx, cy] = o.c; let ex = 0, ey = 0;
       const s = (k, z, nx, ny, nz, bo, ret = 0) => { const x = p[k * 2], y = p[k * 2 + 1]; ex = Math.max(ex, Math.abs(x - cx)); ey = Math.max(ey, Math.abs(y - cy)); L.push(x - cx, y - cy, z, nx, ny, nz, (x + ox + (cx - x) * ret) / 2048, (y + M + (cy - y) * ret) / 4096, bo); };
@@ -4302,15 +4364,14 @@ void main(){float m=texture2D(N,M.xy+M.zw*t).r,al=smoothstep(.36,.62,m);if(al<.0
     const G = [], N = 44; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) G.push((i + a) / N, (j + b) / N); Z.vc = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, Z.vc); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(G), gl.STATIC_DRAW); Z.nc = G.length / 2;
     const V = [], B = BORD; for (let i = 0; i + 3 < B.length; i += 2) for (const [x, y] of [[B[i], B[i + 1]], [B[i + 2], B[i + 3]], [B[i], 1024], [B[i], 1024], [B[i + 2], B[i + 3]], [B[i + 2], 1024]]) V.push(x, y); Z.vd = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, Z.vd); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW); Z.nd = V.length / 2;
     Z.va = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, Z.va); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(L), gl.STATIC_DRAW); Z.vb = gl.createBuffer(); Z.B = new Float32Array(MAXI * 6 * 13);
-    Z.tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, Z.tx); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    return Z;
+    yield; Z.tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, Z.tx); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, Allure.n > 1 ? moitie(im) : im); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   }
   const TEINTE = { recif: [.45, 1.35, .75], braise: [1.8, .62, .2], abysse: [.95, .48, 1.75], orage: [.5, 1.0, 1.85] };
   const charge1 = u => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = non; i.src = u; });
-  async function images(noms) { // l'illustration de chaque légendaire, et les deux planches de détourage et de relief
-    const { gl } = Z, tx = i => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.activeTexture(gl.TEXTURE0); return t; };
-    if (!Z.lm) { const st = getComputedStyle(document.documentElement), u = n => st.getPropertyValue(n).replace(/\\/g, '').trim().replace(/^url\(["']?|["']?\)$/g, ''), [a, b] = await Promise.all([charge1(u('--lm')), charge1(u('--lz'))]); Z.lm = tx(a); Z.lz = tx(b); }
-    return Promise.all(noms.map(async n => { const t = await charge1(artURL(n)); return tx(t); }));
+  const tx = i => { const { gl } = Z; const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.activeTexture(gl.TEXTURE0); return t; };
+  const planches = () => Z.enLm ||= (async () => { if (!Z.lm) { const st = getComputedStyle(document.documentElement), u = n => st.getPropertyValue(n).replace(/\\/g, '').trim().replace(/^url\(["']?|["']?\)$/g, ''), [a, b] = await Promise.all([charge1(u('--lm')), charge1(u('--lz'))]); await pause(); const l = tx(a); await pause(); Z.lz = tx(b); Z.lm = l; } })().catch(e => { Z.enLm = null; throw e; }); // détourages et reliefs des légendaires
+  async function images(noms) { // l'illustration de chaque légendaire
+    await planches(); return Promise.all(noms.map(async n => { const i = await charge1(artURL(n)); try { await i.decode(); } catch {} return tx(i); }));
   }
   const LNOMS = 'astrelle pirate island clock coralqueen dragon kraken thunder c_etrangere k_sylvepremiereracine k_papynenuphar k_aurorebaleinejardin k_reineactinia k_ledernierrecif k_mechefollelareinedespoudres k_pyrostortuevolcan k_leroitison k_capitainegrisou k_ignisphenixdeproue k_charonnelapasseuse k_lecomtevampyrot k_sednameredesnoyes k_tantemygaledemer k_gorgolafaimdenbas k_fulgurlourstempete k_dameanemometre k_levieuxboree k_zephyrinechasseusedeclairs k_raijudeshautsfonds k_leplateaudargent k_bibelotlapiecerare k_farcelepoissondavril k_lechaledebanquise k_avalanchetraineauvivant k_ondineetoiledutrio k_enclumecoeurdevulcaine k_generalherisson k_plumedecendrelune k_minuitmoinsune k_coquillevidereinemuette k_leviathanlenfantendormi k_orianejeuneallumeusedephares k_matdecocagne k_archivistedesabysses k_estranlespritdelagreve'.split(' '); // ordre des cases des planches --lm et --lz
   const LUM = { c: [1.35, 1.15, .8], r: [.30, 1.02, 1.75], e: [1.15, .42, 1.95], l: [1.75, 1.10, .40] }, VIF = { c: [1, .9, .68], r: [.36, .82, 1], e: [.70, .38, 1], l: [1, .76, .32] }, ENCRE = { r: [.16, .46, .72], e: [.40, .16, .62], l: [1.05, .72, .30] };
@@ -4323,12 +4384,17 @@ void main(){float m=texture2D(N,M.xy+M.zw*t).r,al=smoothstep(.36,.62,m);if(al<.0
     const attends = ms => new Promise(r => { const t = setTimeout(r, ms); pas_ = () => { clearTimeout(t); r(); }; });
     sol.className = 'csol'; b.prepend(sol); v.setAttribute('aria-hidden', 'true');
     const peins = () => { const N = v.width, k = N / M; x.globalCompositeOperation = 'copy'; if (etat === 0) return void x.drawImage(im, M, 0, M, M, 0, 0, N, N); if (etat === 2) return void x.drawImage(im, 0, 0, M, M, 0, 0, N, N); x.clearRect(0, 0, N, N); x.globalCompositeOperation = 'source-over'; x.save(); x.beginPath(); for (let i = 0; i < SOUS.length; i += 2) x.lineTo(SOUS[i] * k, SOUS[i + 1] * k); x.clip(); x.drawImage(im, 0, 0, M, M, 0, 0, N, N); x.restore(); };
-    image().then(() => { if (!b.isConnected || !im.naturalWidth) return; const r = b.getBoundingClientRect(); v.width = v.height = Math.min(M, Math.round(r.width * Math.min(3, devicePixelRatio || 1))); peins(); pic.replaceChildren(v); pret = 1; if (!calm) { z = moteur(); z && etat < 1 && chauffe(); } }).catch(() => {});
+    image().then(() => { if (!b.isConnected || !im.naturalWidth) return; const r = b.getBoundingClientRect(); v.width = v.height = Math.min(M, Math.round(r.width * Math.min(3, devicePixelRatio || 1))); peins(); pic.replaceChildren(v); pret = 1; if (!calm) prepare().then(() => { if (!b.isConnected || etat) return; z = moteur(); z && chauffe(); }); }).catch(() => {});
 
     /* le monde : pixels de l'écran, centre de l'écran en 0, y vers le bas, z vers nous */
     let W, H, r, s, OX, OY, D, Q = [], F = [], B_ = [];
-    const cale = () => { const q = b.isConnected ? b.getBoundingClientRect() : r; r = q; W = innerWidth; H = innerHeight; s = r.width / M; OX = r.left - W / 2; OY = r.top - H / 2; D = Math.max(900, H * 1.25); const d = Math.min(2, devicePixelRatio || 1) * (z.fin ||= 1), w = Math.round(W * d), h = Math.round(H * d); if (z.cv.width !== w || z.cv.height !== h) { z.cv.width = w; z.cv.height = h; } };
-    const chauffe = () => { cale(); if (!z.cv.isConnected) document.body.append(z.cv); B_.push(bete('ten', { i: 0, v: 9, u: () => ({ T: [0, 0, 0], e: 1, R: mat([0, 0, 0, 1]), c: 0, al: 0 }) })); dessine(); B_ = []; }; // une première image vide : tout est compilé avant le premier coup
+    const cale = () => { const q = b.isConnected ? b.getBoundingClientRect() : r; r = q; W = innerWidth; H = innerHeight; s = r.width / M; OX = r.left - W / 2; OY = r.top - H / 2; D = Math.max(900, H * 1.25); const d = Math.min(2, devicePixelRatio || 1) * (z.fin = Math.min(z.fin || 1, Allure.v('casier'))), w = Math.round(W * d), h = Math.round(H * d); if (z.cv.width !== w || z.cv.height !== h) { z.cv.width = w; z.cv.height = h; } };
+    async function chauffe() { // chaque programme dessine une fois quelque chose d'invisible, un par un : tout est connu de la puce graphique avant le premier coup
+      const R = mat([0, 0, 0, 1]), T = [0, 0, 0], rien = { R, T, e: 0, c: 0, al: 0, relief: 0, fus: 0, clip: 0, jour: 0, bord: 0, eclair: 0 }, { gl } = z; cale(); if (!z.cv.isConnected) document.body.append(z.cv);
+      for (const f of [() => B_.push(bete('ten', { i: 0, v: 9, u: () => ({ ...rien, e: 1 }) })), () => F.push({ k: 2, a: 0, d: 1, x: 0, y: 0, z: 0, t: 1, c: T, o: 0 }), () => Q.push({ m: z.m[0], q: [0, 0, 0, 1], T, e: 0, f: 1 }), () => face, () => () => { gl.bindBuffer(gl.ARRAY_BUFFER, z.vc); z.lm && personnage({ n: LNOMS[0], tx: z.lm, c: T, ph: 0 }, rien, 0, 0); }]) {
+        if (etat || z.mort || !b.isConnected) return; const g = f(); dessine(); if (typeof g === 'function') g(); B_ = []; F = []; Q = []; gl.clear(gl.COLOR_BUFFER_BIT); await pause();
+      }
+    }
     // ressorts de la caisse : saut, roulis, écrasement ; et le couvercle sur ses charnières
     const K = { y: 0, vy: 0, a: 0, va: 0, e: 0, ve: 0 }, Lid = { a: 0, va: 0, g: 0, gv: 0 };
     function forme() { pic.style.transform = `translateY(${(K.y * s).toFixed(2)}px) rotate(${K.a.toFixed(3)}deg) scale(${(1 + K.e * .6).toFixed(4)},${(1 - K.e).toFixed(4)})`; const h = lim(-K.y / 90); sol.style.transform = `scale(${(1 - h * .28).toFixed(3)})`; sol.style.opacity = 1 - h * .5; }
@@ -4411,7 +4477,7 @@ void main(){float m=texture2D(N,M.xy+M.zw*t).r,al=smoothstep(.36,.62,m);if(al<.0
       billes(F.filter(p => !p.fond), gx, gy);
     }
     function image_(t) {
-      if (z.mort || !(b.isConnected || hote?.isConnected)) return arret(); const ec = t - av; lent = ec > 25 && ec < 200 ? lent + 1 : Math.max(0, lent - 1); if (lent > 14 && z.fin > .5) { z.fin *= .75; lent = 0; cale(); } let dt = lim(ec / 1000, 0, .05); /* si l'appareil peine, l'image devient un peu moins fine */ av = t; for (; dt > 1e-4; dt -= 1 / 120) pas(Math.min(dt, 1 / 120)); if (b.isConnected) forme(); dessine();
+      if (z.mort || !(b.isConnected || hote?.isConnected)) return arret(); const ec = t - av; lent = ec > 25 && ec < 200 ? lent + 1 : Math.max(0, lent - 1); if (lent > (Allure.n ? 7 : 14) && z.fin > Allure.v('casierMin')) { z.fin *= .75; lent = 0; cale(); } let dt = lim(ec / 1000, 0, .05); /* si l'appareil peine, l'image devient un peu moins fine */ av = t; for (; dt > 1e-4; dt -= 1 / 120) pas(Math.min(dt, 1 / 120)); if (b.isConnected) forme(); dessine();
       const vide = fini && t > fini && !Q.length && !F.length && !B_.length && nuit < .01, calme = etat === 1 && !asp && !F.length && Math.abs(nuit - nuitC) < .01 && Math.abs(Lid.va) + Lid.a + Math.abs(K.va) + Math.abs(K.vy) * .01 + Math.abs(K.ve) + Math.abs(or - orC) + Math.abs(Lid.g - (Lid.gc || 0)) * 20 < .06; if (vide) return arret(); tourneT = calme ? 0 : requestAnimationFrame(image_);
     }
     const lance = () => { if (z && !z.mort && !tourneT) { av = performance.now(); tourneT = requestAnimationFrame(image_); } };
@@ -4483,7 +4549,7 @@ void main(){float m=texture2D(N,M.xy+M.zw*t).r,al=smoothstep(.36,.62,m);if(al<.0
       },
       passe() { pas_?.(); }, // un toucher de plus : on passe à la suite
       async ouvre(rg, lg = []) { // rg = meilleure carte (1 rare, 2 épique, 3 légendaire), lg = les légendaires : { i, id, art, f, html }
-        clearInterval(presse); if (!pret) return void await attend(60); if (calm || !z || z.mort) { etat = 2; peins(); return void await attend(calm ? 50 : 200); }
+        clearInterval(presse); if (!pret) return void await attend(60); if (!calm && !z) z = moteur(); if (calm || !z || z.mort) { etat = 2; peins(); return void await attend(calm ? 50 : 200); }
         cale(); etat = 1; avant = 1; Lid.gc = .06; Lid.va += 2; K.ve += 2.2; orC = 1.8; lance(); const im3 = lg.length ? images(lg.map(l => l.art)).then(T => lg.forEach((l, i) => { l.tx = T[i]; }), () => {}) : 0; const ici = () => b.isConnected;
         if (rg > 1) { sfx.creak?.(); asp = .55; lcC = LUM.r; nuitC = .3; await attends(330); if (!ici()) return; lcC = LUM.e; asp = 1; orC = 2.6; Lid.gc = .085; K.ve += 1.4; UI.vibre?.(30); await attends(430); if (!ici()) return; } // l'eau est aspirée, la lueur vire au violet
         if (rg > 2) { // tout s'éteint ; deux battements ; puis l'or
@@ -4521,7 +4587,7 @@ void main(){float m=texture2D(N,M.xy+M.zw*t).r,al=smoothstep(.36,.62,m);if(al<.0
       e.animate(K, { duration: D, delay: i * pas, fill: 'backwards' }); setTimeout(() => e.isConnected && pose(), i * pas + D * .8); });
     const sortie = (N - 1) * pas + D * .42; P.forEach(d => { d.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(5%) scale(.95)', opacity: 0 }], { duration: 520, delay: sortie, fill: 'forwards', easing: 'ease-in' }).onfinish = () => d.remove(); }); m.suite?.(hote, sortie + 1000);
   }
-  return { monte, jaillit };
+  return { monte, jaillit, prepare, libere };
 })();
 
 ;
@@ -4542,7 +4608,7 @@ const Archipel = (() => {
   /* ---------- album ---------- */
   let f = { r: '', q: '', p: 0, s: '', o: '' }, isle = 0;
   function collection() {
-    keepCol(); Scene.set({ z: 1, f: 'corail' }); Son.play('accueil'); const EX = Arch.EXP, n = Arch.ALL.filter(got).length, sp = Arch.spares(col), Q = quests(), qr = Q.filter(q => q.ok && !q.pris).length, y = $('#screen').scrollTop, stay = !!$('.album');
+    if (col.cas && !Allure.n) Coffre.prepare(); keepCol(); Scene.set({ z: 1, f: 'corail' }); Son.play('accueil'); const EX = Arch.EXP, n = Arch.ALL.filter(got).length, sp = Arch.spares(col), Q = quests(), qr = Q.filter(q => q.ok && !q.pris).length, y = $('#screen').scrollTop, stay = !!$('.album');
     const L = Arch.ALL.filter(d => (f.s === '' || (d.f || '') === FK[f.s]) && (!f.r || d.rar === f.r) && (!f.o || (f.o === 'oui' ? got(d) : f.o === 'non' ? !got(d) : f.o === 'neuf' ? col.neuf.includes(d.id) : f.o === 'nac' ? col.ir?.[d.id] : Arch.spare(col, d))) && (!f.q || plain(`${d.n} ${d.x || ''} ${FAMS[d.fam] || ''}`).includes(plain(f.q)))).sort((a, b) => (a.f ? 0 : 1) - (b.f ? 0 : 1) || FK.indexOf(a.f || '') - FK.indexOf(b.f || '') || a.c - b.c || a.n.localeCompare(b.n)), P = Math.max(1, Math.ceil(L.length / UI.PAGE)); f.p = Math.min(f.p, P - 1);
     show(`<div class="wrap album"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Collection</h2><b class="nacre">${NAC}<span>${col.nac}</span></b></div>
       <div class="cof"><button id="cs" class="${col.or ? 'pret dore' : col.cas ? 'pret' : ''}" aria-label="Ouvrir un casier"><span class="pic">${art('k_casier')}</span></button><div><h3>${col.or ? plur(col.or, 'casier') + ` doré${col.or > 1 ? 's' : ''}` + (col.cas ? ` et ${plur(col.cas, 'casier')}` : '') : col.cas ? plur(col.cas, 'casier') + ' à ouvrir' : 'Prochain casier'}</h3><div class="jauge" style="--a:${pct(col.pts, Arch.price(col))}%;--b:${pct(col.pts, Arch.price(col))}%"><i></i><span>${col.pts}/${Arch.price(col)} points</span></div><p class="det">Chaque partie rapporte des points, même perdue. Au moins une rare par casier, une légendaire au plus tard au ${Arch.PITY.max}e.</p>${col.cas || col.or ? `<button class="btn pri" id="op">Ouvrir${col.or ? ' le doré' : ''}</button>` : ''}</div></div>
@@ -4699,7 +4765,7 @@ void main(){
     return { w, h, D };
   }
   function envoyer() {
-    k = Math.min(1.25, devicePixelRatio || 1, Math.sqrt(950000 / (geo.W * geo.H))); cv.width = geo.W * k; cv.height = geo.H * k; if (!gl || lost) return secours();
+    k = Math.min(1.25, devicePixelRatio || 1, Math.sqrt(Allure.v('carte') / (geo.W * geo.H))); cv.width = geo.W * k; cv.height = geo.H * k; if (!gl || lost) return secours();
     gl.viewport(0, 0, cv.width, cv.height); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, geo.z.w, geo.z.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, geo.z.D);
     for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
     const w = new Float32Array(32); geo.raz.slice(0, 8).forEach((r, i) => w.set(r, i * 4)); gl.uniform4fv(U.W, w); gl.uniform1f(U.nW, Math.min(8, geo.raz.length)); gl.uniform2f(U.R, geo.W, geo.H); gl.uniform1f(U.s, geo.s); gl.uniform1f(U.k, k); gl.uniform1f(U.vert, geo.vert ? 1 : 0); gl.uniform1i(U.H, 0);
@@ -4713,9 +4779,9 @@ void main(){
   }
   let coute = 0;
   function boucle(t, id) {
-    if (id !== tour || !cv.isConnected) return; requestAnimationFrame(x => boucle(x, id)); if (document.hidden || t - der < 31) return; const dt = Math.min(120, t - der); der = t;
+    if (id !== tour || !cv.isConnected) return; requestAnimationFrame(x => boucle(x, id)); if (document.hidden || t - der < Allure.v('pasMer') + 1) return; const dt = Math.min(120, t - der); der = t;
     const e = but - mer; if (e) { mer += Math.sign(e) * Math.min(Math.abs(e), dt / 2600); if (!gl) secours(); } peindre(t);
-    coute += (dt - coute) * .05; if (coute > 58 && k > .6 && gl) { k *= .82; coute = 33; cv.width = geo.W * k; cv.height = geo.H * k; gl.viewport(0, 0, cv.width, cv.height); gl.uniform1f(U.k, k); } // appareil à la peine : image un peu moins fine
+    coute += (dt - coute) * .05; if (coute > Allure.v('pasMer') + 22 && k > [.6, .4, .3][Allure.n] && gl) { k *= .82; coute = Allure.v('pasMer'); cv.width = geo.W * k; cv.height = geo.H * k; gl.viewport(0, 0, cv.width, cv.height); gl.uniform1f(U.k, k); } // appareil à la peine : image un peu moins fine
   }
   // monte la mer dans une page ; la marée affichée glisse vers « maree » (0 basse, 1 haute)
   function monter(el, g, maree, fixe) {
