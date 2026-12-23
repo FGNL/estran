@@ -3411,7 +3411,7 @@ const Traversee = (() => {
   /* ---------- géographie : la même pour une traversée donnée ---------- */
   function des(s) { return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function lieux() {
-    const W = document.documentElement.clientWidth, vh = innerHeight, vert = W < vh * 1.05, H = vert ? Math.max(1060, vh * 1.45) : Math.max(vh, 520), haut = vert ? 0 : 78, bas = vert ? 0 : 112;
+    const W = document.documentElement.clientWidth, vh = innerHeight, vert = W < vh * 1.05, plat = !vert && vh <= 500, H = vert ? Math.max(1060, vh * 1.45) : plat ? Math.max(vh, 440) : Math.max(vh, 520), haut = vert ? 0 : plat ? 88 : 78, bas = vert ? 0 : plat ? 44 : 112;
     const P = {}, M = r.map; for (const k in M) { const n = M[k]; P[k] = vert ? [(.1 + .8 * n.y) * W, 100 + (1 - n.x) * (H - 270)] : [(.02 + .96 * n.x) * W, haut + (.05 + .9 * n.y) * (H - haut - bas)]; }
     const s = vert ? Math.min(1.7, W / 390) : Math.min(1.7, W / 8 / 110, (H - haut - bas) / 4 / 88), graine = Math.round(M.fin.x * 1000 + Object.values(M).reduce((a, n) => a + n.x * 977 + n.y * 353, 0)), d = des(graine), L = [], terres = [], bancs = [], raz = [], pts = [];
     for (const k in M) for (const [t, p] of M[k].to) { const a = P[k], b = P[t], dx = b[0] - a[0], dy = b[1] - a[1], q = Math.hypot(dx, dy), c = (d() - .5) * .22, m = [a[0] + dx / 2 - dy * c, a[1] + dy / 2 + dx * c], u0 = p === 'h' ? .4 : .59, mi = [0, 1].map(i => (1 - u0) ** 2 * a[i] + 2 * u0 * (1 - u0) * m[i] + u0 * u0 * b[i]), an = Math.atan2(dy, dx);
@@ -3420,7 +3420,7 @@ const Traversee = (() => {
     for (const k in M) { const [x, y] = P[k], n = M[k], g = k === 'fin' ? 50 : k === 'port' ? 46 : 27 + d() * 9; let an = 0, best = -1; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, X = x + Math.cos(a) * 30 * s, Y = y + Math.sin(a) * 30 * s, q = Math.min(...pts.map(z => Math.hypot(z[0] - X, z[1] - Y)), 60 * s, X, W - X); if (q > best) { best = q; an = a; } }
       const e = n.t === 'epave' ? 14 : g * .62; terres.push([x + Math.cos(an) * e * s, y + Math.sin(an) * e * s, (n.t === 'epave' ? 15 : n.t === 'rencontre' ? 17 : g) * s, n.t === 'epave' ? .62 : n.t === 'rencontre' ? .74 : n.t === 'fort' || k === 'fin' ? 1.18 : 1.02, 1 + d() * .35, d() * 3]); }
     for (let i = 0; i < 260 && terres.length < 60; i++) { const x = d() * W, y = d() * H, z = (9 + d() * 25) * s; if (Math.min(...pts.map(q => Math.hypot(q[0] - x, q[1] - y))) > z * 1.2 + 17 * s && terres.every(t => Math.hypot(t[0] - x, t[1] - y) > (t[2] + z) * 1.15)) terres.push([x, y, z, .55 + d() * .6, 1 + d() * .7, d() * 3]); }
-    return { cle: [graine, W, H].join(), W, H, s, vert, graine: graine % 97, P, L, terres, bancs, raz };
+    return { cle: [graine, W, H].join(), W, H, s, vert, plat, graine: graine % 97, P, L, terres, bancs, raz };
   }
   const NAVIRE = h => `<img src="${NAVIRE_IMG[h] || NAVIRE_IMG.recif}" alt="">`;
 
@@ -3433,11 +3433,11 @@ const Traversee = (() => {
 <div class="top mer-h"><button class="btn sm" id="bk">Retour</button><h2>Traversée ${/^[AEIOUYÉÈH]/.test(HEROES[r.h].n) ? 'd’' : 'de '}${HEROES[r.h].n}</h2></div>
 <div class="mer-b"><div class="mar m${r.mer}"><i aria-hidden="true"></i><div><b>${MAREE[r.mer][0]}</b><span>${r.pend ? 'Le navire est à quai.' : r.pilote ? 'Vous connaissez la passe : toutes les routes sont ouvertes.' : MAREE[r.mer][1]} ${plus()}</span></div></div><div class="btns">${r.pend ? `<button class="btn pri" id="go">${r.pend.perdu ? 'Retenter' : 'Accoster'}</button>` : `<button class="btn" id="at" ${r.nuit || r.pilote ? 'disabled' : ''}>Attendre la marée</button>`}<button class="btn" id="ca">La cale</button></div></div>`, 'mer-e');
     Mer.monter($('.mer'), g, r.mer, calm); Object.assign(Mer.bat, { x: P[r.at][0], y: P[r.at][1], v: 0 });
-    const S = $('#screen'); S.scrollTop = y0 >= 0 ? y0 : P[r.at][1] - innerHeight * .62; if (y0 >= 0) voir(P[r.at][1]);
+    const S = $('#screen'); S.scrollTop = y0 >= 0 ? y0 : g.plat ? 0 : P[r.at][1] - innerHeight * .62; if (y0 >= 0) voir(P[r.at][1]);
     on('bk', () => { gen++; home(); }); on('ca', cale); if (r.pend) on('go', escale); else $('#at').onclick = attendre;
     $$('.esc').forEach(b => { b.onclick = () => { sfx.click(); fiche(b.dataset.k, o[b.dataset.k]); }; }); return id;
   }
-  const voir = y => $('#screen').scrollTo({ top: y - innerHeight * .62, behavior: calm ? 'auto' : 'smooth' });
+  const voir = y => pos.plat || $('#screen').scrollTo({ top: y - innerHeight * .62, behavior: calm ? 'auto' : 'smooth' });
   function attendre() {
     sfx.click(); box('Attendre la marée ?', `<p>La mer passera à marée ${r.mer ? 'basse' : 'haute'}, et les routes changeront. Le prochain adversaire aura ${CarteR.ATTENTE} PV de plus. Une seule fois par escale.</p>`, [['Attendre', () => { CarteR.attendre(r); garder(r); sfx.tide(); carte(); }, 'pri'], ['Revenir', null]]);
   }
