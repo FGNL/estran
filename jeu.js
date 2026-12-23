@@ -2965,7 +2965,7 @@ function show(html, cls = '') { if (html && window.UI && typeof Tuto === 'object
 const on = (id, f) => { $('#' + id).onclick = () => { sfx.click(); f(); }; };
 function home() {
   Scene.set(null); Son.play('accueil'); const st = store.get('stats', { w: 0, n: 0 }), run = store.get('run'), d = store.get('duel'), nw = !st.n && !d && !run && !store.get('phare')?.n;
-  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map((c, i) => `<span style="animation-delay:${-i * .45}s">${c}</span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div><div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas ? `<em class="pas">${col.cas}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="df">Défis</button><button class="btn" id="vo">Paramètres</button></div></div><div class="pied">${st.n ? `<p>${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="rg">Règles</button></div></div>`);
+  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map(c => `<span${c === 'a' ? ' class="roue"' : ''}></span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div><div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case" id="pl"><i class="im" style="--x:100%;--y:0%"></i><span>Les Grandes Profondeurs</span></button><button class="case" id="ar"><i class="im" style="--x:0%;--y:50%"></i><span>L’Archipel</span></button><button class="case" id="ru"><i class="im" style="--x:100%;--y:50%"></i><span>${run ? 'Continuer la Traversée' : 'Traversée'}</span></button><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas ? `<em class="pas">${col.cas}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button><div class="duo"><button class="btn" id="df">Défis</button><button class="btn" id="vo">Paramètres</button></div></div><div class="pied">${st.n ? `<p>${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p>` : ''}${window.ESTRAN_IMG ? '' : '<button class="lnk" id="hl">Jouer hors ligne</button>'}<button class="lnk" id="rg">Règles</button></div></div>`);
   if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('pl', () => Tuto.porte('plongee', () => Plongee.phare())); on('vo', params); on('df', () => (Tuto.porte || ((_, f) => f()))('defis', () => DefisUI.ecran())); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('ar', () => Tuto.porte('archipel', () => Archipel.map())); on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('ru', () => Tuto.porte('traversee', runHome)); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules());
 }
 /* Progression : un code à copier d'une adresse du jeu à l'autre. Préfixe E1z = compressé, E1j = simple. */
@@ -3080,6 +3080,36 @@ window.UI = { dkNet: () => { dk = { h: 'recif', c: '', r: '', q: '', p: 0 }; },
   jeu, rules, vibre, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
 window.__estran = { get G() { return G; }, get busy() { return busy; }, launch, doAct, think, sync: () => render(clone(G)) };
 }
+
+;
+/* Logo de l'accueil : le gouvernail qui remplace le A tourne quand on le touche. 12 images font un huitième de tour (il se répète 8 fois),
+   la lumière reste donc fixe ; le reste de l'angle est rattrapé par une petite rotation, pour un mouvement continu. */
+window.Gouvernail = (() => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, N = 12, PAS = 45 / N;
+  let a = 0, v = 0, but = null, t0 = 0, el = null, cran = 0, tourne = false;
+  function pose() {
+    const k = Math.round(a / PAS), i = ((k % N) + N) % N;
+    el.style.setProperty('--gx', i % 4 / 3 * 100 + '%'); el.style.setProperty('--gy', (i >> 2) / 2 * 100 + '%'); el.style.setProperty('--gr', (a - k * PAS).toFixed(2) + 'deg');
+  }
+  function pas(t) {
+    if (!el?.isConnected) { tourne = false; a = v = 0; but = null; return; }
+    let dt = Math.min(.05, (t - t0) / 1000); t0 = t;
+    for (; dt > 0; dt -= .008) { const h = Math.min(dt, .008);
+      if (but === null) { v *= Math.exp(-1.05 * h); if (Math.abs(v) < 95) but = Math.round((a + v * .25) / 45) * 45; }  // il ralentit, puis se cale sur une poignée
+      else v += (-20 * (a - but) - 5.4 * v) * h;
+      a += v * h; }
+    const c = Math.floor(a / 45 + .5); if (c !== cran) { cran = c; if (Math.abs(v) < 420) UI.sfx.tic(Math.min(6, Math.abs(v) / 70 | 0)); }
+    if (but !== null && Math.abs(a - but) < .15 && Math.abs(v) < 2) { a = ((but % 360) + 360) % 360; v = 0; but = null; cran = Math.floor(a / 45 + .5); tourne = false; pose(); return; }
+    pose(); requestAnimationFrame(pas);
+  }
+  /* sens : 1 vers la droite, -1 vers la gauche ; plusieurs touches de suite le font tourner plus vite */
+  function lance(e, sens = 1, force = 1) {
+    if (el !== e) { el = e; a = v = 0; cran = 0; } but = null; v = Math.max(-1500, Math.min(1500, (v * sens > 0 ? v : 0) + sens * (calm ? 160 : 640) * force));
+    if (!tourne) { tourne = true; t0 = performance.now(); requestAnimationFrame(pas); }
+  }
+  addEventListener('pointerdown', e => { const r = e.target.closest?.('.home h1 .roue'); if (!r) return; const b = r.getBoundingClientRect(); lance(r, e.clientX < b.left + b.width / 2 ? -1 : 1); UI.sfx.creak(); }, { passive: true });
+  return { lance, etat: () => ({ a, v, tourne }) };
+})();
 
 ;
 // ESTRAN, dos de cartes : choix du joueur, dos des adversaires, cartes qui se retournent en arrivant. Une seule planche, art/v_dos.webp, 4 par rangée.
@@ -4414,7 +4444,7 @@ const Oeufs = (() => {
     const o = L.find(o => Math.hypot(o.x - x, o.y - y) < Math.max(34, o.h * .62)); if (o) { const mot = o.d.touche(o, x, y); trouve(o.k, mot); return; }
     if (l === 'plage') { const q = creuse; if (Math.hypot(q.x - x, q.y - y) > 46 || e.timeStamp - q.t > 1600) q.n = 0; Object.assign(q, { n: q.n + 1, x, y, t: e.timeStamp }); const mer = y < Scene.mer.front * innerHeight - 6; if (mer) { fx.splash(x, y, .35 + q.n * .12); Scene.goutte(x, y, .5); } else Faune.nuage(x, y, .35 + q.n * .1); son.tic(q.n); if (q.n >= 5) { q.n = 0; mer ? dessous(x, y) : trou(x, y); } }
   }, { passive: true });
-  function lettre(e) { const L = [...e.parentNode.children], i = L.indexOf(e), r = e.getBoundingClientRect(); e.animate([{ transform: 'none' }, { transform: 'perspective(400px) translateY(-16px) rotateY(180deg) scale(1.15)', offset: .4 }, { transform: 'perspective(400px) rotateY(360deg)' }], { duration: 900, easing: 'cubic-bezier(.3,1.3,.5,1)' }); son.combo(i, 1); fx.splash(r.left + r.width / 2, r.bottom - 8, .5);
+  function lettre(e) { const L = [...e.parentNode.children], i = L.indexOf(e), r = e.getBoundingClientRect(); if (i !== 4) e.animate([{ transform: 'none' }, { transform: 'perspective(400px) translateY(-16px) rotateY(180deg) scale(1.15)', offset: .4 }, { transform: 'perspective(400px) rotateY(360deg)' }], { duration: 900, easing: 'cubic-bezier(.3,1.3,.5,1)' }); son.combo(i, 1); if (i !== 4) fx.splash(r.left + r.width / 2, r.bottom - 8, .5); // la roue (i = 4) tourne, voir gouvernail.js
     gamme.push(i); if (gamme.length > 6) gamme.shift(); if (gamme.join('') === '012345') { gamme.length = 0; setTimeout(() => { son.win(); L.forEach((s, j) => s.animate([{ transform: 'none' }, { transform: 'translateY(-22px) scale(1.12)' }, { transform: 'none' }], { duration: 700, delay: j * 90, easing: 'ease-in-out' })); fx.surge?.(1); for (let j = 0; j < 3; j++) setTimeout(() => { if (ici() === 'menu') { const o = fais('meduse', innerWidth * (.2 + j * .3), innerHeight * .98); o.vy = -.09; } }, j * 500); trouve('titre'); }, 500); } }
   function navire(x, y) { $('.nav svg, .nav img')?.animate([{ translate: '0 0', rotate: '0deg' }, { translate: '0 -14px', rotate: '-9deg', offset: .3 }, { translate: '0 3px', rotate: '6deg', offset: .65 }, { translate: '0 0', rotate: '0deg' }], { duration: 1100, easing: 'ease-in-out' }); fx.splash(x, y + 12, .8); son.creak(); trouve('navire', any(['« Terre ! » crie la vigie. C’était un crabe.', 'L’équipage salue. Quelqu’un salue trop longtemps.', 'Le mousse demande si on arrive bientôt.', 'La corne de brume enroue tout le monde.'])); }
   function dessous(x, y) { Faune.bras(x, y + 20, innerHeight * .3, 130); son.roar('varech'); setTimeout(() => { fx.splash(x, y, 1.5); fx.shake(9); }, 900); trouve('eau'); }
