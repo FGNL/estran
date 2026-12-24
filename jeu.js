@@ -814,7 +814,7 @@ Hydravion d’élite|m|5 5 3|SU||a red seaplane with a pilot goose doing a loop
 Le Marchand de sable|e|5 3 5||i fa|the sandman, a cloaked figure made of sand pouring sleep over the sea
 Banquet des huit bras|s|5||ha 4; ar 4; pi 1|an octopus chef serving a huge seafood-free banquet table
 Corne de brume|s|3||rs 2; ba 0 2; pi 1|a giant brass foghorn blowing in fog from a cliff
-Tortue bibliothèque|c|6 3 9|R|e so|an ancient turtle with a library of books on its shell
+Tortue érudite=Tortue bibliothèque|c|6 3 9|R|e so|an ancient turtle with a library of books on its shell
 Requin blanc balafré|p|6 7 6||at sf 1 0|a scarred great white shark, menacing look, light rays
 Trésor du galion|s|6||pi 4; rs 2|an immense treasure pile inside a sunken galleon
 Colombe d’écume|o|4 3 3|EL||a white dove made of sea foam
@@ -928,7 +928,7 @@ function parse(spec, spell, d) {
     const done = S.P[p].pl > 0; for (const o of L) { if (o.fam && o.fam !== '*' && (!x || cards[x.id].fam !== o.fam)) continue; if (o.c && (o.c[0] === '&' ? !S.P[p].board.some(q => q !== m && cards[q.id].fam === o.c[1]) : o.c === 'A' ? !done : !COND[o.c][1](S, p))) continue; o.at[2](S, p, m, t === 'i' ? x : null, o.args, spell, o.kw); } };
 }
 const list = [], line = (f, set, rar, s) => {
-  const w = s.split('|'), sp = w[1] === 's', [n] = w, num = w[2].split(' ').map(Number), ks = sp ? '' : w[3], spec = sp ? w[4] : w[4], id = slug(n); if (cards[id]) throw Error('doublon ' + id);
+  const w = s.split('|'), sp = w[1] === 's', [n, vx = n] = w[0].split('='), num = w[2].split(' ').map(Number), ks = sp ? '' : w[3], spec = sp ? w[4] : w[4], id = slug(vx); if (cards[id]) throw Error('doublon ' + id);
   const d = { n, c: num[0], id, art: 'k_' + id, set, rar, pr: w[5] }; if (f !== 'n') d.f = f; if (sp) d.sp_ = 1; else { d.fam = w[1]; d.a = num[1]; d.h = num[2]; if (ks) d.k = mask(ks); }
   if (rar === 'l') d.l = 1; if (set === 'k') { d.tok = 1; d.rar = 'c'; } list.push([d, spec || '', sp]); cards[id] = d;
 };
