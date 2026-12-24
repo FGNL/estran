@@ -1223,7 +1223,7 @@ html,body,#screen,#modal{touch-action:manipulation}
 /* chevauchements : la carte agrandie s'adapte à la place libre (voir placeZoom dans ui.js) */
 #zoom{--zt:1;font-size:calc(min(6.2vw,calc(var(--vh)*3.1),calc(25px*var(--z,1)))*var(--zt));width:max-content;max-width:calc(100vw - 12px)}
 #zoom .zm-t,#zoom.zm-s .gl,#zoom.zm-s .gmar,#zoom.zm-b>:not(.zm-t){display:none}
-#zoom.zm-c{display:grid!important;grid-template-columns:max-content minmax(0,max-content);column-gap:10px;align-items:start;align-content:start}#zoom.zm-c .card{grid-row:1/9}#zoom.zm-c>:not(.card){grid-column:2;margin-top:0;max-width:min(270px,40vw)}
+#zoom[hidden]{display:none!important}#zoom.zm-c:not([hidden]){display:grid!important;grid-template-columns:max-content minmax(0,max-content);column-gap:10px;align-items:start;align-content:start}#zoom.zm-c .card{grid-row:1/9}#zoom.zm-c>:not(.card){grid-column:2;margin-top:0;max-width:min(270px,40vw)}
 #zoom.zm-c.zm-i{grid-template-columns:minmax(0,max-content) max-content}#zoom.zm-c.zm-i .card{grid-column:2}#zoom.zm-c.zm-i>:not(.card){grid-column:1}
 #zoom.zm-b>.zm-t{display:block;box-sizing:border-box;width:max-content;max-width:min(calc(100vw - 16px),460px);border:9px solid #00000003;border-image:var(--n_verre) 26 28 fill/12px 13px stretch;padding:2px 8px;color:var(--ivory);font:500 max(15px,calc(15px*var(--z,1)))/1.2 "Alegreya Sans",sans-serif;text-align:center;text-wrap:balance}#zoom .zm-t b{color:var(--gold)}#zoom .zm-t i{margin:0 .4em;font-style:normal}
 /* cartes en main, téléphone couché : attaque et vie dans les coins du bas, l'image reste libre */

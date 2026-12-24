@@ -3058,9 +3058,10 @@ function infoBouton(k) { // carte de sort dessinée à partir du bouton : ce qu'
 }
 /* Carte agrandie. Règle : elle ne cache jamais ce qu'il faut voir pour décider (cibles, créature choisie, points de vie).
    Plusieurs mises en page sont essayées (explications dessous, à côté, sans explications, bandeau) et la moins gênante gagne. */
-let zoomP = null;
+let zoomP = null, lu = null; // lu : la carte que le joueur lit, null pendant une carte adverse
+const finLu = () => { if (lu) zoom(); }; // ferme sa lecture, jamais la carte que l'adversaire montre
 function zoom(id, e, m) {
-  const z = $('#zoom'); if (!id) { z.hidden = true; zoomP = null; return; } const btn = id === 'pow' || id === 'swap', duel = G && ctx && !$('#game').hidden;
+  const z = $('#zoom'); if (!id) { z.hidden = true; zoomP = lu = null; return; } lu = e; const btn = id === 'pow' || id === 'swap', duel = G && ctx && !$('#game').hidden;
   z.innerHTML = btn ? infoBouton(id) : card(id) + (duel ? Combat.glose(V, ctx, id, m) : '') + gloss(id, m, duel) + `<div class="zm-t"><b>${C[id].n}</b>${cardText(C[id]) ? '<i>·</i>' + cardText(C[id]) : ''}</div>`;
   z.hidden = false; placeZoom(e, !btn && $('.tgt') ? 1 : 0); Relief.scan();
 }
@@ -3137,7 +3138,7 @@ function render(v) {
   }
   Combat.annonce(V, ctx); Combat.peint(V, ctx);
   $('#game').classList.toggle('danger', V.P[0].hp > 0 && V.P[0].hp + V.P[0].armor <= 8 && V.win == null);
-  if (ctx.mode === 'lecon') Tuto.suis(mine && !busy); else if (ctx.mode === 'guide') Guide.suis(mine && !busy); else tips(mine && !busy, cp, cs); vise();
+  if (ctx.mode === 'lecon') Tuto.suis(mine && !busy); else if (ctx.mode === 'guide') Guide.suis(mine && !busy); else tips(mine && !busy, cp, cs); vise(); if (lu && !lu.isConnected) zoom(); // la carte lue a quitté le jeu
 }
 /* ---------- conseils : chacun paraît une seule fois, au moment où il sert, et ne bloque aucun geste ---------- */
 const TIPS = [ // [clé, condition, élément montré, texte]
@@ -3218,7 +3219,7 @@ async function playEv(L) {
       case 'draw': render(e.v); sfx.card(); await sleep(same ? 90 : 170); break;
       case 'play': {
         const from = ctr($('#h' + e.p));
-        if (e.p) { const z = $('#zoom'); z.innerHTML = card(e.id, { ir: 0 }) + (e.tg != null ? `<div class="cible">Cible : <b>${nm(e.tg)}</b></div>` : '') + gloss(e.id, null, 1); z.hidden = false; const pz = placeZoom($('#h' + e.p), 0, e.tg != null ? E(e.tg) : null); sfx.card(); if (!calm) z.animate([{ transform: `translate(${from.x - pz.x - pz.w / 2}px,${from.y - pz.y - pz.h / 2}px) rotateY(180deg) scale(.15)` }, { transform: 'rotateY(0) scale(1.08)', offset: .75 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); await sleep(1100); zoom(); }
+        if (e.p) { const z = $('#zoom'); lu = null; z.innerHTML = card(e.id, { ir: 0 }) + (e.tg != null ? `<div class="cible">Cible : <b>${nm(e.tg)}</b></div>` : '') + gloss(e.id, null, 1); z.hidden = false; const pz = placeZoom($('#h' + e.p), 0, e.tg != null ? E(e.tg) : null); sfx.card(); if (!calm) z.animate([{ transform: `translate(${from.x - pz.x - pz.w / 2}px,${from.y - pz.y - pz.h / 2}px) rotateY(180deg) scale(.15)` }, { transform: 'rotateY(0) scale(1.08)', offset: .75 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); await sleep(1100); if (!lu) zoom(); }
         render(e.v); if (e.spell) { const f = C[e.id].f || 'n'; if (!await FX2.spell(e.id, from, e.tg != null ? ctr(at) : null, e.p)) { sfx.spell(f); if (e.tg != null) await cast(f, from, ctr(at)); else await castAll(f, e.p); } } break; }
       case 'summon': if (C[e.id].l && await Legendes.entre(e.id, () => { render(e.v); return E(e.tg); })) { shake(13); await sleep(same ? 200 : 420); break; } if (C[e.id].l) await legend(e.id); render(e.v); sfx.unit(C[e.id]); { const c = ctr(E(e.tg)), f = C[e.id].f || 'n'; setTimeout(() => { land(c.x, c.y + 34, C[e.id].l ? 1.7 : C[e.id].c >= 5 ? 1.3 : .9); FX2.summon(C[e.id], c); if (f !== 'n') burst(c.x, c.y + 20, FXC[f], 10, 4, -.04); shake(C[e.id].l ? 13 : C[e.id].c >= 5 ? 7 : 2); }, 190); if (C[e.id].l) { rays(c.x, c.y, '#ffcf5a'); burst(c.x, c.y, ['#ffcf5a', '#fff'], 44, 11); } } await sleep(same ? 110 : 230); break;
       case 'atk': {
@@ -3304,6 +3305,9 @@ $('#game').addEventListener('pointerdown', ev => {
   else if (ready() && e.id === 'pow' && canPow(G, 0) && powTargets(G, 0)) s = { pow: 1, need: 1 };
   drag = { e, s, x: ev.clientX, y: ev.clientY, t: Date.now(), moved: false };
   if (e.classList.contains('hc')) layHand();
+  if (ev.pointerType !== 'mouse' && e.classList.contains('tok')) { // un instant d'attente là où un toucher bref ou un glissé veut dire autre chose que lire
+    const D = drag, u = +e.dataset.u, voit = () => { const m = drag === D && !D.moved && V && find(V, u); if (m) zoom(m.id, e, m); }, t = sel && ready() && legal(sel).includes(u) ? 280 : s ? 150 : 0; t ? setTimeout(voit, t) : voit();
+  }
 });
 addEventListener('pointermove', ev => {
   if (!drag) return; const x = ev.clientX, y = ev.clientY, s = drag.s; if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 11) return;
@@ -3363,8 +3367,10 @@ function up(ev) {
     if (s.u != null) { if (y > $('#hand').getBoundingClientRect().top) return; const q = $('#swap').getBoundingClientRect(); if (x > q.left - 6 && x < q.right + 6 && y > q.top - 6 && y < q.bottom + 6) return void doAct({ t: 'swap', u: s.u }); if (!s.ok || y > $('.me').getBoundingClientRect().top) return; if (!s.need) return void doAct(toA(s)); }
     const t = hit(x, y); if (legal(s).includes(t)) doAct(toA(s, t)); return;
   }
-  tap(d.e, s); layHand();
+  const doigt = ev.pointerType !== 'mouse', lire = doigt && lu === d.e && Date.now() - d.t > 500; // un long appui sert à lire : le relâcher ne joue rien
+  if (!lire) tap(d.e, s); if (doigt) finLu(); layHand();
 }
+addEventListener('blur', finLu); document.addEventListener('visibilitychange', () => { if (document.hidden) finLu(); });
 /* Appui long sur les deux boutons ronds : leur descriptif reste tant que le doigt est posé, et le relâcher ne déclenche rien. */
 const aide = e => e.id !== 'swap' || ctx?.mode !== 'enigme'; // dans une énigme, ce bouton annule le dernier coup
 let appui = null, muet = 0;
@@ -3388,8 +3394,8 @@ function tap(e, s) {
   if (e.classList.contains('hero')) return heroBox(+e.id[1]); if (t != null) { const m = find(V, t); m && zoom(m.id, e, m); }
 }
 $('#game').addEventListener('click', ev => { if (ev.target.closest('.tok,.hc,.hero,button') || presCarte(ev)) return; if (sel && !sel.need && sel.u != null && ready()) return void doAct(toA(sel)); sel = null; clearAim(); zoom(); if (V && !busy) render(V); });
-$('#game').addEventListener('pointerover', ev => { if (ev.pointerType !== 'mouse' || drag || sel || busy) return; const e = ev.target.closest('.hc,.tok,#pow,#swap'); if (!e) return zoom(); if (e.id) return aide(e) ? zoom(e.id, e) : zoom(); const u = +e.dataset.u; if (e.classList.contains('hc')) zoom(V.P[0].hand.find(c => c.u === u)?.id, e); else { const m = find(V, u); m && zoom(m.id, e, m); } });
-$('#game').addEventListener('pointerleave', ev => { if (!sel && ev.pointerType === 'mouse') zoom(); });
+$('#game').addEventListener('pointerover', ev => { if (ev.pointerType !== 'mouse' || drag) return; const e = ev.target.closest('.hc,.tok,#pow,#swap'); if (!e || e !== lu) finLu(); if (!e || e === lu || !V || busy && !libre()) return; if (e.id) return void (aide(e) && zoom(e.id, e)); const u = +e.dataset.u; if (e.classList.contains('hc')) zoom(V.P[0].hand.find(c => c.u === u)?.id, e); else { const m = find(V, u); m && zoom(m.id, e, m); } });
+$('#game').addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !drag) finLu(); });
 $('#end').onclick = () => { if (ready()) { sfx.click(); doAct({ t: 'end' }); } };
 $('#swap').onclick = () => { if (ctx.mode === 'enigme') return DefisUI.annule(); if (!ready() || !canSwap(G, 0)) return swapBox(); sel = sel?.swap ? null : { swap: 1 }; clearAim(); render(V); };
 $('#tide').onclick = () => Combat.maree(); $('#histo').onclick = () => { sfx.click(); Combat.histo(); };
