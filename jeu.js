@@ -3019,7 +3019,7 @@ function punch(c, k) { // coup de caméra : le plateau se resserre un instant su
 function shake(n) { if (!calm) $('#game').animate([0, 1, -1, .6, -.4, 0].map(k => ({ transform: `translate(${k * n}px,${-k * n * .7}px)` })), { duration: 260 }); }
 async function banner(t, c, ms = 750) { const b = $('#banner'), d = document.createElement('div'); d.textContent = t; if (c) d.style.setProperty('--b', c); b.replaceChildren(d); d.animate([{ transform: 'scaleX(0) rotate(-3deg)' }, { transform: 'scaleX(1.06) rotate(-2deg)', offset: .22 }, { transform: 'scaleX(1) rotate(-2deg)', offset: .8 }, { transform: 'scaleX(1) rotate(-2deg)', opacity: 0 }], { duration: ms + 250, fill: 'forwards' }); await sleep(ms); }
 const LINES0 = { ...Dive.LINES, recif: ['Tout repousse, même après moi.', 'Regardez-le fleurir !'], braise: ['J’ai apporté le feu. Vous, l’eau, j’espère ?', 'Toutes les pièces, FEU !'], abysse: ['Le fond vous a gardé une place.', 'Le cortège se met en marche.'], orage: ['Trois secondes entre l’éclair et le bruit. Comptez.', 'Le ciel est à moi.'] };
-const POIDS = [['.tok,.hero', 6], ['#histo', 3], ['#pow,#swap,#end,#menuB,.deck,.bar.me .who', 5], ['.bar.foe .who,.backs', 2], ['#hand', 7], ['#tide,#combo:not([hidden])', 4], ['.say,.tip.on', 9], ['#hint', .15]];
+const POIDS = [['.tok,.hero', 6], ['#histo', 3], ['#pow,#swap,#end,#menuB,.deck,.bar.me .who', 5], ['.bar.foe .who,.backs', 2], ['#hand', 7], ['#tide,#combo:not([hidden])', 4], ['.say,.tip.on', 9], ['#zoom:not([hidden])>*', 8], ['#hint', .15]];
 function pose(d, ancre, larg, Z = []) { // d est déjà dans la page ; ancre = élément concerné ; larg = largeurs possibles
   const haut = Math.max(0, parseFloat(getComputedStyle($('#game')).paddingTop) - 6); // jamais sous l'heure du téléphone
   const jeu = $('#game').getBoundingClientRect(), M = POIDS.flatMap(([q, k]) => $$(q).filter(e => e !== d).map(e => { if (e.matches('.tok')) { const x = jeu.left + e.offsetLeft, y = jeu.top + e.offsetTop; return [x - 3, y - 3, x + e.offsetWidth + 3, y + e.offsetHeight + 4, k]; } // la place finale, même si la créature tombe encore
@@ -3042,11 +3042,11 @@ function card(id, o = {}) {
   const d = C[id], c = o.cost ?? d.c, ir = o.ir ?? col.ir?.[id], pc = d.tok ? 0 : o.pc ?? pcC(id);
   return `<div class="card ${ir ? 'ir ' : ''}${pc ? `cnv cn${pc} ` : ''}f-${d.f || 'n'} ${d.sp_ ? 'so' : 'cr'} ${d.l ? 'lg' : ''} ${d.of ? 'gv' : ''} r-${d.rar || 'c'}"><div class="pic">${art(d.art, d.f)}</div>${ir ? '<i class="irz" aria-hidden="true"></i>' : ''}${pc ? '<i class="cnf" aria-hidden="true"></i>' : ''}${d.fam ? `<div class="fa">${FAMS[d.fam]}</div>` : ''}<div class="co ${c < d.c ? 'less' : ''}">${c}</div><div class="nm">${d.tok ? '' : `<i class="gem" title="${RAR[d.rar] || ''}"></i>`}<span${d.n.length > 21 ? ' class="lgn"' : ''}>${d.n}</span></div><div class="tx"><p${cardText(d).replace(/<[^>]*>/g, '').length > 62 ? (cardText(d).replace(/<[^>]*>/g, '').length > 102 ? ' class="lng xlg"' : ' class="lng"') : ''}>${cardText(d).replace(/ ([:;!?])/g, '\u00a0$1')}</p></div>${d.sp_ ? '' : `<div class="st a">${d.a}</div><div class="st h">${d.h}</div>`}</div>`;
 }
-function gloss(id, m) {
+function gloss(id, m, duel) { // en duel, ni famille ni rareté : la carte les montre déjà
   const d = C[id], t = d.x || '', L = kwList((d.k || 0) | (m?.k || 0)).map(k => KW[k]);
   for (const k in KW) if (t.includes('<b>' + KW[k][0]) && !L.includes(KW[k])) L.push(KW[k]);
   for (const k in GLOSS) if (t.includes('<b>' + k)) L.push([k, GLOSS[k]]);
-  if (d.fam) L.push([FAMS[d.fam], 'Famille de la créature.']); if (d.rar && !d.tok) L.push([RAR[d.rar], d.set === 't' ? 'Carte gagnée contre un maître de l’Archipel.' : 'Rareté de la carte.']);
+  if (!duel) { if (d.fam) L.push([FAMS[d.fam], 'Famille de la créature.']); if (d.rar && !d.tok) L.push([RAR[d.rar], d.set === 't' ? 'Carte gagnée contre un maître de l’Archipel.' : 'Rareté de la carte.']); }
   if (m?.z) L.push(['Gelée', GLOSS['Gèle']]); if (m?.x) L.push(['Tue', 'Ses effets ont été retirés.']);
   return `<div class="gl">${L.map(([a, b]) => `<div><b>${a}</b> : ${b}</div>`).join('')}</div>`;
 }
@@ -3056,11 +3056,32 @@ function infoBouton(k) { // carte de sort dessinée à partir du bouton : ce qu'
   const L = [['Une fois par tour', etat]]; if (pow && h.p2 && h.goal) L.push(q.up ? ['Éveil', 'accompli, le pouvoir est à sa pleine force.'] : ['Éveil', `${h.qt} (${Math.min(q.q, h.goal)}/${h.goal}). Le pouvoir devient ${h.p2[0]} : ${h.p2[1]}`]); if (!pow) L.push(['Réserve', 'elle peut payer cette perle.']);
   return `<div class="card so f-${q.hero}"><div class="pic pib">${pow ? PI[q.hero] : hook}</div><div class="co">${c}</div><div class="nm"><span>${n}</span></div><div class="tx"><p${t.length > 62 ? ' class="lng"' : ''}>${t}</p></div></div><div class="gl">${L.map(([a, b]) => `<div><b>${a}</b> : ${b}</div>`).join('')}</div>`;
 }
+/* Carte agrandie. Règle : elle ne cache jamais ce qu'il faut voir pour décider (cibles, créature choisie, points de vie).
+   Plusieurs mises en page sont essayées (explications dessous, à côté, sans explications, bandeau) et la moins gênante gagne. */
+let zoomP = null;
 function zoom(id, e, m) {
-  const z = $('#zoom'); if (!id) { z.hidden = true; return; }
-  z.innerHTML = id === 'pow' || id === 'swap' ? infoBouton(id) : card(id) + (G && ctx && !$('#game').hidden ? Combat.glose(V, ctx, id, m) : '') + gloss(id, m); z.hidden = false; Relief.scan(); const r = e.getBoundingClientRect(), w = z.offsetWidth, h = z.offsetHeight;
-  z.style.left = Math.max(12, Math.min(W - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
-  const up = r.top - h - 14, dn = r.bottom + 14; z.style.top = Math.max(12, up > 8 ? up : dn + h < H ? dn : 12) + 'px';
+  const z = $('#zoom'); if (!id) { z.hidden = true; zoomP = null; return; } const btn = id === 'pow' || id === 'swap', duel = G && ctx && !$('#game').hidden;
+  z.innerHTML = btn ? infoBouton(id) : card(id) + (duel ? Combat.glose(V, ctx, id, m) : '') + gloss(id, m, duel) + `<div class="zm-t"><b>${C[id].n}</b>${cardText(C[id]) ? '<i>·</i>' + cardText(C[id]) : ''}</div>`;
+  z.hidden = false; placeZoom(e, !btn && $('.tgt') ? 1 : 0); Relief.scan();
+}
+function placeZoom(e, vise, but) { // vise : une cible est à choisir ; but : la cible d'une carte adverse
+  const z = $('#zoom'), cs = getComputedStyle($('#game')), px4 = k => parseFloat(cs['padding' + k]) || 0, haut = 6 + Math.max(0, px4('Top') - 6), bas = H - Math.max(6, px4('Bottom')), g0 = Math.max(8, px4('Left')), d0 = Math.max(8, px4('Right')), // jamais sous l'encoche ni la barre du bas
+     K1 = W * H / 329000, R = [];
+  const zone = (q, k, g = 2) => (typeof q === 'string' ? $$(q) : [q]).forEach(x => { if (!x) return; const r = x.getBoundingClientRect(); if (r.width) R.push([r.left - g, r.top - g, r.right + g, r.bottom + g, k]); });
+  zone('.hero .hp', 60, 3); zone('.hero', 10); zone('.who', 8); zone('#end', 16); zone('#pow,#swap,.deck,#menuB', 2); zone('#tide,#histo', 2); zone('.say', 6); zone('#combo:not([hidden])', 3);
+  if (e.matches('.hc')) { zone('#hand .hc', vise ? 1 : 3); zone('#b1 .tok', 6); zone('#b0 .tok', 4); } else { zone('#hand', vise ? .3 : 1); zone('.tok', 6); }
+  { const h = $('#hint'), g = document.createRange(); g.selectNodeContents(h); if (h.offsetWidth) zone(g, vise ? 5 : 1); } // la consigne : son texte, pas son parchemin
+  zone(e, 40, 4); if (but) zone(but, 40, 6); if (vise) zone('.tgt', 40, 6);
+  const gl = !!z.querySelector('.gl:not(:empty),.gmar'), F = [['', 0], ...(gl ? [['zm-c', 0], ['zm-c zm-i', 0], ['zm-s', vise ? 3e3 : e.matches('.tok') ? 2e4 : 9e4]] : []), ...(z.querySelector('.zm-t') ? [['zm-b', vise ? 14e3 : 1e9]] : [])], a = ctr(e); let best = null;
+  for (const [f, p] of F) for (const t of f === 'zm-b' || H <= 500 ? [1] : [1, .84]) {
+    z.className = f; z.style.setProperty('--zt', t); const w = z.offsetWidth, h = z.offsetHeight, P = [...z.children].filter(c => c.offsetWidth && !c.matches(':empty')).map(c => [c.offsetLeft, c.offsetTop, c.offsetLeft + c.offsetWidth, c.offsetTop + c.offsetHeight]); if (!w || w > W - g0 - d0 + 4) continue;
+    const y1 = Math.max(haut, bas - h), x1 = Math.max(g0, W - w - d0), px = Math.max(6, (x1 - g0) / 28), py = Math.max(5, (y1 - haut) / 28), sort = Math.max(0, haut + h - bas) * w * 30;
+    for (let y = haut; y <= y1 + .5; y += py) for (let x = g0; x <= x1 + .5; x += px) {
+      let c = (p + (t < 1 ? 5e3 : 0)) * K1 + sort + (f === 'zm-b' ? Math.abs(x + w / 2 - W / 2) * 60 : Math.hypot(x + w / 2 - a.x, y + h / 2 - a.y) * 6) + (zoomP ? Math.hypot(x - zoomP.x, y - zoomP.y) * 12 : 0); // elle reste en place quand le doigt passe d'une carte à l'autre
+      for (const r of R) for (const q of P) { const i = Math.min(x + q[2], r[2]) - Math.max(x + q[0], r[0]), j = Math.min(y + q[3], r[3]) - Math.max(y + q[1], r[1]); if (i > 0 && j > 0) c += i * j * r[4]; }
+      if (!best || c < best.c) best = { c, x, y, w, h, f, t };
+    } }
+  z.className = best.f; z.style.setProperty('--zt', best.t); z.style.left = best.x + 'px'; z.style.top = best.y + 'px'; return zoomP = best;
 }
 
 /* ---------- rendu du plateau ---------- */
@@ -3197,7 +3218,7 @@ async function playEv(L) {
       case 'draw': render(e.v); sfx.card(); await sleep(same ? 90 : 170); break;
       case 'play': {
         const from = ctr($('#h' + e.p));
-        if (e.p) { const z = $('#zoom'); z.innerHTML = card(e.id, { ir: 0 }) + (e.tg != null ? `<div class="cible">Cible : <b>${nm(e.tg)}</b></div>` : '') + gloss(e.id); z.hidden = false; z.style.left = W / 2 - z.offsetWidth / 2 + 'px'; z.style.top = H * .2 + 'px'; sfx.card(); if (!calm) z.animate([{ transform: `translate(${from.x - W / 2}px,${from.y - H * .4}px) rotateY(180deg) scale(.15)` }, { transform: 'rotateY(0) scale(1.08)', offset: .75 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); await sleep(1100); z.hidden = true; }
+        if (e.p) { const z = $('#zoom'); z.innerHTML = card(e.id, { ir: 0 }) + (e.tg != null ? `<div class="cible">Cible : <b>${nm(e.tg)}</b></div>` : '') + gloss(e.id, null, 1); z.hidden = false; const pz = placeZoom($('#h' + e.p), 0, e.tg != null ? E(e.tg) : null); sfx.card(); if (!calm) z.animate([{ transform: `translate(${from.x - pz.x - pz.w / 2}px,${from.y - pz.y - pz.h / 2}px) rotateY(180deg) scale(.15)` }, { transform: 'rotateY(0) scale(1.08)', offset: .75 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); await sleep(1100); zoom(); }
         render(e.v); if (e.spell) { const f = C[e.id].f || 'n'; if (!await FX2.spell(e.id, from, e.tg != null ? ctr(at) : null, e.p)) { sfx.spell(f); if (e.tg != null) await cast(f, from, ctr(at)); else await castAll(f, e.p); } } break; }
       case 'summon': if (C[e.id].l && await Legendes.entre(e.id, () => { render(e.v); return E(e.tg); })) { shake(13); await sleep(same ? 200 : 420); break; } if (C[e.id].l) await legend(e.id); render(e.v); sfx.unit(C[e.id]); { const c = ctr(E(e.tg)), f = C[e.id].f || 'n'; setTimeout(() => { land(c.x, c.y + 34, C[e.id].l ? 1.7 : C[e.id].c >= 5 ? 1.3 : .9); FX2.summon(C[e.id], c); if (f !== 'n') burst(c.x, c.y + 20, FXC[f], 10, 4, -.04); shake(C[e.id].l ? 13 : C[e.id].c >= 5 ? 7 : 2); }, 190); if (C[e.id].l) { rays(c.x, c.y, '#ffcf5a'); burst(c.x, c.y, ['#ffcf5a', '#fff'], 44, 11); } } await sleep(same ? 110 : 230); break;
       case 'atk': {
@@ -3362,7 +3383,7 @@ function tap(e, s) {
   if (sel?.swap && s?.u != null) return void doAct({ t: 'swap', u: s.u });
   if (sel && t != null && ready() && legal(sel).includes(t)) return void doAct(toA(sel, t));
   if (sel && !sel.need && sel.u != null && t != null) return void doAct(toA(sel));
-  clearAim(); if (s && !s.view && (s.ok ?? 1)) { const same = sel && (sel.u ?? sel.a) === (s.u ?? s.a); sel = same ? null : s; if (same) zoom(); else { if (s.need) aim(s); else $('#b0').classList.add('drop'); if (s.a != null) zoom(find(G, s.a).id, e, find(G, s.a)); } render(V); if (sel?.need) aim(sel); return; }
+  clearAim(); if (s && !s.view && (s.ok ?? 1)) { const same = sel && (sel.u ?? sel.a) === (s.u ?? s.a); sel = same ? null : s; if (same) zoom(); else { if (s.need) aim(s); else $('#b0').classList.add('drop'); if (s.a != null) zoom(find(G, s.a).id, e, find(G, s.a)); else if (s.u != null && s.need) zoom(G.P[0].hand.find(c => c.u === s.u)?.id, e); } render(V); if (sel?.need) aim(sel); return; }
   sel = null; render(V); if (s?.view) return; if (e.id === 'pow') { if (ready() && canPow(G, 0) && !powTargets(G, 0)) return void doAct({ t: 'pow' }); return heroBox(0); }
   if (e.classList.contains('hero')) return heroBox(+e.id[1]); if (t != null) { const m = find(V, t); m && zoom(m.id, e, m); }
 }
@@ -4696,13 +4717,15 @@ const Oiseau = (() => {
   }
   /* ---------- le vol ---------- */
   const lieu = () => { const jeu = !document.getElementById('game').hidden, s = Scene.spot; if (s?.isle) return 'plage'; if (jeu) return Scene.mer && !s ? 'plage' : ''; return document.querySelector('.home') || s?.ph ? 'ciel' : ''; }; // jamais sous l'eau
-  const occupe = () => document.hidden || UI.fige || document.querySelector('#fin,#lgd,#casse');
+  const occupe = () => document.hidden || UI.fige || document.querySelector('#fin,#lgd,#casse,.tgt,#zoom:not([hidden])'); // ni pendant le choix d'une cible, ni devant une carte qu'on lit
   const courbe = ([a, b, c], u, k) => (1 - u) ** 2 * a[k] + 2 * u * (1 - u) * b[k] + u * u * c[k];
   function passe(ou = lieu(), g) { // une traversée : elle entre d'un côté, vire doucement, sort de l'autre
     if (!ou || mort || calme || vol && !g) return false; const W = innerWidth, H = innerHeight, m = Math.min(W, H), dr = g?.dr ?? (Math.random() < .5 ? 1 : -1), ciel = ou === 'ciel', bas = Scene.spot?.isle && document.getElementById('game').hidden, env = ciel ? lim(m * rn(.17, .25), 62, 150) : lim(m * rn(.30, .37), 112, 230), b = env * .8, dep = !!vol;
-    const gene = [...document.querySelectorAll('.tok,.hero,.who,.btn,.case,.deck,.bar.me,#hint,#tide,#end,#hand,#screen :is(h1,h2,p,small)')].map(e => e.getBoundingClientRect()).filter(r => r.width && r.bottom > 0 && r.top < H), g0 = env * .22;
+    const gene = [...document.querySelectorAll('.tok,.hero,.who,.btn,.case,.deck,.bar.me,#hint,#tide,#end,#hand,#screen :is(h1,h2,p,small)')].map(e => e.getBoundingClientRect()).filter(r => r.width && r.bottom > 0 && r.top < H), g0 = env * .22, lus = ou === 'plage' && !document.getElementById('game').hidden ? [...document.querySelectorAll('.who,.hero')].map(e => { let left = 0, top = 0; for (let o = e; o; o = o.offsetParent) { left += o.offsetLeft; top += o.offsetTop; } return { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight }; }).filter(r => r.right > r.left) : [], g1 = env * .5; // leur place finale, même pendant l'entrée en scène
+   
+    const ban = [Math.max(0, ...lus.filter(r => r.top < H / 2).map(r => r.bottom)) + g1, Math.min(H, ...lus.filter(r => r.top >= H / 2).map(r => r.top)) - g1]; if (lus.length && ban[1] < ban[0]) return false; // en duel, il passe entre les deux capitaines : noms et points de vie restent lisibles
     let P, note = -1; for (let n = 0; n < 24; n++) { // parmi vingt-quatre routes, celle que les cartes et les boutons cachent le moins
-      const y0 = H * (ciel ? rn(.05, .32) : bas ? rn(.7, .94) : rn(.14, .62)), y1 = H * (ciel ? rn(.02, .24) : bas ? rn(.6, .9) : rn(.14, .62)), R = [[dr > 0 ? -b : W + b, y0], [W * rn(.35, .65), (y0 + y1) / 2 + rn(-1, 1) * H * (ciel || bas ? .08 : .16)], [dr > 0 ? W + b : -b, y1]]; let v = Math.random() * 2;
+      const y0 = lus.length ? rn(...ban) : H * (ciel ? rn(.05, .32) : bas ? rn(.7, .94) : rn(.14, .62)), y1 = lus.length ? rn(...ban) : H * (ciel ? rn(.02, .24) : bas ? rn(.6, .9) : rn(.14, .62)), R = [[dr > 0 ? -b : W + b, y0], [W * rn(.35, .65), lus.length ? rn(...ban) : (y0 + y1) / 2 + rn(-1, 1) * H * (ciel || bas ? .08 : .16)], [dr > 0 ? W + b : -b, y1]]; let v = Math.random() * 2;
       for (let i = 1; i < 16; i++) { const x = courbe(R, i / 16, 0), y = courbe(R, i / 16, 1); if (!gene.some(r => x > r.left - g0 && x < r.right + g0 && y > r.top - g0 && y < r.bottom + g0)) v++; } if (v > note) { note = v; P = R; } }
     vol = { ou, env, dr, t: 0, der: 0, ph: rn(0, 6), amp: 0, cap: null, pen: 0, D: (W + 2 * b) / (ciel ? 34 + W * .055 : 40 + W * .075), P, note, bat: rn(.4, 1), fin: rn(2, 3.4), haut: rn(0, 6), ...g }; const c = Math.ceil(env * 1.24), d = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = c * d; cv.style.width = cv.style.height = c + 'px'; cv.style.display = 'block'; vol.c = c; if (!dep) requestAnimationFrame(image); return true;
   }
