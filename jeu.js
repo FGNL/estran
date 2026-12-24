@@ -2787,7 +2787,8 @@ const Carnet = (() => {
     ['recif', Lg("Corail de Wynne"), Lg("Wynne au niveau 12.")], ['braise', Lg("Braise de Margot"), Lg("Margot au niveau 12.")], ['abysse', Lg("Abysse d’Ombeline"), Lg("Ombeline au niveau 12.")], ['orage', Lg("Orage d’Isor"), Lg("Isor au niveau 12.")],
     ['nacre', Lg("Nacre vivante"), Lg("Un capitaine au niveau 25.")], ['or', Lg("Or des douze maîtres"), Lg("Exploit « Tour de l’Archipel », palier or.")],
   ];
-  const CADV = [Lg("Bois flotté"), Lg("Lanterne de cuivre"), Lg("Corail et bronze"), Lg("Argent des hippocampes"), Lg("Le Kraken"), Lg("Sirènes d’or"), Lg("Dragon des tempêtes"), Lg("Trône de l’océan")].map((n, i) => ['v' + (i + 1), n, Lg("Un capitaine au niveau {0}.",i * 10 + 10)]); // cadres de niveau, un tous les 10 niveaux : jamais stockés, le niveau suffit
+  const CNIV = ['laiton', 'v1', 'v3', 'v4', 'v6', 'v7'], CCPT = { v2: 25, v5: 50, v9: 75, v8: 100 }; // le cadre d'un capitaine, un tous les 10 niveaux (bois, corail, argent, or, dragon) ; les autres viennent du compte
+  const CADV = [Lg("Bois flotté"), Lg("Lanterne de cuivre"), Lg("Corail et bronze"), Lg("Argent des hippocampes"), Lg("Le Kraken"), Lg("Sirènes d’or"), Lg("Dragon des tempêtes"), Lg("Trône de l’océan"), Lg("Cœur du volcan")].map((n, i) => { const c = CNIV.indexOf('v' + (i + 1)); return ['v' + (i + 1), n, c > 0 ? Lg("Un capitaine au niveau {0}.",c * 10) : Lg("Votre compte au niveau {0}.",CCPT['v' + (i + 1)]), c > 0 ? c * 10 : CCPT['v' + (i + 1)] + 100]; }).sort((a, b) => a[3] - b[3]); // cinq cadres de capitaine, jamais stockés, le niveau suffit ; quatre cadres de compte, dans e.cad
   const TR = { 3: Lg("Mousse"), 8: Lg("Pied marin"), 13: Lg("Gabier"), 18: Lg("Coureur de grèves"), 23: Lg("Second du bord"), 28: Lg("Flibustier"), 33: Lg("Vieux loup de mer"), 38: Lg("Terreur des bars à sable"), 43: Lg("Capitaine au long cours"), 48: Lg("Légende de l’Estran") };
   const TM = { recif: [Lg("Main verte"), Lg("Jardinier du récif"), Lg("Ami des coraux"), Lg("Mémoire du récif")], braise: [Lg("Mèche courte"), Lg("Maître artificier"), Lg("Moustache roussie"), Lg("Feu de la Saint-Jean")], abysse: [Lg("Invité du mardi"), Lg("Voix des fonds"), Lg("Lampe des abysses"), Lg("Hôte du grand fond")], orage: [Lg("Paratonnerre"), Lg("Dompte-foudre"), Lg("Œil du cyclone"), Lg("Colère du ciel")] };
   const DER = 50; // la route s'arrête à l'escale 50, puis tourne en rond : nacre à chaque escale, casier doré toutes les 10
@@ -2795,18 +2796,32 @@ const Carnet = (() => {
     if (n > DER) return n % 10 ? { n: 30 } : { o: 1 }; if (n === DER) return { d: 'ancre', o: 1 }; if (n % 10 === 0) return { o: 1 };
     const m = n % 10; return m === 5 ? { k: ['argent', 'cuivre', 'jade', 'glace', 'nuit'][n / 10 | 0], n: 20 } : TR[n] ? { t: TR[n], n: 20 } : m === 1 ? { c: 1 } : m === 2 || m === 6 || m === 7 ? { n: 40 } : { i: 1 };
   }
-  /* ---------- niveaux des capitaines, de 1 à 80 : la montée suit un arc de cercle, rapide au début, lente à la fin ---------- */
+  /* ---------- niveaux : capitaine de 1 à 50, carte de 1 à 15, compte de 1 à 100. Chaque niveau demande plus que le précédent, comme un niveau de compte ---------- */
+  const seuils = (max, T, ref, p, a) => Array.from({ length: max + 1 }, (_, n) => n < 2 ? 0 : Math.round(T * ((n - 1) / ref) ** p + a * (n - 1))), rang = (S, x) => { let n = 1; while (n < S.length - 1 && x >= S[n + 1]) n++; return n; };
   // m[h] : x expérience, l dernier niveau dont la récompense est prise, p ancienne maîtrise (10 rangs, avant les niveaux) : ce qui a été pris alors n'est pas redonné
-  const NMAX = 80, SEUIL = (() => { const S = .985, X = 11200, A = u => 1 - Math.sqrt(1 - u * u); return Array.from({ length: NMAX + 1 }, (_, n) => n < 2 ? 0 : Math.round(X * A(S * (n - 1) / (NMAX - 1)) / A(S) + 3 * (n - 1))); })();
-  const niv = x => { let n = 1; while (n < NMAX && x >= SEUIL[n + 1]) n++; return n; }, nivH = (e, h) => niv(e.m[h]?.x || 0), haut = e => Math.max(...HS.map(h => nivH(e, h))), pal = n => n >= NMAX ? 4 : n / 20 | 0, pv = n => pal(n); // médaille de 0 à 4, et 1 PV de départ par médaille
+  const NMAX = 50, SEUIL = seuils(NMAX, 36000, 79, 2.6, 6);
+  const niv = x => rang(SEUIL, x), nivH = (e, h) => niv(e.m[h]?.x || 0), haut = e => Math.max(...HS.map(h => nivH(e, h))), pal = n => Math.max(0, Math.min(4, (n / 10 | 0) - 1)), pv = n => pal(n); // médaille de 0 à 4 (niveaux 20, 30, 40 et 50), et 1 PV de départ par médaille
   /* ---------- niveaux des cartes, de 1 à 15 : l'apparence seulement, jamais une statistique. e.nc[id] = points : 2 par carte posée (3 fois au plus par partie), 1 de plus si la partie est gagnée ---------- */
-  const CSEUIL = [0, 0, 4, 9, 15, 24, 36, 50, 68, 90, 118, 155, 205, 270, 350, 450], CMAX = 15, nivC = x => { let n = 1; while (n < CMAX && x >= CSEUIL[n + 1]) n++; return n; }, palC = n => n / 5 | 0; // palier de 0 à 3 : un cadre aux niveaux 5, 10 et 15
+  const CMAX = 15, CSEUIL = seuils(CMAX, 1600, 14, 2.4, 2), nivC = x => rang(CSEUIL, x), palC = n => n / 5 | 0; // palier de 0 à 3 : un cadre aux niveaux 5, 10 et 15
   const CADC = [Lg("Bois flotté"), Lg("Laiton du vieux port"), Lg("Argent et corail"), Lg("Trésor des dragons")];
   function gagneC(e, L, w) { e.nc ??= {}; const M = []; for (const id in L) { if (!CC[id] || CC[id].tok) continue; const a = e.nc[id] || 0, b = Math.min(CSEUIL[CMAX], a + 2 * Math.min(3, L[id]) + (w ? 1 : 0)); if (b > a) e.nc[id] = b; if (nivC(b) > nivC(a)) M.push({ id, r0: nivC(a), r: nivC(b) }); } return M.sort((x, y) => palC(y.r) - palC(y.r0) - palC(x.r) + palC(x.r0) || y.r - x.r); }
   const RANGS = [3, 6, 8, 10, 12, 15, 17, 20, 22, 25], LEG = 15; // les dix anciens rangs, tous atteints au moins aussi tôt qu'avant ; la légendaire du capitaine est au niveau 15
-  const RECN = { 3: { n: 30 }, 6: { t: 0 }, 8: { i: 1 }, 10: { c: 1 }, 12: { k: 1 }, 15: { n: 60, leg: 1 }, 17: { i: 1 }, 20: { n: 60, pv: 1 }, 22: { t: 1 }, 25: { o: 1, k: 'nacre' }, 28: { n: 40 }, 30: { c: 1 }, 33: { i: 1 }, 36: { n: 60 }, 40: { o: 1, pv: 1 }, 44: { i: 1 }, 47: { n: 60 }, 50: { c: 1 }, 53: { i: 1 }, 56: { n: 80 }, 60: { o: 1, pv: 1, t: 2 }, 64: { i: 1 }, 68: { n: 80 }, 70: { n: 100 }, 76: { c: 1 }, 80: { o: 1, pv: 1, t: 3 } };
-  const NIVR = Object.keys(RECN).map(Number), recN = (h, n) => { const r = { ...RECN[n] }; if (r.t != null) r.t = TM[h][r.t]; if (r.k === 1) r.k = h; if (r.i) r.f = h; if (n % 10 === 0) r.kn = 'v' + n / 10; return r; };
-  const cadN = n => n < 10 ? 'laiton' : 'v' + Math.min(8, n / 10 | 0), cadre = (e, h) => e.sel.cad === 'niv' ? cadN(nivH(e, h)) : e.sel.cad; // « niv » : le cadre suit le niveau du capitaine montré
+  const RECN = { 3: { n: 30 }, 6: { t: 0 }, 8: { i: 1 }, 10: { c: 1 }, 12: { k: 1 }, 15: { n: 60, leg: 1 }, 17: { i: 1 }, 20: { n: 60, pv: 1 }, 22: { t: 1 }, 25: { o: 1, k: 'nacre' }, 28: { n: 40 }, 30: { c: 1, pv: 1 }, 32: { i: 1 }, 34: { n: 60 }, 35: { o: 1 }, 36: { n: 60 }, 38: { i: 1 }, 40: { o: 1, pv: 1, t: 2 }, 42: { n: 80 }, 43: { i: 1 }, 45: { c: 1 }, 46: { n: 80 }, 47: { i: 1 }, 48: { n: 100 }, 50: { o: 1, pv: 1, t: 3 } };
+  const NIVR = Object.keys(RECN).map(Number), recN = (h, n) => { const r = { ...RECN[n] }; if (r.t != null) r.t = TM[h][r.t]; if (r.k === 1) r.k = h; if (r.i) r.f = h; if (n % 10 === 0) r.kn = CNIV[n / 10]; return r; };
+  const aCad = (e, k) => { const c = CNIV.indexOf(k); return e.cad.includes(k) || c > 0 && k[0] === 'v' && haut(e) >= c * 10; }; // ce cadre est-il gagné ?
+  const cadN = n => CNIV[Math.min(5, n / 10 | 0)], cadre = (e, h) => e.sel.cad === 'niv' ? cadN(nivH(e, h)) : e.sel.cad; // « niv » : le cadre suit le niveau du capitaine montré
+  // le compte : l'expérience est la même que les milles de la Route du large (e.xp), donc tout ce qui a été joué avant compte déjà. e.cl : dernier niveau dont la récompense est prise
+  const AMAX = 100, ASEUIL = seuils(AMAX, 180000, 99, 2.4, 60), nivA = x => rang(ASEUIL, x);
+  const RECA = { 5: { n: 40 }, 10: { i: 1 }, 15: { n: 50 }, 20: { c: 1, d: 'vaisseau' }, 25: { k: 'v2' }, 30: { o: 1 }, 35: { n: 60 }, 40: { c: 1, d: 'astrolabe' }, 45: { i: 1 }, 50: { k: 'v5', o: 1 }, 55: { n: 80 }, 60: { n: 100, d: 'tresor' }, 65: { i: 1 }, 70: { c: 1 }, 75: { k: 'v9', n: 150, t: Lg("Loup des sept mers") }, 80: { n: 100, d: 'dragon' }, 85: { i: 1 }, 90: { n: 120 }, 95: { n: 150 }, 100: { k: 'v8', o: 1, d: 'couronne', t: Lg("Souverain de l’océan") } };
+  const ANIV = Object.keys(RECA).map(Number), duA = e => { const n = nivA(e.xp); return ANIV.filter(i => i > (e.cl || 1) && i <= n); };
+  // anciennes parties (niveaux de 1 à 80) : chacun garde son niveau et sa part du niveau en cours, une seule fois
+  function convertit(e) {
+    if (!e || e.nx === 2) return e; const A = u => 1 - Math.sqrt(1 - u * u), S0 = Array.from({ length: 81 }, (_, n) => n < 2 ? 0 : Math.round(11200 * A(.985 * (n - 1) / 79) / A(.985) + 3 * (n - 1))), C0 = [0, 0, 4, 9, 15, 24, 36, 50, 68, 90, 118, 155, 205, 270, 350, 450];
+    const va = (S, T, x) => { const n = rang(S, x); return n >= T.length - 1 ? T.at(-1) : T[n] + Math.floor((x - S[n]) / (S[n + 1] - S[n]) * (T[n + 1] - T[n])); }; let h = 1;
+    for (const k in e.m || {}) { h = Math.max(h, rang(S0, e.m[k].x)); e.m[k].x = va(S0, SEUIL, e.m[k].x); } for (const k in e.nc || {}) e.nc[k] = va(C0, CSEUIL, e.nc[k]);
+    for (const [n, k] of [[20, 'v2'], [50, 'v5'], [80, 'v8']]) if (h >= n && !(e.cad ??= ['laiton']).includes(k)) e.cad.push(k); // un cadre déjà gagné reste gagné
+    e.nx = 2; return e;
+  }
   const duN = m => m ? NIVR.filter(n => n > (m.l || 1) && n <= niv(m.x) && !(RANGS.includes(n) && RANGS.indexOf(n) < (m.p || 0))) : []; // récompenses de niveau à prendre
   const cible = e => HS.includes(e.xc) ? e.xc : HS.includes(e.dh) ? e.dh : HS.find(h => e.m[h]) || HS[0]; // le capitaine qui reçoit l'expérience des quêtes et des exploits
   function gagneX(e, h, n) { const m = e.m[h] ??= { x: 0, p: 0 }, a = m.x; m.x += n; return { h, n, a, b: m.x, r0: niv(a), r: niv(m.x), up: niv(m.x) > niv(a) }; }
@@ -2853,8 +2868,8 @@ const Carnet = (() => {
     ['lego', Lg("Collection"), Lg("Cale dorée"), Lg("Réunir {n} légendaires à gagner"), [2, 10, 20], x => A.EXP.filter(d => d.l && A.has(x.col, d)).length],
     ['cas', Lg("Collection"), Lg("Pied-de-biche"), 'Ouvrir {n} casiers', [10, 40, 120], x => x.col.open],
     ['nac', Lg("Collection"), Lg("Reflets"), Lg("Réunir {n} cartes nacrées"), [1, 10, 40], x => Object.keys(x.col.ir || {}).length, Lg("Œil de nacre")],
-    ['niv', Lg("Capitaines"), Lg("Prendre du galon"), 'Porter un capitaine au niveau {n}', [20, 40, 60, 80], x => haut(x.e), Lg("Sommet de la vague")],
-    ['niv4', Lg("Capitaines"), Lg("Tout l’équipage"), 'Porter les quatre capitaines au niveau {n}', [10, 25, 50], x => Math.min(...HS.map(h => nivH(x.e, h))), Lg("Fierté du port")],
+    ['niv', Lg("Capitaines"), Lg("Prendre du galon"), 'Porter un capitaine au niveau {n}', [20, 30, 40, 50], x => haut(x.e), Lg("Sommet de la vague")],
+    ['niv4', Lg("Capitaines"), Lg("Tout l’équipage"), 'Porter les quatre capitaines au niveau {n}', [10, 20, 40], x => Math.min(...HS.map(h => nivH(x.e, h))), Lg("Fierté du port")],
     ['q', Lg("Collection"), Lg("Parole tenue"), Lg("Accomplir {n} quêtes"), [5, 40, 150], x => x.e.nq || 0, Lg("Parole d’honneur")],
     ['gq', Lg("Collection"), Lg("Les grandes affaires"), Lg("Accomplir {n} quêtes de la semaine"), [1, 6, 20], x => x.e.ng || 0],
     ['rang', Lg("Collection"), Lg("Sur le bout des pattes"), 'Porter {n} capitaines au niveau 25', [1, 2, 4], x => HS.filter(h => nivH(x.e, h) >= 25).length, Lg("Grand maître")],
@@ -2872,7 +2887,7 @@ const Carnet = (() => {
   const palier = (d, i) => d[4].length === 1 ? 2 : i, prixE = (d, i) => { const p = PAL[palier(d, i)], fin = i === d[4].length - 1; return { n: p[1], xp: p[2], ...(p[3] && !/^niv/.test(d[0]) ? { xc: p[3] } : {}), ...(fin && d[6] ? { t: d[6] } : {}), ...(fin && d[7] || {}) }; };
 
   /* ---------- état ---------- */
-  const neuf = () => ({ v: 1, j: null, s: null, q: [], g: null, ech: 1, ct: {}, nq: 0, ng: 0, xp: 0, rt: 0, m: {}, ex: {}, vu: {}, cad: ['laiton'], tit: [], dos: [], sel: { cad: 'niv', tit: '' }, cv: 1 });
+  const neuf = () => ({ v: 1, j: null, s: null, q: [], g: null, ech: 1, ct: {}, nq: 0, ng: 0, xp: 0, rt: 0, m: {}, ex: {}, vu: {}, cad: ['laiton'], tit: [], dos: [], sel: { cad: 'niv', tit: '' }, cv: 1, nx: 2 });
   const palQ = e => pal(haut(e)), corse = (e, d, o) => { const t = palQ(e); if (t) { o.x = t; if (d[4] >= 7 && (d[6] === 's' || !d[6])) o.o = Math.round(d[4] * (1 + .15 * t)); } return o; }; // + 15 % par médaille, sur les quêtes qui comptent des gestes
   const pick = (L, rnd) => L[rnd() * L.length | 0];
   function tire(e, fam, rnd, deb) { const la = [...e.q.map(q => q.k), e.der], L = Q.filter(d => d[6] === fam && !la.includes(d[0])), F = deb ? L.filter(d => /^(cr|dmg|kill|tide|n|duel|pow)$/.test(d[0])) : L, d = pick(F.length ? F : L.length ? L : Q.filter(d => !e.q.some(q => q.k === d[0])), rnd); return corse(e, d, { k: d[0], p: 0 }); }
@@ -2918,11 +2933,12 @@ const Carnet = (() => {
   function prendR(e, col, rnd) { if (e.rt >= escale(e)) return null; e.rt++; return donne(e, col, etape(e.rt), rnd); }
   function prendM(e, col, h, rnd) { // la prochaine récompense de niveau, avec le niveau d'où elle vient
     const m = e.m[h], n = duN(m)[0]; if (!n) return null; m.l = n; const i = RANGS.indexOf(n); if (i >= 0) m.p = Math.max(m.p || 0, i + 1); return donne(e, col, recN(h, n), rnd); }
+  function prendA(e, col, rnd) { const n = duA(e)[0]; if (!n) return null; e.cl = n; return donne(e, col, RECA[n], rnd); }
   const etat = (x, d) => { const v = d[5](x), f = d[4].filter(n => v >= n).length, p = x.e.ex[d[0]] || 0; return { v, f, p, n: d[4][Math.min(p, d[4].length - 1)], fin: p >= d[4].length, ok: f > p }; };
   function prendE(x, d, rnd) { const s = etat(x, d); if (!s.ok) return null; x.e.ex[d[0]] = s.p + 1; return donne(x.e, x.col, prixE(d, s.p), rnd); }
   function neufs(x) { const L = []; for (const d of E) { const f = etat(x, d).f; if (f > (x.e.vu[d[0]] || 0)) { x.e.vu[d[0]] = f; L.push([d, f - 1]); } } return L; } // exploits atteints depuis la dernière fois
-  function dus(x) { const e = x.e; return { q: e.q.filter(q => q.ok).length + (e.g?.ok && !e.g.fini ? 1 : 0), r: Math.max(0, escale(e) - e.rt), e: E.reduce((n, d) => { const s = etat(x, d); return n + s.f - Math.min(s.f, s.p); }, 0), m: HS.reduce((n, h) => n + duN(e.m[h]).length, 0) }; }
-  return { Q, GQ, E, PAL, CADRES, CADV, cadN, cadre, ESC, DER, HS, PAR, prixQ, prixG, NMAX, SEUIL, LEG, NIVR, niv, nivH, haut, pal, pv, recN, duN, cible, gagneX, CSEUIL, CMAX, nivC, palC, CADC, gagneC, neuf, jour, sem, def, venir, echange, suit, partie, plus, escale, etape, prixE, palier, etat, donne, nacree, prendQ, prendR, prendM, prendE, neufs, dus };
+  function dus(x) { const e = x.e; return { q: e.q.filter(q => q.ok).length + (e.g?.ok && !e.g.fini ? 1 : 0), r: Math.max(0, escale(e) - e.rt), e: E.reduce((n, d) => { const s = etat(x, d); return n + s.f - Math.min(s.f, s.p); }, 0), m: HS.reduce((n, h) => n + duN(e.m[h]).length, 0), a: duA(e).length }; }
+  return { Q, GQ, E, PAL, CADRES, CADV, cadN, aCad, cadre, ESC, DER, HS, PAR, prixQ, prixG, NMAX, SEUIL, LEG, NIVR, niv, nivH, haut, pal, pv, recN, duN, cible, gagneX, CSEUIL, CMAX, nivC, palC, CADC, gagneC, neuf, jour, sem, def, venir, echange, suit, partie, plus, escale, etape, prixE, palier, etat, donne, nacree, prendQ, prendR, prendM, prendA, prendE, AMAX, ASEUIL, RECA, ANIV, nivA, duA, rang, convertit, neufs, dus };
 })();
 if (typeof module !== 'undefined') module.exports = Carnet;
 
@@ -2940,7 +2956,7 @@ let depart = false, G = null, V = null, ctx = null, busy = false, sel = null, dr
 
 /* ---------- collection : cartes possédées, nacre, casiers (règles dans archipel.js) ---------- */
 const col = store.get('coll') ? Object.assign(Arch.fresh(), { dep: 0 }, store.get('coll')) : Object.assign(Arch.fresh(), { cas: 3 + Math.min(10, store.get('stats')?.w || 0) }); // les victoires passées donnent déjà des casiers
-const syncCol = () => { for (const d of Arch.ALL) d.got = Arch.has(col, d) > 0; }, keepCol = () => { syncCol(); store.set('coll', col); }; Arch.reprise(col, store.get('stats')?.n || col.open || Object.keys(col.boss).length || store.get('phare')?.n || store.get('run'), (h, d) => { if (!store.get('deck.' + h)) store.set('deck.' + h, d); }); keepCol();
+const syncCol = () => { for (const d of Arch.ALL) d.got = Arch.has(col, d) > 0; }, keepCol = () => { syncCol(); store.set('coll', col); window.Gains?.compte(); }; Arch.reprise(col, store.get('stats')?.n || col.open || Object.keys(col.boss).length || store.get('phare')?.n || store.get('run'), (h, d) => { if (!store.get('deck.' + h)) store.set('deck.' + h, d); }); keepCol();
 const preload = L => new Set(L).forEach(i => { const d = C[i]; if (d && ART_FILES.has(d.art)) new Image().src = artURL(d.art); });
 // illustration pas encore arrivée : dessin de secours, puis nouvel essai (1 s, 3 s, 9 s… et dès que le réseau revient), sans jamais l'abandonner
 const manque = {}, remet = k => { for (const p of document.querySelectorAll(`.pic[data-att="${k}"]`)) { delete p.dataset.att; p.innerHTML = `<img src="${artURL(k)}" style="--f:${cadrage(k)}" alt="" draggable="false" decoding="async">`; } };
@@ -3859,13 +3875,59 @@ const Combat = (() => {
 })();
 
 ;
-// ESTRAN, niveaux des capitaines à l'écran : médailles 3D, montée animée, chemin des 80 niveaux. Les seuils et les récompenses sont dans carnet.js.
+// ESTRAN, les gains : le coffre 3D s'ouvre et les récompenses en sortent une par une ; la nacre gagnée vole en éclats de coquille jusqu'au compteur.
+// Coffre, niches, plaque et éclats sont des images 3D (art/v_ui_butin, v_ui_niche, v_ui_plaque, v_ui_eclats) : le code les place et les anime.
+const Gains = window.Gains = (() => {
+  const { $, $$, box, sfx, fx, ctr, calm, col } = UI, dodo = ms => new Promise(r => setTimeout(r, ms)), hz = (a, b) => a + Math.random() * (b - a);
+  let doigt = { x: innerWidth / 2, y: innerHeight / 2 }, vu = col.nac, dette = 0, attend = 0, source = null;
+  addEventListener('pointerdown', e => { doigt = { x: e.clientX, y: e.clientY }; if (!dette) source = null; }, { capture: true, passive: true });
+
+  /* ---------- la nacre ---------- */
+  function compte() { const d = col.nac - vu; vu = col.nac; if (d <= 0) { dette = Math.max(0, Math.min(dette, col.nac)); return; } dette += d; if (!attend) { attend = 1; setTimeout(guette, 90); } } // appelé à chaque sauvegarde de la collection
+  const cache = () => { const m = $('#modal'); return m && !m.hidden && !m.querySelector('b.nacre') || $('.sacre') || $('#game') && !$('#game').hidden; };
+  async function guette() { while (cache()) await dodo(180); await dodo(120); attend = 0; const d = dette; dette = 0; if (d) verse(d, source || doigt); source = null; } // une fenêtre cache le compteur : on attend qu'elle se ferme
+  function visible() { return $$('b.nacre').filter(e => { const r = e.getBoundingClientRect(); return r.width && r.top >= 0 && r.bottom < innerHeight; }).at(-1); }
+  async function verse(d, de) {
+    let b = visible(), prete = 0; if (!b) { b = document.createElement('div'); b.className = 'nacre bns'; b.innerHTML = '<i class="nac" aria-hidden="true"></i><span></span>'; document.body.append(b); prete = 1; if (!calm) b.animate([{ transform: 'translateY(-90px)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,1.3,.4,1)' }); }
+    const t = b.querySelector('span'), fin = col.nac, mets = v => { if (t.isConnected) t.textContent = v; }, plus = document.createElement('em'); plus.className = 'nplus'; plus.textContent = '+' + d;
+    if (calm) { mets(fin); if (prete) setTimeout(() => b.remove(), 1800); return; }
+    mets(fin - d); const n = Math.max(6, Math.min(16, 5 + Math.round(Math.sqrt(d)))), c = ctr(b.querySelector('.nac') || b), dx = c.x - de.x, dy = c.y - de.y; let la = 0;
+    const saut = () => b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], 200);
+    await Promise.all(Array.from({ length: n }, async (_, i) => {
+      const e = document.createElement('i'), z = hz(28, 50), a = hz(0, 6.28), R = hz(40, 105), ex = Math.cos(a) * R, ey = Math.sin(a) * R - 26, r0 = hz(-180, 180), k = i % 8; e.className = 'ecn'; e.style.cssText = `left:${de.x - z / 2}px;top:${de.y - z / 2}px;width:${z}px;height:${z}px;background-position:${k % 4 / 3 * 100}% ${k > 3 ? 100 : 0}%`; document.body.append(e);
+      const T = (x, y, r, y3, s) => `translate3d(${x}px,${y}px,0) rotate(${r}deg) rotateY(${y3}deg) scale(${s})`, N = 10, F = [{ transform: T(0, 0, r0, 0, .2), opacity: 0, easing: 'cubic-bezier(.1,.8,.3,1)' }, { transform: T(ex, ey, r0 + 90, 160, 1), opacity: 1, offset: .36, easing: 'linear' }]; // les éclats jaillissent, flottent, puis filent en arc
+      const px = ex + (dx - ex) * .5 + (dy < 0 ? 70 : -70) * Math.sign(dx || 1) * -1, py = ey + (dy - ey) * .35; for (let j = 1; j <= N; j++) { const u = (j / N) ** 1.7, v = 1 - u; F.push({ transform: T(v * v * ex + 2 * v * u * px + u * u * dx, v * v * ey + 2 * v * u * py + u * u * dy, r0 + 90 + 260 * u, 160 + 300 * u, 1 - .5 * u), opacity: 1, offset: .36 + .64 * j / N, easing: 'linear' }); }
+      await dodo(i * 34); await e.animate(F, { duration: hz(860, 1040), fill: 'both' }).finished.catch(() => {}); e.remove(); la++; mets(la === n ? fin : Math.round(fin - d + d * la / n)); saut(); if (la === 1) { sfx.coin(); b.append(plus); plus.animate([{ opacity: 0, transform: 'translateY(4px) scale(.7)' }, { opacity: 1, transform: 'translateY(16px) scale(1.1)', offset: .2 }, { opacity: 1, transform: 'translateY(18px)', offset: .75 }, { opacity: 0, transform: 'translateY(26px)' }], 1700).finished.catch(() => {}).then(() => plus.remove()); } else if (la % 5 === 0) sfx.coin();
+    }));
+    mets(col.nac); fx.burst(c.x, c.y, ['#ffd9f2', '#c9f5ff', '#fff6c9'], 16, 4); if (prete) { await dodo(1100); await b.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-90px)', opacity: 0 }], { duration: 300, fill: 'both' }).finished.catch(() => {}); b.remove(); }
+  }
+
+  /* ---------- le coffre ---------- */
+  const niche = (h, l) => `<figure class="bu-i"><span class="niche">${h}</span><figcaption class="puc">${l}</figcaption></figure>`, piece = (h, l, c = '') => `<figure class="bu-i ${c}">${h}<figcaption class="puc">${l}</figcaption></figure>`;
+  function butin(t, L, note, btns) { // L : les figures, dans l'ordre où elles sortent
+    const m = box(t, `<div class="bu ${L.length > 4 ? 'plein' : ''}"><div class="bu-g">${L.join('')}</div><div class="bu-c" aria-hidden="true"><i></i><i></i></div>${note ? `<p>${note}</p>` : ''}</div>`, btns); m.querySelector('.box').classList.add('butin'); { const h = m.querySelector('h2'), d = document.createElement('div'); d.className = 'bu-t'; h.replaceWith(d); d.append(h); } joue(m); return m;
+  }
+  async function joue(m) {
+    const c = m.querySelector('.bu-c'), [f, o] = c.children, I = [...m.querySelectorAll('.bu-i')], ici = () => c.isConnected && !m.hidden; if (calm) { f.remove(); sfx.awake(); return; }
+    o.style.opacity = 0; I.forEach(e => { e.style.opacity = 0; }); sfx.creak?.(); $('#fx').classList.add('devant'); let passe = 0; m.querySelector('.bu').addEventListener('click', () => { passe = 1; }, { once: true }); // toucher : tout sort d'un coup
+    await f.animate([{ transform: 'translateY(60px) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1, offset: .4 }, { transform: 'rotate(-2.4deg)', offset: .55 }, { transform: 'rotate(2.4deg)', offset: .68 }, { transform: 'rotate(-1.6deg) scale(1.02)', offset: .8 }, { transform: 'scaleY(.94) scaleX(1.03)' }], { duration: 620, easing: 'ease-out' }).finished.catch(() => {}); if (!ici()) return $('#fx').classList.remove('devant');
+    f.style.opacity = 0; o.style.opacity = 1; o.animate([{ transform: 'scaleY(.9) scaleX(1.04)' }, { transform: 'scaleY(1.07) scaleX(.98)', offset: .4 }, { transform: 'none' }], 380); sfx.awake(); const p = ctr(c); source = { x: p.x, y: p.y }; fx.rays(p.x, p.y - 10, '#ffe9a8', 300, 80); fx.burst(p.x, p.y - 20, ['#ffe9a8', '#fff', '#ffcf5a', '#ffd9f2'], 44, 10);
+    for (const e of I) { if (!ici()) break; const q = ctr(e), x = p.x - q.x, y = p.y - q.y; e.style.opacity = 1; e.animate([{ transform: `translate3d(${x}px,${y}px,0) scale(.12) rotate(-14deg)`, opacity: 0 }, { opacity: 1, offset: .15 }, { transform: `translate3d(${x * .25}px,${y * .1 - 26}px,0) scale(1.12) rotate(3deg)`, offset: .7, easing: 'ease-in-out' }, { transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.2,.7,.3,1)' }); if (!passe) { sfx.coin(); await dodo(230); } }
+    setTimeout(() => $('#fx').classList.remove('devant'), 1300);
+  }
+  return { de: p => { source = { x: p.x, y: p.y }; }, compte, butin, niche, piece, verse };
+})();
+
+;
+// ESTRAN, niveaux des capitaines à l'écran : médailles 3D, montée animée, chemin des 50 niveaux. Les seuils et les récompenses sont dans carnet.js.
 const Niveaux = (() => {
   const { $, $$, on, sfx, fx, ctr, calm, card } = UI, K = Carnet, NOMS = [Lg("Médaille de bois"), Lg("Médaille de cuivre"), Lg("Médaille d’argent"), Lg("Médaille d’or"), Lg("Médaille de nacre")], nom = h => HEROES[h].n;
   const med = (n, c = '') => `<span class="mnv ${c}" style="--p:${K.pal(n)}" role="img" aria-label="${Lg("Niveau {0}",n)}"><b>${n}</b></span>`; // la médaille, son métal et le niveau gravé
+  const barre = (n, c = '') => `<span class="mnv bnv ${c}" style="--p:${Math.min(4, n / 25 | 0)}" role="img" aria-label="${Lg("Niveau de compte {0}",n)}"><i></i><u></u><b>${n}</b></span>`; // le compte : le gouvernail du logo autour d'une médaille
+  const partA = x => { const n = K.nivA(x); return { n, a: K.ASEUIL[n], b: K.ASEUIL[n + 1] }; };
   const part = x => { const n = K.niv(x), a = K.SEUIL[n], b = K.SEUIL[n + 1]; return { n, a, b, f: b ? (x - a) / (b - a) * 100 : 100 }; }; // avancée dans le niveau en cours
 
-  const suite = (p, x) => p.b ? `${x - p.a}/${p.b - p.a}` : Lg("Total : {0}",x); // XP dans le niveau en cours ; au niveau 80, le total
+  const suite = (p, x) => p.b ? `${x - p.a}/${p.b - p.a}` : Lg("Total : {0}",x); // XP dans le niveau en cours ; au dernier niveau, le total
 
   /* ---------- la médaille fait un tour sur elle-même et revient avec son nouveau niveau ---------- */
   function tourne(m, n, ms = 700, tours = 1) {
@@ -3888,21 +3950,21 @@ const Niveaux = (() => {
   }
 
   /* ---------- nouveau cadre tous les 10 niveaux, nouvelle médaille tous les 20 : la fête ---------- */
-  function sacre(h, n, avant) {
-    $('.sacre')?.remove(); const p = K.pal(n), pn = p > K.pal(avant), k = K.cadN(n), nc = K.CADV.find(c => c[0] === k)[1], e = CarnetUI.e, auto = e.sel.cad === 'niv', d = document.createElement('div'); d.className = 'sacre'; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', Lg("Nouveau cadre"));
-    d.innerHTML = `<i class="srs" aria-hidden="true"></i><div class="scd ${k}">${CarnetUI.portrait(h, K.cadN(avant))}${med(avant)}</div><h2>${nc}</h2><p>${(n >= K.NMAX?Lg("{0} atteint le niveau <b>{1}</b>, le dernier, et gagne le plus beau des cadres.{2}",nom(h),n,pn ? Lg("<br>{0} : ses parties commencent avec <b>{1} PV de plus</b>.",NOMS[p],p) : ''):Lg("{0} atteint le niveau <b>{1}</b> et gagne un nouveau cadre.{2}",nom(h),n,pn ? Lg("<br>{0} : ses parties commencent avec <b>{1} PV de plus</b>.",NOMS[p],p) : ''))}</p><div class="btns">${auto ? '' : `<button class="btn" id="scm">${Lg("Mettre ce cadre")}</button>`}<button class="btn pri">${Lg("Continuer")}</button></div>`;
-    document.body.append(d); const f = () => { d.classList.add('fini'); setTimeout(() => d.remove(), calm ? 0 : 260); }; d.querySelector('.pri').onclick = () => { sfx.click(); f(); }; if (!auto) d.querySelector('#scm').onclick = () => { sfx.shield?.(); CarnetUI.suitN(); f(); }; d.onkeydown = e => { if (e.key === 'Escape') f(); }; d.querySelector('.pri').focus({ preventScroll: true });
-    const m = d.querySelector('.mnv'), neuf = () => { d.querySelector('.hero').outerHTML = CarnetUI.portrait(h, k); m.style.setProperty('--p', p); m.querySelector('b').textContent = n; d.classList.add('la'); }; setTimeout(() => sfx.dive?.(), 0);
-    Palier.joue(d, h, K.cadN(avant), k, neuf).catch(() => false).then(ok => { if (ok || !d.isConnected) return; tourne(m, n, 1700, 3).then(() => { if (!d.isConnected) return; neuf(); sfx.relic(); eclat(d.querySelector('.hero'), 1); }); }); return d;
+  function sacre(h, n, avant, cpt) { // cpt : [cadre de compte, cadre porté avant]
+    $('.sacre')?.remove(); const p = K.pal(n), pn = p > K.pal(avant), k = cpt ? cpt[0] : K.cadN(n), k0 = cpt ? cpt[1] : K.cadN(avant), nc = K.CADV.find(c => c[0] === k)[1], e = CarnetUI.e, auto = !cpt && e.sel.cad === 'niv', d = document.createElement('div'); d.className = 'sacre'; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', Lg("Nouveau cadre"));
+    d.innerHTML = `<i class="srs" aria-hidden="true"></i><div class="scd ${k}">${CarnetUI.portrait(h, k0)}${cpt ? barre(n) : med(avant)}</div><h2>${nc}</h2><p>${cpt ? Lg("Votre compte atteint le niveau <b>{0}</b> et gagne un nouveau cadre.",n) : n >= K.NMAX ? Lg("{0} atteint le niveau <b>{1}</b>, le dernier, et gagne son plus beau cadre.",nom(h),n) : Lg("{0} atteint le niveau <b>{1}</b> et gagne un nouveau cadre.",nom(h),n)}${pn && !cpt ? Lg("<br>{0} : ses parties commencent avec <b>{1} PV de plus</b>.",NOMS[p],p) : ''}</p><div class="btns">${auto ? '' : `<button class="btn" id="scm">${Lg("Mettre ce cadre")}</button>`}<button class="btn pri">${Lg("Continuer")}</button></div>`;
+    document.body.append(d); const f = () => { d.classList.add('fini'); setTimeout(() => d.remove(), calm ? 0 : 260); }; d.querySelector('.pri').onclick = () => { sfx.click(); f(); }; if (!auto) d.querySelector('#scm').onclick = () => { sfx.shield?.(); if (cpt) CarnetUI.met(k); else CarnetUI.suitN(); f(); }; d.onkeydown = e => { if (e.key === 'Escape') f(); }; d.querySelector('.pri').focus({ preventScroll: true });
+    const m = d.querySelector('.mnv'), neuf = () => { d.querySelector('.hero').outerHTML = CarnetUI.portrait(h, k); if (!cpt) m.style.setProperty('--p', p); m.querySelector('b').textContent = n; d.classList.add('la'); }; setTimeout(() => sfx.dive?.(), 0);
+    Palier.joue(d, h, k0, k, neuf).catch(() => false).then(ok => { if (ok || !d.isConnected) return; tourne(m, n, 1700, 3).then(() => { if (!d.isConnected) return; neuf(); sfx.relic(); eclat(d.querySelector('.hero'), 1); }); }); return d;
   }
 
-  /* ---------- le chemin d'un capitaine : l'arc des 80 niveaux et toutes ses récompenses ---------- */
+  /* ---------- le chemin d'un capitaine : l'arc des 50 niveaux et toutes ses récompenses ---------- */
   const PX = n => 12 + K.SEUIL[n] / K.SEUIL[K.NMAX] * 276, PY = n => 172 - (n - 1) / (K.NMAX - 1) * 150;
   function arc(x) {
     const n = K.niv(x), q = part(x), ici = n >= K.NMAX ? [PX(n), PY(n)] : [PX(n) + (PX(n + 1) - PX(n)) * q.f / 100, PY(n) + (PY(n + 1) - PY(n)) * q.f / 100], B = []; // une bouée tous les 9 pas le long du chemin
     for (let i = 1, d = 9; i < K.NMAX; i++) { const [a, b] = [[PX(i), PY(i)], [PX(i + 1), PY(i + 1)]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let t = 9 - d; for (; t < l; t += 9) B.push([a[0] + (b[0] - a[0]) * t / l, a[1] + (b[1] - a[1]) * t / l]); d = l - (t - 9); }
     const ou = p => `left:${(p[0] / 3).toFixed(1)}%;top:${(p[1] / 1.84).toFixed(1)}%`;
-    return `<div class="arcn">${B.map((p, i) => `<i class="${p[0] <= ici[0] ? 'ok' : ''}" style="${ou(p)};--d:${(i * .025).toFixed(2)}s"></i>`).join('')}<i class="la" style="${ou(ici)}"></i>${[20, 40, 60, 80].map(i => `<span class="${n >= i ? 'ok' : ''}" style="left:${PX(i) / 3}%;top:${PY(i) / 1.84}%">${med(i)}</span>`).join('')}</div>`;
+    return `<div class="arcn">${B.map((p, i) => `<i class="${p[0] <= ici[0] ? 'ok' : ''}" style="${ou(p)};--d:${(i * .025).toFixed(2)}s"></i>`).join('')}<i class="la" style="${ou(ici)}"></i>${[20, 30, 40, 50].map(i => `<span class="${n >= i ? 'ok' : ''}" style="left:${PX(i) / 3}%;top:${PY(i) / 1.84}%">${med(i)}</span>`).join('')}</div>`;
   }
   function fiche(e, h) {
     const m = e.m[h] || { x: 0, p: 0 }, q = part(m.x), du = K.duN(m), pv = K.pv(q.n), cl = n => du.includes(n) ? 0 : n > q.n ? 1 : 2; // à prendre, à venir, puis déjà pris
@@ -3936,28 +3998,28 @@ const Niveaux = (() => {
       a.finished.then(() => { if (!d.isConnected) return; const p = K.palC(L[i].r), c = ctr(x), k = [0, ['#ffe0a0', '#fff', '#c98a3a'], ['#fff', '#dfe9f2', '#ff8a7a'], ['#ffe9a8', '#fff', '#6fb4ff', '#ffcf5a']][p]; $('#fx').classList.add('devant'); fx.burst(c.x, c.y, k, 26 + p * 14, 6 + p * 2); fx.rays(c.x, c.y, k[0], 200 + p * 70, 50 + p * 16); s.animate([{ transform: 'scale(1.16)' }, { transform: 'scale(.97)', offset: .6 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' }); x.classList.add('neuf'); p > 2 ? sfx.awake() : sfx.relic(); if (i === X.length - 1) { d.classList.add('la'); setTimeout(() => $('#fx').classList.remove('devant'), 1700); } }).catch(() => {}); });
     return d;
   }
-  return { ficheC, lignesC, sacreC, med, tourne, ligne, monte, sacre, fiche, ficheW, part, NOMS };
+  return { barre, partA, ficheC, lignesC, sacreC, med, tourne, ligne, monte, sacre, fiche, ficheW, part, NOMS };
 })();
 
 ;
 // ESTRAN, écrans du carnet de bord : quêtes, route du large, exploits, capitaines, cabine. Les règles et les récompenses sont dans carnet.js.
 const CarnetUI = (() => {
   const { $, $$, store, box, show, on, card, art, sfx, fx, ctr, col, keepCol, home, calm, opt } = UI, K = Carnet, HS = K.HS, V = Arch.V;
-  const sv = store.get('carnet'); if (sv?.sel && !sv.cv && sv.sel.cad === 'laiton') sv.sel.cad = 'niv'; // le cadre d'origine laisse la place au cadre de niveau, une seule fois
+  const sv = K.convertit(store.get('carnet')); if (sv?.sel && !sv.cv && sv.sel.cad === 'laiton') sv.sel.cad = 'niv'; // le cadre d'origine laisse la place au cadre de niveau, une seule fois
   let e = Object.assign(K.neuf(), sv, { cv: 1 }), ong = 'q', fam = Lg("Duels"), dernier = null, vuH = null, qui = store.get('pick')?.h || 'recif';
   UI.ptsC = id => (reel ?? e).nc?.[id] || 0;
-  const garde = () => store.set('carnet', e), plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`, pct = (a, b) => Math.min(100, a / b * 100), NAC = '<i class="nac" aria-hidden="true"></i>', nom = h => HEROES[h]?.n || '';
-  const x = () => ({ e, ct: e.ct, col, ph: store.get('phare') || {}, df: store.get('defis') || {}, st: store.get('stats') || {}, oe: store.get('oeufs') || [] }), dus = () => K.dus(x()), total = d => d.q + d.r + d.e + d.m;
+  let nvA = K.nivA(e.xp); const garde = () => { store.set('carnet', e); const n = K.nivA(e.xp); if (!reel && n > nvA) setTimeout(() => annonce(Lg("Votre compte"), Lg("passe au niveau {0}",n), () => sfx.awake()), 1500); if (!reel) nvA = n; }, plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`, pct = (a, b) => Math.min(100, a / b * 100), NAC = '<i class="nac" aria-hidden="true"></i>', nom = h => HEROES[h]?.n || '';
+  const x = () => ({ e, ct: e.ct, col, ph: store.get('phare') || {}, df: store.get('defis') || {}, st: store.get('stats') || {}, oe: store.get('oeufs') || [] }), dus = () => K.dus(x()), total = d => d.q + d.r + d.e + d.m + d.a;
   const jauge = (a, b, de = a) => `<div class="jauge" style="--a:${pct(de, b)}%;--b:${pct(a, b)}%"><i></i><span>${a}/${b}</span></div>`;
   const pose = (h = qui) => { const c = K.cadre(e, h), d = document.documentElement; if (d.dataset.cad !== c) d.dataset.cad = c; }; pose(); if (window.DOS_ANCRE) document.documentElement.style.setProperty('--ancre', `url(${DOS_ANCRE})`);
   const LUX = '<i class="cdr"></i><i class="cdx"><b></b><b></b><b></b><b></b></i>'; // lumières des quatre derniers cadres de niveau
-  const portrait = (h, k) => `<span class="hero ptr cd-${k}" aria-hidden="true"><span class="pic">${art('hero_' + h, h)}</span>${/^v[5-8]/.test(k) ? LUX : ''}</span>`;
+  const portrait = (h, k) => `<span class="hero ptr cd-${k}" aria-hidden="true"><span class="pic">${art('hero_' + h, h)}</span>${/^v[4-9]/.test(k) ? LUX : ''}</span>`;
   function jour() { if (K.venir(e, K.jour())) garde(); }
 
   /* ---------- annonces : une à la fois, sans bloquer un geste ---------- */
   let reel = null, file = [], enCours = 0, coupe = null; const tais = () => { file = []; coupe?.(); }; // le carnet s'ouvre : ses pastilles disent déjà tout
   function annonce(s, t, son) { if (reel) return; file.push([s, t, son]); if (!enCours) suite(); }
-  async function suite() { enCours = 1; while (file.length) { const plus = file.length > 4 ? file.splice(3).length : 0, [s, t, son] = file.shift(), d = document.createElement('div'); d.className = 'trouv cbn'; d.setAttribute('role', 'status'); d.innerHTML = '<b></b>'; d.firstChild.textContent = s; d.append(t); if (plus) file.push([Lg("Exploits"), Lg("Et {0} autres, à voir dans le carnet",plus), 0]); document.body.append(d); if (son) son(); let stop = 0; await new Promise(r => { coupe = () => { stop = 1; r(); }; setTimeout(r, 2300); }); coupe = null; if (!stop) { d.classList.add('fini'); await new Promise(r => setTimeout(r, 450)); } d.remove(); } enCours = 0; }
+  async function suite() { enCours = 1; while (file.length) { while (!$('#modal').hidden) await new Promise(r => setTimeout(r, 300)); if (!file.length) break; const plus = file.length > 4 ? file.splice(3).length : 0, [s, t, son] = file.shift(), d = document.createElement('div'); d.className = 'trouv cbn'; d.setAttribute('role', 'status'); d.innerHTML = '<b></b>'; d.firstChild.textContent = s; d.append(t); if (plus) file.push([Lg("Exploits"), Lg("Et {0} autres, à voir dans le carnet",plus), 0]); document.body.append(d); if (son) son(); let stop = 0; await new Promise(r => { coupe = () => { stop = 1; r(); }; setTimeout(r, 2300); }); coupe = null; if (!stop) { d.classList.add('fini'); await new Promise(r => setTimeout(r, 450)); } d.remove(); } enCours = 0; }
   const accord = (t, n) => { if (Lg.l !== 'fr') return Lg.nb(t, n); t = t.replace('{n}', n); return n > 1 ? t : t.replace(/ 1 ((?:(?!sans |dans |fois|après )\S+s(?: |$))+)/, (_, m) => ' 1 ' + m.replace(/s(?= |$)/g, '')); }; // « 1 parties » devient « 1 partie »
   function veille(muet) { const N = K.neufs(x()); if (!N.length) return; garde(); if (muet === 1) return; for (const [d, i] of N) annonce(Lg.o(d[1]) === 'Secrets' ? Lg("Exploit secret") : Lg("Exploit, palier {0}",Lg(K.PAL[K.palier(d, i)][0])), d[2], () => sfx.relic()); }
 
@@ -3968,35 +4030,35 @@ const CarnetUI = (() => {
   }
   function bilan() { // ce que la partie a fait avancer, ajouté au bilan de tous les modes
     const b = dernier; dernier = null; if (!b || !b.xp) return ''; const Q = b.q.sort((a, c) => (c.ok || 0) - (a.ok || 0) || c.p / c.b - a.p / a.b).slice(0, 3);
-    return `<div class="cbb">${(b.m && K.duN(e.m[b.m.h]).length?Lg("{0}{1}{2}<small>+{3} milles sur la Route du large. <b>Récompense de niveau à prendre dans le Carnet</b></small>",b.m ? Niveaux.ligne(b.m) : '',Q.map(q => `<div class="${q.ok ? 'ok' : ''}"><span>${q.g ? `${Lg("<b>Quête de la semaine</b>")} ` : ''}${q.t}</span><div class="pbar" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.p, q.b)}%"><i></i></div><em>${q.ok ? Lg("Accomplie") : `${q.p}/${q.b}`}</em></div>`).join(''),Niveaux.lignesC(b.c),b.xp):Lg("{0}{1}{2}<small>+{3} milles sur la Route du large</small>",b.m ? Niveaux.ligne(b.m) : '',Q.map(q => `<div class="${q.ok ? 'ok' : ''}"><span>${q.g ? `${Lg("<b>Quête de la semaine</b>")} ` : ''}${q.t}</span><div class="pbar" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.p, q.b)}%"><i></i></div><em>${q.ok ? Lg("Accomplie") : `${q.p}/${q.b}`}</em></div>`).join(''),Niveaux.lignesC(b.c),b.xp))}</div>`;
+    return `<div class="cbb">${(b.m && K.duN(e.m[b.m.h]).length?Lg("{0}{1}{2}<small>+{3} milles pour votre compte et la Route du large. <b>Récompense de niveau à prendre dans le Carnet</b></small>",b.m ? Niveaux.ligne(b.m) : '',Q.map(q => `<div class="${q.ok ? 'ok' : ''}"><span>${q.g ? `${Lg("<b>Quête de la semaine</b>")} ` : ''}${q.t}</span><div class="pbar" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.p, q.b)}%"><i></i></div><em>${q.ok ? Lg("Accomplie") : `${q.p}/${q.b}`}</em></div>`).join(''),Niveaux.lignesC(b.c),b.xp):Lg("{0}{1}{2}<small>+{3} milles pour votre compte et la Route du large</small>",b.m ? Niveaux.ligne(b.m) : '',Q.map(q => `<div class="${q.ok ? 'ok' : ''}"><span>${q.g ? `${Lg("<b>Quête de la semaine</b>")} ` : ''}${q.t}</span><div class="pbar" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.p, q.b)}%"><i></i></div><em>${q.ok ? Lg("Accomplie") : `${q.p}/${q.b}`}</em></div>`).join(''),Niveaux.lignesC(b.c),b.xp))}</div>`;
   }
   const fait = k => { K.plus(e, k); garde(); setTimeout(veille, 1200); };
 
   /* ---------- récompenses ---------- */
+  const dosS = k => typeof Dos === 'object' ? Dos.stl(k, 0) : '';
   const cad = k => [...K.CADRES, ...K.CADV].find(c => c[0] === k), CAS = or => `<i class="mcas ${or ? 'dore' : ''}">${art('k_casier')}</i>`;
   function puces(r) { // une récompense annoncée
-    return [r.o && `<span>${CAS(1)}${r.o > 1 ? Lg("{0} casiers dorés",r.o) : Lg("Casier doré")}</span>`, r.c && `<span>${CAS()}${r.c > 1 ? Lg("{0} casiers",r.c) : Lg("Casier")}</span>`, ...[r.kn, r.k].map(k => k && `<span><i class="mcad cd-${k}">${Lg("</i>Cadre {0}",cad(k)[1])}</span>`), r.d && `<span><i class="mdos">${Lg("</i>Dos L’Ancre rouillée")}</span>`, r.t && `<span><i class="mtit"></i>${Lg('« {0} »', Lg(r.t))}</span>`, r.i && `<span><i class="mirz">${Lg("</i>Carte nacrée{0}",r.f ? ` de ${nom(r.f)}` : '')}</span>`, r.n && `<span>${NAC}${r.n}</span>`, r.xp && `<span>${Lg("{0} milles",r.xp)}</span>`, r.leg && `<span><i class="mleg">${Lg("</i>Sa légendaire")}</span>`, r.pv && `<span><i class="mpv">${Lg("</i>1 PV de plus au départ")}</span>`, r.xc && `<span class="mxc">${Lg("{0} XP",r.xc)}</span>`].filter(Boolean).join('');
+    return [r.o && `<span>${CAS(1)}${r.o > 1 ? Lg("{0} casiers dorés",r.o) : Lg("Casier doré")}</span>`, r.c && `<span>${CAS()}${r.c > 1 ? Lg("{0} casiers",r.c) : Lg("Casier")}</span>`, ...[r.kn, r.k].map(k => k && `<span><i class="mcad cd-${k}">${Lg("</i>Cadre {0}",cad(k)[1])}</span>`), r.d && `<span><i class="mdos" style="${dosS(r.d)}">${Lg("</i>Dos {0}",Dos.nom(r.d))}</span>`, r.t && `<span><i class="mtit"></i>${Lg('« {0} »', Lg(r.t))}</span>`, r.i && `<span><i class="mirz">${Lg("</i>Carte nacrée{0}",r.f ? ` de ${nom(r.f)}` : '')}</span>`, r.n && `<span>${NAC}${r.n}</span>`, r.xp && `<span>${Lg("{0} milles",r.xp)}</span>`, r.leg && `<span><i class="mleg">${Lg("</i>Sa légendaire")}</span>`, r.pv && `<span><i class="mpv">${Lg("</i>1 PV de plus au départ")}</span>`, r.xc && `<span class="mxc">${Lg("{0} XP",r.xc)}</span>`].filter(Boolean).join('');
   }
   function recu(L, src, vue = ecran) { // ce qui vient d'être reçu : une annonce pour les petits gains, une fenêtre pour ce qui se regarde
-    keepCol(); garde(); const S = {}, G = [], X = L.filter(l => l[0] === 'xc').map(l => l[1]), g = X.length && { h: X[0].h, n: X.reduce((s, x) => s + x.n, 0), r0: X[0].r0, r: X.at(-1).r }; for (const [k, v] of L) if (k === 'xc') continue; else if ('nxco'.includes(k[0]) && k !== 'i') S[k] = (S[k] || 0) + v; else G.push([k, v]); const c = src && ctr(src), petits = [S.c && Lg("{0} casier{0:|s}",S.c), S.n && Lg("{0} grains de nacre",S.n), S.xp && Lg("{0} milles",S.xp), g && Lg("{0} XP pour {1}",g.n,nom(g.h))].filter(Boolean).join(', '); sfx.coin();
+    keepCol(); garde(); const S = {}, G = [], X = L.filter(l => l[0] === 'xc').map(l => l[1]), g = X.length && { h: X[0].h, n: X.reduce((s, x) => s + x.n, 0), r0: X[0].r0, r: X.at(-1).r }; for (const [k, v] of L) if (k === 'xc') continue; else if ('nxco'.includes(k[0]) && k !== 'i') S[k] = (S[k] || 0) + v; else G.push([k, v]); const c = src && ctr(src); sfx.coin();
     if (!calm && c) { fx.burst(c.x, c.y, ['#ffe9a8', '#fff', '#bfeef0'], 26, 7); if (S.o || G.length) fx.rays(c.x, c.y, '#ffe9a8', 220, 50); }
     vue(); if (g && g.r > g.r0) { if (K.cadN(g.r) !== K.cadN(g.r0) && !reel) setTimeout(() => Niveaux.sacre(g.h, g.r, g.r0), 500); else annonce(nom(g.h), Lg("passe au niveau {0}",g.r), () => sfx.awake()); }
-    if (!G.length && !S.o) return annonce(Lg("Reçu"), petits);
-    sfx.awake(); const nac = G.filter(g => g[0] === 'i').map(g => g[1]), k = G.filter(g => g[0] === 'k').map(g => g[1]), t = G.filter(g => g[0] === 't').map(g => g[1]), d = G.some(g => g[0] === 'd');
-    const m = box(Lg("À vous"), `<div class="cb-re">${S.o ? `<div class="cb-gc dore">${art('k_casier')}</div><p>${Lg("<b>{0} casier{0:|s} doré{0:|s}</b> : une épique ou une légendaire, et une carte nacrée, à coup sûr.",S.o)}</p>` : ''}${nac.length ? `<div class="trio gr">${nac.slice(0, 6).map(i => card(i)).join('')}</div><p>${nac.length > 1 ? Lg("Ces cartes de votre collection deviennent <b>nacrées</b>.") : Lg("<b>{0}</b> devient <b>nacrée</b> dans votre collection.",C[nac[0]].n)}</p>` : ''}${k.length ? `<div class="cdl">${k.map(i => portrait(qui, i)).join('')}</div><p>${Lg("Cadre {0}.",k.map(i => `<b>${cad(i)[1]}</b>`).join(', '))}</p>` : ''}${d ? `<div class="dosb gd"><span class="dos anc"></span></div><p>${Lg("Dos de carte <b>L’Ancre rouillée</b>.")}</p>` : ''}${t.length ? `<p>${Lg("Titre {0}.",t.map(i => `<b>${Lg.cit(i)}</b>`).join(', '))}</p>` : ''}${petits ? `<p>${petits}</p>` : ''}</div>`,
-      [...(S.o ? [[Lg("Ouvrir maintenant"), () => Archipel.open(), 'pri']] : k.length ? [[k.length > 1 ? Lg("Voir les cadres") : Lg("Mettre ce cadre"), () => { if (k.length === 1) { e.sel.cad = k[0]; pose(); garde(); } ong = 'c'; ecran(); }, 'pri']] : d ? [[Lg("Choisir ce dos"), () => { opt.dos = 'ancre'; store.set('opt', opt); Dos.pose(); }, 'pri']] : []), [Lg("Continuer"), null, S.o || k.length || d ? '' : 'pri']]);
-    if (!calm) { $('#fx').classList.add('devant'); setTimeout(() => { const g = m.querySelector('.cb-re')?.firstElementChild; if (g) { const p = ctr(g); fx.rays(p.x, p.y, '#ffe9a8', 280, 70); fx.burst(p.x, p.y, ['#ffd9f2', '#c9f5ff', '#fff6c9'], 40, 9); } }, 60); setTimeout(() => $('#fx').classList.remove('devant'), 1600); }
+    if (!G.length && !S.o) { const v = document.createElement('span'); v.className = 'puc'; v.innerHTML = puces({ c: S.c, n: S.n, xp: S.xp, xc: g?.n }); return annonce(Lg("Reçu"), v); }
+    const nac = G.filter(g => g[0] === 'i').map(g => g[1]), k = G.filter(g => g[0] === 'k').map(g => g[1]), t = G.filter(g => g[0] === 't').map(g => g[1]), d = G.filter(g => g[0] === 'd').map(g => g[1]);
+    const N = Gains.niche, P = Gains.piece; Gains.butin(Lg("Vos gains"), [S.o && N(CAS(1), puces({ o: S.o })), ...nac.slice(0, 6).map(i => P(`<span class="gr">${card(i)}</span>`, puces({ i: 1 }), 'bu-k')), ...k.map(i => P(portrait(qui, i), puces({ k: i }))), ...d.slice(-3).map(i => P(`<span class="dosb gd" style="${dosS(i)}"><span class="dos"></span></span>`, puces({ d: i }), 'bu-k')), ...t.map(i => N('<i class="mtit"></i>', puces({ t: i }))), S.c && N(CAS(), puces({ c: S.c })), S.n && N(NAC, puces({ n: S.n })), S.xp && N('<i class="bu-r"></i>', puces({ xp: S.xp })), g && N(art('hero_' + g.h, g.h), puces({ xc: g.n }))].filter(Boolean), S.o ? Lg("Un casier doré contient une épique ou une légendaire, et une carte nacrée, à coup sûr.") : '',
+      [...(S.o ? [[Lg("Ouvrir maintenant"), () => Archipel.open(), 'pri']] : k.length ? [[k.length > 1 ? Lg("Voir les cadres") : Lg("Mettre ce cadre"), () => { if (k.length === 1) { e.sel.cad = k[0]; pose(); garde(); } ong = 'c'; ecran(); }, 'pri']] : d.length ? [[Lg("Choisir ce dos"), () => { opt.dos = d.at(-1); store.set('opt', opt); Dos.pose(); }, 'pri']] : []), [Lg("Continuer"), null, S.o || k.length || d.length ? '' : 'pri']]);
   }
 
   /* ---------- le carnet ---------- */
   const ONG = [['q', Lg("Quêtes")], ['r', Lg("Route")], ['e', Lg("Exploits")], ['m', Lg("Capitaines")], ['c', Lg("Cabine")]];
   function ecran(o = ong) {
-    const neuf = !$('.cbo') || o !== ong || ecran.h !== vuH, y = $('#screen').scrollTop; if (o !== 'm') vuH = null; ecran.h = vuH; ong = o; jour(); veille(1); tais(); const d = dus(), n = K.escale(e), reste = e.xp % K.ESC; if (neuf) { Scene.set(null); Son.play('accueil'); }
+    const neuf = !$('.cbo') || o !== ong || ecran.h !== vuH, y = $('#screen').scrollTop; if (o !== 'm') vuH = null; ecran.h = vuH; ong = o; jour(); veille(1); tais(); const d = dus(), A = Niveaux.partA(e.xp); if (neuf) { Scene.set(null); Son.play('accueil'); }
     show(`<div class="wrap cbo"><div class="top"><button class="btn sm" id="bk">${Lg("Retour")}</button><h2>${Lg("Carnet")}</h2><b class="nacre">${NAC}<span>${col.nac}</span></b></div>
-      <div class="cof moi"><span class="pmd">${portrait(qui, K.cadre(e, qui))}${Niveaux.med(K.nivH(e, qui))}</span><div><h3>${Lg(e.sel.tit) || Lg("Nouveau à bord")}</h3><div class="jauge" style="--a:${pct(reste, K.ESC)}%;--b:${pct(reste, K.ESC)}%"><i></i><span>${Lg("Escale {0}, encore {1}",n,K.ESC - reste)}<b class="mlt"> ${Lg("mille{0:|s}</b>",K.ESC - reste)}</span></div></div></div>
-      <div class="seg cbt" role="tablist">${ONG.map(([k, l]) => { const v = k === 'c' ? 0 : d[k]; return `<button role="tab" aria-selected="${k === ong}" data-v="${k}" class="${k === ong ? 'on' : ''}">${l}${v ? `<em class="pas">${v}</em>` : ''}</button>`; }).join('')}</div>${{ q: quetes, r: route, e: exploits, m: capitaines, c: cabine }[ong]()}</div>`.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»'), 'shade');
+      <div class="cof moi"><span class="pmd">${portrait(qui, K.cadre(e, qui))}${Niveaux.med(K.nivH(e, qui))}</span><div><h3>${Lg(e.sel.tit) || Lg("Nouveau à bord")}</h3>${Lg("{0}<small>Compte, niveau {1}</small>",A.b ? jauge(e.xp - A.a, A.b - A.a) : '',A.n)}</div><button id="cpt" class="${ong === 'a' ? 'on' : ''}" aria-label="${Lg("Niveau de compte {0}, voir les récompenses",A.n)}">${Niveaux.barre(A.n)}${d.a ? `<em class="pas">${d.a}</em>` : ''}</button></div>
+      <div class="seg cbt" role="tablist">${ONG.map(([k, l]) => { const v = k === 'c' ? 0 : d[k]; return `<button role="tab" aria-selected="${k === ong}" data-v="${k}" class="${k === ong ? 'on' : ''}">${l}${v ? `<em class="pas">${v}</em>` : ''}</button>`; }).join('')}</div>${{ q: quetes, r: route, e: exploits, m: capitaines, c: cabine, a: compte }[ong]()}</div>`.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»'), 'shade');
     if (!neuf) $('#screen').scrollTop = y; else if (ong === 'r') { const c = $('.esk.ici'); if (c && c.getBoundingClientRect().bottom > innerHeight - 40) c.scrollIntoView({ block: 'center' }); }
-    on('bk', home); $$('.cbt button').forEach(b => { b.onclick = () => { sfx.page(); vuH = null; ecran(b.dataset.v); }; }); ({ q: quetesW, r: routeW, e: exploitsW, m: capitainesW, c: cabineW })[ong]();
+    on('bk', home); on('cpt', () => ecran('a')); $$('.cbt button').forEach(b => { b.onclick = () => { sfx.page(); vuH = null; ecran(b.dataset.v); }; }); ({ q: quetesW, r: routeW, e: exploitsW, m: capitainesW, c: cabineW, a: compteW })[ong]();
     if (e.q.some(q => q.nv) || e.g?.nv) { e.q.forEach(q => delete q.nv); if (e.g) delete e.g.nv; garde(); }
   }
   const lignes = d => `<div class="pic">${art('hero_' + d[1], d[1])}</div>`;
@@ -4018,9 +4080,9 @@ const CarnetUI = (() => {
   }
 
   function route() {
-    const n = K.escale(e), a = Math.max(0, n - e.rt), F = Math.max(K.DER, Math.ceil((n + 1) / 5) * 5), R = [];
-    for (let l = 0; l < F / 5; l++) { const c = Array.from({ length: 5 }, (_, i) => l * 5 + i + 1); if (l % 2) c.reverse(); R.push(`<div class="rang ${l % 2 ? 'inv' : ''} ${n >= l * 5 + 5 ? 'plein' : ''}">${c.map(i => { const r = K.etape(i), s = i <= e.rt ? 'pris' : i <= n ? 'du' : i === n + 1 ? 'ici' : ''; return `<button class="esk ${s} ${r.o || r.k || r.d ? 'gros' : ''}" data-i="${i}" aria-label="${Lg("Escale {0}",i)}"><span>${r.d ? '<i class="mdos"></i>' : r.o ? CAS(1) : r.k ? `<i class="mcad cd-${r.k}"></i>` : r.c ? CAS() : r.t ? '<i class="mtit"></i>' : r.i ? '<i class="mirz"></i>' : NAC}</span><em>${s === 'pris' ? '<i class="tr t-ok"></i>' : i}</em></button>`; }).join('')}</div>`); }
-    return `<div class="qh"><h3>${Lg("La Route du large")}</h3>${a ? `<button class="btn sm pri" id="tp">${Lg("Tout prendre ({0})",a)}</button>` : ''}</div><p class="aide">${Lg("Chaque partie, chaque quête et chaque exploit vous fait avancer. Une escale tous les {0} milles. Touchez une escale pour voir ce qu’elle garde.",K.ESC)}</p><div class="rte">${R.join('')}</div><p class="aide">${Lg("Après l’escale {0}, la route continue : de la nacre à chaque escale, un casier doré toutes les dix.",K.DER)}</p>`;
+    const n = K.escale(e), reste = e.xp % K.ESC, a = Math.max(0, n - e.rt), F = Math.max(K.DER, Math.ceil((n + 1) / 5) * 5), R = [];
+    for (let l = 0; l < F / 5; l++) { const c = Array.from({ length: 5 }, (_, i) => l * 5 + i + 1); if (l % 2) c.reverse(); R.push(`<div class="rang ${l % 2 ? 'inv' : ''} ${n >= l * 5 + 5 ? 'plein' : ''}">${c.map(i => { const r = K.etape(i), s = i <= e.rt ? 'pris' : i <= n ? 'du' : i === n + 1 ? 'ici' : ''; return `<button class="esk ${s} ${r.o || r.k || r.d ? 'gros' : ''}" data-i="${i}" aria-label="${Lg("Escale {0}",i)}"><span>${r.d ? `<i class="mdos" style="${dosS(r.d)}"></i>` : r.o ? CAS(1) : r.k ? `<i class="mcad cd-${r.k}"></i>` : r.c ? CAS() : r.t ? '<i class="mtit"></i>' : r.i ? '<i class="mirz"></i>' : NAC}</span><em>${s === 'pris' ? '<i class="tr t-ok"></i>' : i}</em></button>`; }).join('')}</div>`); }
+    return `<div class="qh"><h3>${Lg("La Route du large")}</h3>${a ? `<button class="btn sm pri" id="tp">${Lg("Tout prendre ({0})",a)}</button>` : ''}</div><div class="jauge" style="--a:${pct(reste, K.ESC)}%;--b:${pct(reste, K.ESC)}%"><i></i><span>${Lg("Escale {0}, encore {1}",n,K.ESC - reste)}<b class="mlt"> ${Lg("mille{0:|s}</b>",K.ESC - reste)}</span></div><p class="aide">${Lg("Chaque partie, chaque quête et chaque exploit vous fait avancer. Une escale tous les {0} milles. Touchez une escale pour voir ce qu’elle garde.",K.ESC)}</p><div class="rte">${R.join('')}</div><p class="aide">${Lg("Après l’escale {0}, la route continue : de la nacre à chaque escale, un casier doré toutes les dix.",K.DER)}</p>`;
   }
   function routeW() {
     const tout = src => { const L = []; let r; while ((r = K.prendR(e, col))) L.push(...r); if (L.length) recu(L, src); }; if ($('#tp')) $('#tp').onclick = () => tout($('#tp'));
@@ -4029,7 +4091,7 @@ const CarnetUI = (() => {
 
   function exploits() {
     const X = x(), F = [...new Set(K.E.map(d => d[1]))], T = f => K.E.filter(d => d[1] === f), du = f => T(f).reduce((n, d) => { const s = K.etat(X, d); return n + s.f - Math.min(s.f, s.p); }, 0), fait = K.E.reduce((n, d) => n + K.etat(X, d).f, 0), tot = K.E.reduce((n, d) => n + d[4].length, 0), D = du(fam);
-    return `<div class="qh"><h3>${Lg("{0} paliers sur {1}",fait,tot)}</h3>${total({ ...dus(), q: 0, r: 0, m: 0 }) > 1 ? `<button class="btn sm pri" id="tp">${Lg("Tout prendre")}</button>` : ''}</div><div class="seg" id="fm">${F.map(f => `<button data-v="${f}" class="${f === fam ? 'on' : ''}">${f}${du(f) ? `<em class="pas">${du(f)}</em>` : ''}</button>`).join('')}</div>${choixXp()}
+    return `<div class="qh"><h3>${Lg("{0} paliers sur {1}",fait,tot)}</h3>${total({ ...dus(), q: 0, r: 0, m: 0, a: 0 }) > 1 ? `<button class="btn sm pri" id="tp">${Lg("Tout prendre")}</button>` : ''}</div><div class="seg" id="fm">${F.map(f => `<button data-v="${f}" class="${f === fam ? 'on' : ''}">${f}${du(f) ? `<em class="pas">${du(f)}</em>` : ''}</button>`).join('')}</div>${choixXp()}
       <div class="exl">${T(fam).map(d => [d, K.etat(X, d)]).sort((a, b) => b[1].ok - a[1].ok || a[1].fin - b[1].fin).map(([d, s]) => { const cache = Lg.o(d[1]) === 'Secrets' && !s.f, i = Math.min(s.p, d[4].length - 1); return `<section class="${s.ok ? 'ok' : s.fin ? 'fait' : ''}"><span class="med m${s.p ? K.palier(d, s.p - 1) + 1 : 0}${cache ? ' ms' : ''}" aria-hidden="true"></span><div><h4>${cache ? Lg("Secret") : d[2]}</h4><p>${cache ? Lg("La mer sait. Vous, pas encore.") : accord(d[3], s.n)}</p>${s.fin || cache || s.ok ? '' : jauge(Math.min(s.v, s.n), s.n)}${d[4].length > 1 ? `<span class="pips">${d[4].map((_, j) => `<i class="${j < s.p ? 'on' : j < s.f ? 'at' : ''}"></i>`).join('')}</span>` : ''}</div><div class="qa">${s.ok ? `<button class="btn sm pri" data-e="${d[0]}">${Lg("Prendre")}</button>` : ''}${s.fin ? '' : `<div class="puc">${puces(K.prixE(d, i))}</div>`}</div></section>`; }).join('')}</div>${Lg.o(fam) === 'Collection' ? `<button class="btn sm" id="ec">${Lg("Les quatre cartes d’exploit")}</button>` : ''}`;
   }
   function exploitsW() {
@@ -4040,17 +4102,32 @@ const CarnetUI = (() => {
 
   function capitaines() {
     if (vuH) return Niveaux.fiche(e, vuH);
-    return `<p class="aide">${Lg("Chaque partie fait monter le capitaine que vous jouez, du niveau 1 au niveau 80. Touchez-en un pour voir tout son chemin. Au niveau 15, sa légendaire vous attend dans la Collection.")}</p><div class="mts">${HS.map(h => { const m = e.m[h] || { x: 0, p: 0 }, q = Niveaux.part(m.x), du = K.duN(m), s = du[0] || K.NIVR.find(n => n > q.n); return `<section class="f-${h} ${du.length ? 'ok' : ''}"><button class="mtb" data-h="${h}" aria-label="${Lg("{0}, niveau {1} sur {2}, voir son chemin",nom(h),q.n,K.NMAX)}"><span class="pmd">${portrait(h, K.cadre(e, h))}${Niveaux.med(q.n)}</span><span class="mtx"><b class="mth">${Lg("{0}</b><small>Niveau {1} sur {2}</small>{3}{4}",nom(h),q.n,K.NMAX,q.b ? jauge(m.x - q.a, q.b - q.a) : `<span>${Lg("Plus rien à lui apprendre.")}</span>`,s ? `<span class="puc">${Lg("<em>Niveau {0}</em>{1}",s,puces(K.recN(h, s)))}</span>` : '')}</span></button>${du.length ? `<button class="btn sm pri" data-m="${h}">${Lg("Prendre{0}",du.length > 1 ? ` (${du.length})` : '')}</button>` : ''}</section>`; }).join('')}</div>`;
+    return `<p class="aide">${Lg("Chaque partie fait monter le capitaine que vous jouez, du niveau 1 au niveau 50. Touchez-en un pour voir tout son chemin. Au niveau 15, sa légendaire vous attend dans la Collection.")}</p><div class="mts">${HS.map(h => { const m = e.m[h] || { x: 0, p: 0 }, q = Niveaux.part(m.x), du = K.duN(m), s = du[0] || K.NIVR.find(n => n > q.n); return `<section class="f-${h} ${du.length ? 'ok' : ''}"><button class="mtb" data-h="${h}" aria-label="${Lg("{0}, niveau {1} sur {2}, voir son chemin",nom(h),q.n,K.NMAX)}"><span class="pmd">${portrait(h, K.cadre(e, h))}${Niveaux.med(q.n)}</span><span class="mtx"><b class="mth">${Lg("{0}</b><small>Niveau {1} sur {2}</small>{3}{4}",nom(h),q.n,K.NMAX,q.b ? jauge(m.x - q.a, q.b - q.a) : `<span>${Lg("Plus rien à lui apprendre.")}</span>`,s ? `<span class="puc">${Lg("<em>Niveau {0}</em>{1}",s,puces(K.recN(h, s)))}</span>` : '')}</span></button>${du.length ? `<button class="btn sm pri" data-m="${h}">${Lg("Prendre{0}",du.length > 1 ? ` (${du.length})` : '')}</button>` : ''}</section>`; }).join('')}</div>`;
   }
   function capitainesW() {
     $$('[data-m]').forEach(b => { b.onclick = () => { const L = []; let r; while ((r = K.prendM(e, col, b.dataset.m))) L.push(...r); qui = b.dataset.m; recu(L, b); }; }); $$('.mtb').forEach(b => { b.onclick = () => { sfx.page(); vuH = b.dataset.h; ecran(); }; });
     if (vuH) { on('nr', () => { vuH = null; ecran(); }); Niveaux.ficheW(); }
   }
 
+  /* ---------- le compte : tout ce que vous jouez le fait monter, quel que soit le capitaine ---------- */
+  function compte() {
+    const n = K.nivA(e.xp), A = Niveaux.partA(e.xp), du = K.duA(e), cl = i => du.includes(i) ? 0 : i > n ? 1 : 2, ici = K.ANIV.find(i => i > n);
+    return `<div class="qh"><h3>${Lg("Niveau de compte")}</h3>${du.length ? `<button class="btn sm pri" id="tp">${Lg("Prendre{0}",du.length > 1 ? ` (${du.length})` : '')}</button>` : ''}</div>
+      <p class="aide">${Lg("{0}Chaque partie, chaque quête et chaque exploit fait monter votre compte, quel que soit le capitaine.",A.b ? `${Lg("Encore {0} milles avant le niveau {1}.",A.b - e.xp,n + 1)} ` : '')}</p>
+      <ol class="nvl">${[...K.ANIV].sort((a, b) => cl(a) - cl(b) || a - b).map(i => `<li class="${i > n ? i === ici ? 'ici' : '' : du.includes(i) ? 'du' : 'pris'}">${Niveaux.barre(i)}<div class="puc">${puces(K.RECA[i])}</div>${du.includes(i) ? Lg("<em>À prendre</em>") : i <= n ? '<em><i class="tr t-ok"></i></em>' : ''}</li>`).join('')}</ol>`;
+  }
+  function compteW() {
+    if ($('#tp')) $('#tp').onclick = () => { // un cadre de compte a droit à la même fête 3D que ceux des capitaines
+      const L = [], V = [], c = K.cadre(e, qui), src = $('#tp'); for (;;) { const n = K.duA(e)[0], r = K.prendA(e, col); if (!r) break; for (const l of r) if (l[0] === 'k' && l[1][0] === 'v') V.push([l[1], n]); else L.push(l); }
+      if (L.length) recu(L, src); else { keepCol(); garde(); ecran(); } if (!V.length) return; const [k, n] = V.at(-1), va = () => { if ($('#modal').hidden) Niveaux.sacre(qui, n, n, [k, c]); else setTimeout(va, 300); }; setTimeout(va, 500);
+    };
+  }
+
   function cabine() {
     const ir = Object.keys(col.ir || {}).length;
-    const hn = K.haut(e), tuile = ([k, n, o]) => { const a = k === 'niv' || (k[0] === 'v' ? hn >= k[1] * 10 : e.cad.includes(k)); return `<button role="radio" aria-checked="${k === e.sel.cad}" class="${a ? '' : 'lock'}" data-c="${k}">${portrait(qui, k === 'niv' ? K.cadN(K.nivH(e, qui)) : k)}<b>${n}</b>${a && k !== 'niv' ? '' : `<small>${o}</small>`}</button>`; };
-    return `<h3>${Lg("Cadres de niveau")}</h3><div class="cdg cdv" role="radiogroup" aria-label="${Lg("Cadres de niveau")}">${[['niv', Lg("Selon le niveau"), Lg("Change tout seul, pour chaque capitaine.")], ...K.CADV].map(tuile).join('')}</div>
+    const tuile = ([k, n, o]) => { const a = k === 'niv' || K.aCad(e, k); return `<button role="radio" aria-checked="${k === e.sel.cad}" class="${a ? '' : 'lock'}" data-c="${k}">${portrait(qui, k === 'niv' ? K.cadN(K.nivH(e, qui)) : k)}<b>${n}</b>${a && k !== 'niv' ? '' : `<small>${o}</small>`}</button>`; };
+    return `<h3>${Lg("Cadres de capitaine")}</h3><p class="aide">${Lg("Chaque capitaine gagne les siens en montant de niveau.")}</p><div class="cdg cdv" role="radiogroup" aria-label="${Lg("Cadres de capitaine")}">${[['niv', Lg("Selon le niveau"), Lg("Change tout seul, pour chaque capitaine.")], ...K.CADV.filter(c => c[3] < 100)].map(tuile).join('')}</div>
+      <h3>${Lg("Cadres de compte")}</h3><p class="aide">${Lg("Celui que vous choisissez s’affiche sur tous vos capitaines.")}</p><div class="cdg cdv" role="radiogroup" aria-label="${Lg("Cadres de compte")}">${K.CADV.filter(c => c[3] > 100).map(tuile).join('')}</div>
       <h3>${Lg("Cadres gagnés")}</h3><div class="cdg" role="radiogroup" aria-label="${Lg("Cadres gagnés")}">${K.CADRES.map(tuile).join('')}</div>
       <h3>${Lg("Titre")}</h3><div class="tits" role="radiogroup" aria-label="${Lg("Titre")}">${e.tit.length ? e.tit.map(t => `<button role="radio" aria-checked="${t === e.sel.tit}" data-t="${t}">${Lg(t)}</button>`).join('') : `<p class="aide">${Lg("Le premier titre attend à l’escale 3 de la Route du large.")}</p>`}</div>
       <h3>${Lg("Cartes")}</h3><div class="btns"><button class="btn sm" id="dd">${Lg("Dos de cartes")}</button><button class="btn sm" id="ir" ${ir ? '' : 'disabled'}>${ir ? (ir > 1?Lg("{0} carte{0:|s} nacrées",ir):Lg("{0} carte{0:|s} nacrée",ir)) : Lg("Aucune carte nacrée")}</button></div>`;
@@ -4062,12 +4139,13 @@ const CarnetUI = (() => {
 
   // l'accueil : pastille du bouton et titre du joueur
   const pastille = () => { jour(); setTimeout(veille, 600); const n = total(dus()); return n ? `<em class="pas">${n}</em>` : e.q.some(q => q.nv) ? '<em class="pas">!</em>' : ''; };
-  const accueil = () => { const h = (qui = store.get('pick')?.h || qui); return `<button class="cbh" id="cb" aria-label="${Lg("Carnet de bord : quêtes, exploits et récompenses")}">${Lg("{0}<b>Carnet</b>{1}",portrait(h, K.cadre(e, h)),pastille())}</button>`; };
+  const accueil = () => { const h = (qui = store.get('pick')?.h || qui); return `<button class="cbh" id="cb" aria-label="${Lg("Carnet de bord : quêtes, exploits et récompenses")}">${Lg("{0}{1}<b>Carnet</b>{2}",portrait(h, K.cadre(e, h)),Niveaux.barre(K.nivA(e.xp)),pastille())}</button>`; };
   // pendant la leçon du tutoriel, un carnet d'essai prend la place du vrai (la sauvegarde est déjà protégée par UI.bac)
   const essai = o => { reel ??= e; e = Object.assign(K.neuf(), { j: K.jour(), s: K.sem(K.jour()) }, structuredClone(o)); ong = 'q'; fam = Lg("Duels"); pose(); ecran(); };
   const finEssai = () => { if (!reel) return; e = reel; reel = null; ong = 'q'; tais(); pose(); };
   const suitN = () => { e.sel.cad = 'niv'; pose(); garde(); };
-  return { etat: x, LUX, portrait, pose, suitN, recu, puces, essai, finEssai, accueil, partie, bilan, fait, ecran, pastille, titre: () => e.sel.tit ? `<b class="ttr">${Lg(e.sel.tit)}</b>, ` : '', dos: k => e.dos.includes(k), get e() { return e; } };
+  const met = k => { e.sel.cad = k; pose(); garde(); if ($('.cbo')) ecran(); };
+  return { etat: x, LUX, portrait, pose, suitN, met, recu, puces, essai, finEssai, accueil, partie, bilan, fait, ecran, pastille, titre: () => e.sel.tit ? `<b class="ttr">${Lg(e.sel.tit)}</b>, ` : '', dos: k => e.dos.includes(k), get e() { return e; } };
 })();
 
 ;
@@ -4118,6 +4196,7 @@ window.Compas = (() => {
 const Dos = (() => {
   const { $, $$, store, opt, show, on, sfx, calm } = UI;
   // l'ordre est celui de la planche ; l'identifiant est gardé dans les réglages (opt.dos), donc repris par le transfert de progression
+  const CPT = [['vaisseau', Lg("Le Vaisseau fantôme"), Lg("Il rentre au port toutes les nuits, sans équipage.")], ['astrolabe', Lg("L’Astrolabe des marées"), Lg("Il donne l’heure de la mer, à la vague près.")], ['tresor', Lg("Le Trésor englouti"), Lg("Personne n’est venu le réclamer.")], ['dragon', Lg("Le Dragon des mers"), Lg("Il garde sa perle, et maintenant vos cartes.")], ['couronne', Lg("La Couronne de l’océan"), Lg("La mer ne la prête qu’aux plus fidèles.")]]; // gagnés aux niveaux de compte 20, 40, 60, 80 et 100 ; planche à part, art/v_ui_dosc.webp, 5 en ligne
   const L = [
     ['vague', Lg("La Grande Vague"), Lg("Bois, émail et nacre. Le dos d’origine.")],
     ['phare', Lg("Le Phare"), Lg("Il veille encore, même éteint.")],
@@ -4132,10 +4211,11 @@ const Dos = (() => {
     ['braise', Lg("La Tortue de braise"), Lg("À ne pas poser sur une nappe.")],
     ['orage', Lg("La Raie d’orage"), Lg("Vos cheveux se dressent un peu.")],
     ...(window.DOS_ANCRE ? [['ancre', Lg("L’Ancre rouillée"), Lg("Elle a touché tous les fonds. Vous aussi."), 1]] : []), // image à part, à gagner au bout de la Route du large
+    ...CPT.map(d => [...d, 1]),
   ];
   const rang = id => Math.max(0, L.findIndex(d => d[0] === id)), pos = i => `${(i % 4) * 100 / 3}% ${(i / 4 | 0) * 50}%`;
   const FOE = { recif: 'corail', braise: 'braise', abysse: 'kraken', orage: 'orage', banquise: 'banquise', boreal: 'banquise', divas: 'perle', vulcaine: 'braise', generaloursin: 'corail', cendrelune: 'baleine', minuit: 'meduse', coquillevide: 'perle', leviathan: 'kraken' };
-  let pret = null; const mien = () => L[rang(pret || opt.dos)], seul = k => k === 'ancre' && window.DOS_ANCRE, stl = (k, i) => seul(k) ? `--dos:center;--dosi:url(${DOS_ANCRE});--dost:100% 100%` : `--dos:${pos(i)};--dosi:var(--dosp);--dost:400% 300%`;
+  let pret = null; const mien = () => L[rang(pret || opt.dos)], seul = k => k === 'ancre' && window.DOS_ANCRE, cpt = k => CPT.findIndex(d => d[0] === k), stl = (k, i) => cpt(k) >= 0 ? `--dos:${cpt(k) * 25}% 0%;--dosi:var(--dosc);--dost:500% 100%` : seul(k) ? `--dos:center;--dosi:url(${DOS_ANCRE});--dost:100% 100%` : `--dos:${pos(i)};--dosi:var(--dosp);--dost:400% 300%`;
   const pose = () => { const r = document.documentElement.style, k = mien()[0]; for (const p of stl(k, rang(k)).split(';--')) { const i = p.indexOf(':'); r.setProperty('--' + p.slice(0, i).replace(/^--/, ''), p.slice(i + 1)); } };
   // le dos de l'adversaire dépend de lui, toujours le même
   function adverse(h) { let n = 0; for (const c of h) n = n * 31 + c.charCodeAt(0) >>> 0; const p = pos(FOE[h] ? rang(FOE[h]) : 1 + n % 11); for (const e of ['#backs', '#k1']) { const s = $(e).style; s.setProperty('--dos', p); s.setProperty('--dosi', 'var(--dosp)'); s.setProperty('--dost', '400% 300%'); } }
@@ -4152,7 +4232,7 @@ const Dos = (() => {
     const [id, n, t] = mien();
     const LL = L.filter(d => !d[3] || CarnetUI.dos(d[0]));
     show(`<div class="wrap dosw"><div class="top"><button class="btn sm" id="bk">${Lg("Retour")}</button><h2>${Lg("Dos de cartes")}</h2></div>${c ? `<p class="aide">${Lg("Pour « {0} » seulement.",c.nom)} <button class="lnk" id="dh">${Lg("Reprendre le dos habituel")}</button></p>` : ''}<div class="dosg"><div class="dosp"><div class="dosb" id="dg"><span class="dos"></span></div><div role="status"><h3 id="dn">${n}</h3><p id="dt">${t}</p></div></div>
-      <div class="dosl" role="radiogroup" aria-label="${Lg("Dos de cartes")}">${LL.map(([k, n], i) => `<button class="dosc" role="radio" aria-checked="${k === id}" data-k="${k}" style="${stl(k, i)}"><span class="dosb"><span class="dos"></span></span><b>${n}</b></button>`).join('')}</div></div></div>`, 'shade');
+      <div class="dosl" role="radiogroup" aria-label="${Lg("Dos de cartes")}">${LL.map(([k, n], i) => `<button class="dosc" role="radio" aria-checked="${k === id}" data-k="${k}" style="${stl(k, rang(k))}"><span class="dosb"><span class="dos"></span></span><b>${n}</b></button>`).join('')}</div></div></div>`, 'shade');
     on('bk', retour); if (c) on('dh', () => { c.met(null); c.v = null; menu(retour0, c); });
     $$('.dosc').forEach(b => { b.onclick = () => {
       if (b.dataset.k === mien()[0]) return; if (c) { c.met(b.dataset.k); c.v = pret = b.dataset.k; } else { opt.dos = b.dataset.k; store.set('opt', opt); } sfx.card(); const g = $('#dg .dos'), [, n, t] = mien();
@@ -4162,7 +4242,7 @@ const Dos = (() => {
       b.querySelector('.dos').animate([{ transform: 'none' }, { transform: 'scale(1.09)' }, { transform: 'none' }], 300);
     }; });
   }
-  pose(); return { menu, prete, tire, pose, adverse, mien, L };
+  pose(); return { menu, prete, tire, pose, adverse, mien, L, stl, nom: k => L[rang(k)][1] };
 })();
 
 ;
@@ -4628,7 +4708,7 @@ const Palier = (() => {
   const TP = { fend: 650, casse: 1650, creuse: 2050, jaillit: 2500, ferme: 3750, choc: 4150 }; // ms
   const TON = { // par cadre : lumière du studio (Fin3.LUM), couleur de la mer, éclat, métal, extra
     v1: [0, '#0a4a52', [1.0, .82, .52], .05], v2: [2, '#0d3f42', [3.2, 1.5, .5], .7], v3: [1, '#0a4654', [2.6, .8, .5], .55], v4: [5, '#10495f', [1.5, 2.0, 2.6], .75],
-    v5: [3, '#0b2436', [2.6, 1.3, .35], .45, 'bras'], v6: [2, '#0f4048', [3.6, 2.1, .6], .85, 'or'], v7: [4, '#101c4a', [1.2, 1.6, 4.2], .5, 'foudre'], v8: [5, '#0a5a86', [2.2, 2.6, 3.4], .55, 'trone'],
+    v5: [3, '#0b2436', [2.6, 1.3, .35], .45, 'bras'], v6: [2, '#0f4048', [3.6, 2.1, .6], .85, 'or'], v7: [4, '#101c4a', [1.2, 1.6, 4.2], .5, 'foudre'], v8: [5, '#0a5a86', [2.2, 2.6, 3.4], .55, 'trone'], v9: [3, '#3a1210', [4.2, 1.5, .35], .5, 'foudre'],
   };
   const image = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }), adr = v => { const m = v.replace(/\\/g, '').trim().match(/url\(\s*["']?(.*?)["']?\s*\)/s); return m ? new URL(m[1], document.baseURI).href : ''; };
   function mesure(k) { // image et place d'un cadre, lues dans le style : mêmes proportions que partout dans le jeu
@@ -5662,12 +5742,11 @@ const Archipel = (() => {
       ${filters(f, `<div class="seg" id="ow">${[['', Lg("Toutes {0}/{1}",n,Arch.ALL.length)], ['oui', Lg("Obtenues")], ['non', Lg("Manquantes")], ['nac', Lg("Nacrées {0}{1}",Object.keys(col.ir || {}).length,col.sans ? '/' + Arch.ALL.length : '')], ['neuf', Lg("Nouvelles{0}",col.neuf.length ? ' ' + col.neuf.length : '')], ['dbl', Lg("En double")]].map(([k, l]) => `<button data-v="${k}" class="${f.o === k ? 'on' : ''}">${l}</button>`).join('')}</div>`, f.o)}
       <div class="cards">${L.slice(f.p * UI.PAGE, f.p * UI.PAGE + UI.PAGE).map(d => { const h = Arch.has(col, d); return `<div class="slot ${h ? '' : 'lock'} ${!h && Arch.canMake(col, d) ? 'mk' : ''}" role="button" tabindex="0" data-i="${d.id}" aria-label="${d.n}${h ? '' : Lg(", manquante")}">${card(d.id)}${h > 1 ? `<span class="qt">×${h}</span>` : ''}${UI.nvC(d.id) > 1 ? `<span class="ncv" aria-label="${Lg("Niveau {0}",UI.nvC(d.id))}">${UI.nvC(d.id)}</span>` : ''}${col.neuf.includes(d.id) ? `<span class="nw">${Lg("Nouvelle")}</span>` : ''}</div>`; }).join('') || `<p>${Lg("Aucune carte ne correspond.")}</p>`}</div>${pager(f.p, P)}</div>`, 'shade'); if (stay) $('#screen').scrollTop = y;
     on('bk', () => { f.o === 'neuf' && (f.o = ''); home(); }); $('#cs').onclick = () => col.cas || col.or ? open() : banner(Lg("Aucun casier"), 0, 500); if (col.cas || col.or) on('op', open); on('qu', feats);
-    if ($('#rd')) $('#rd').onclick = () => { sfx.click(); box(Lg("Recycler les doubles"), `<p>${(sp.n > 1?Lg("{0} carte{0:|s} en trop deviennent {1} grains de nacre. Vous gardez tous les exemplaires jouables.",sp.n,sp.v):Lg("{0} carte{0:|s} en trop devient {1} grains de nacre. Vous gardez tous les exemplaires jouables.",sp.n,sp.v))}</p>`, [[Lg("Recycler"), () => { Arch.sellSpares(col); keepCol(); sfx.coin(); const t = ctr($('.nacre')), b = ctr($('#rd')); if (!calm) for (let i = 0; i < 22; i++) FX2.coin(b.x + rn(-60, 60), b.y, (t.x - b.x) / 60 + rn(-1, 1), rn(-12, -7), i); collection(); tick(sp.v); }, 'pri'], [Lg("Annuler"), null]]); };
+    if ($('#rd')) $('#rd').onclick = () => { sfx.click(); box(Lg("Recycler les doubles"), `<p>${(sp.n > 1?Lg("{0} carte{0:|s} en trop deviennent {1} grains de nacre. Vous gardez tous les exemplaires jouables.",sp.n,sp.v):Lg("{0} carte{0:|s} en trop devient {1} grains de nacre. Vous gardez tous les exemplaires jouables.",sp.n,sp.v))}</p>`, [[Lg("Recycler"), () => { Arch.sellSpares(col); keepCol(); sfx.coin(); collection(); }, 'pri'], [Lg("Annuler"), null]]); };
     $$('.ser button').forEach(b => { b.onclick = () => { const i = +b.dataset.i; sfx.click(); if (Arch.due(col, i).length) return prize(i, b); f.s = f.s === i ? '' : i; f.p = 0; collection(); }; }); $$('#ow button').forEach(b => { b.onclick = () => { sfx.click(); f.o = b.dataset.v; f.p = 0; collection(); }; }); filterWire(f, collection);
     $$('.slot').forEach(b => { b.onclick = () => detail(b.dataset.i); b.onkeydown = e => { if (e.key === 'Enter') b.click(); }; });
   }
-  function tick(d) { const e = $('.nacre span'); if (!e || calm) return; const v = col.nac; let i = 0; const t = setInterval(() => { if (++i >= 16 || !e.isConnected) clearInterval(t); e.textContent = i >= 16 ? v : Math.round(v - d + d * i / 16); }, 38); $('.nacre').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 460); }
-  function prize(i, b) { const c = ctr(b), o = Arch.claim(col, i); keepCol(); sfx.awake(); if (!calm) { fx.rays(c.x, c.y, '#ffe9a8', 260, 60); fx.burst(c.x, c.y, ['#ffe9a8', '#fff'], 40, 9); } collection(); box(Lg("Série {0}",SER[i]), `<div class="pic big">${art('k_casier')}</div><p>${Lg("{0} cartes réunies sur {1}. Vous recevez <b>{2} casier{2:|s}</b>{3}.",Arch.done(col, i),Arch.SERIES[i].length,o.cas,o.nac ? ` ${Lg("et <b>{0} grains de nacre</b>",o.nac)}` : '')}</p>`, [[Lg("Prendre"), null, 'pri']]); }
+  function prize(i, b) { const o = Arch.claim(col, i); keepCol(); collection(); Gains.butin(Lg("Série {0}",SER[i]), [Gains.niche(art('k_casier'), CarnetUI.puces({ c: o.cas })), ...(o.nac ? [Gains.niche(NAC, CarnetUI.puces({ n: o.nac }))] : [])], Lg("{0} cartes réunies sur {1}.",Arch.done(col, i),Arch.SERIES[i].length), [[Lg("Prendre"), null, 'pri']]); }
   function feats() {
     const m = box(Lg("Légendaires à gagner"), `<p>${Lg("Chaque chemin mène à une carte précise, sans hasard. Les maîtres de l’Archipel en gardent douze autres, à gagner en Fureur.")}</p><div class="exp">${quests().map(q => `<div class="${q.ok ? 'ok' : ''}"><button data-i="${q.id}" class="mini ${q.pris ? '' : 'lock'}">${card(q.id)}</button><div><b>${C[q.id].n}</b><p>${q.t}</p>${q.pris ? Lg("<small>Obtenue</small>") : q.ok ? `<button class="btn sm pri" data-p="${q.id}">${Lg("Prendre la carte")}</button>` : `<div class="jauge" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.a, q.b)}%"><i></i><span>${q.a}/${q.b}</span></div>`}</div></div>`).join('')}</div>`);
     m.querySelectorAll('[data-p]').forEach(b => { b.onclick = async () => { const d = C[b.dataset.p]; col.own[d.id] = 1; col.neuf.push(d.id); keepCol(); m.hidden = true; collection(); await trophy(d.id, Lg("Exploit accompli")); }; });
@@ -5683,7 +5762,7 @@ const Archipel = (() => {
     m.querySelectorAll('.btns .btn').forEach(b => { if (Lg.est(b.textContent, 'Créer ({0})') && !Arch.canMake(col, d) || Lg.est(b.textContent, 'Recycler ({0})') && used) b.disabled = true; });
   }
   async function create(d) { if (!Arch.make(col, d)) return; keepCol(); const m = $('#modal'); m.hidden = false; m.innerHTML = `<div class="forge"><div class="gr" id="fc" style="opacity:0">${card(d.id)}</div></div>`; $('#fx').classList.add('devant'); const c = ctr($('#fc')); if (!calm) await FX2.weave(c, d.rar); const e = $('#fc'); if (e) { e.style.opacity = 1; if (!calm) e.animate([{ transform: 'scale(.3) rotate(-14deg)', filter: 'brightness(5)' }, { transform: 'scale(1.12)', filter: 'brightness(1.5)', offset: .6 }, { transform: 'none', filter: 'none' }], 620); FX2.reveal(c, d.rar); } await wait(1300); $('#fx').classList.remove('devant'); collection(); detail(d.id); }
-  async function recycle(d) { const avant = col.nac; if (!Arch.has(col, d) || !Arch.sell(col, d)) return collection(); keepCol(); const m = $('#modal'); m.hidden = false; m.innerHTML = `<div class="forge"><div class="gr" id="fc">${card(d.id)}</div><b class="nacre">${NAC}<span>${avant}</span></b></div>`; $('#fx').classList.add('devant'); const e = $('#fc'); if (!calm) { e.animate([{ filter: 'none', opacity: 1 }, { filter: 'brightness(3) saturate(0)', opacity: 1, offset: .35 }, { filter: 'brightness(4) blur(6px)', opacity: 0 }], { duration: 760, fill: 'forwards' }); await FX2.grind(e, ctr(m.querySelector('.nacre'))); } { const n = m.querySelector('.forge .nacre span'); if (n) n.textContent = col.nac; } sfx.coin(); await wait(700); $('#fx').classList.remove('devant'); if (!m.querySelector('.forge')) return; /* une autre fenêtre a pris la place entre-temps */ m.hidden = true; collection(); }
+  async function recycle(d) { const avant = col.nac; if (!Arch.has(col, d) || !Arch.sell(col, d)) return collection(); keepCol(); const m = $('#modal'); m.hidden = false; m.innerHTML = `<div class="forge"><div class="gr" id="fc">${card(d.id)}</div><b class="nacre">${NAC}<span>${avant}</span></b></div>`; $('#fx').classList.add('devant'); const e = $('#fc'); if (!calm) { e.animate([{ filter: 'none', opacity: 1 }, { filter: 'brightness(3) saturate(0)', opacity: 1, offset: .35 }, { filter: 'brightness(4) blur(6px)', opacity: 0 }], { duration: 760, fill: 'forwards' }); Gains.de(ctr(e)); sfx.crack(); await wait(1900); } else { const n = m.querySelector('.forge .nacre span'); if (n) n.textContent = col.nac; await wait(700); } $('#fx').classList.remove('devant'); if (!m.querySelector('.forge')) return; /* une autre fenêtre a pris la place entre-temps */ m.hidden = true; collection(); }
 
   /* ---------- ouverture d'un casier ---------- */
   function pity(or) { // la chance exacte de légendaire, avant d'ouvrir
@@ -6196,7 +6275,7 @@ const Tuto = (() => {
         { t: Lg("Un casier de plus ! Maintenant, touchez <b>Exploits</b>."), ...onglet('e'), joie: 1 },
         { t: Lg("Un <b>exploit</b> se gagne en jouant, sans rien choisir. Il a souvent trois paliers : bois, laiton, or."), m: un('.exl section') },
         { t: Lg("Touchez <b>Capitaines</b>."), ...onglet('m') },
-        { t: Lg("Plus vous jouez avec un capitaine, plus son <b>niveau</b> monte, jusqu’à 80. En chemin, il gagne des récompenses et des PV."), m: un('.mts section') },
+        { t: Lg("Plus vous jouez avec un capitaine, plus son <b>niveau</b> monte, jusqu’à 50. En chemin, il gagne des récompenses et des PV."), m: un('.mts section') },
         { t: Lg("Dernière page : touchez <b>Cabine</b>."), ...onglet('c') },
         { t: Lg("Ici, vous choisissez le <b>cadre</b> de votre portrait et votre titre, quand vous en avez gagné."), m: un('.cdg button') },
       ] },
@@ -6727,10 +6806,10 @@ const Quete = (() => {
     ['enigme', 2, Lg("Résoudre une énigme"), Lg("Un seul tour pour gagner. Prenez votre temps."), 5, x => [Object.keys(x.df.e || {}).length, 1], va('defis', () => DefisUI.ecran())],
     ['varech', 2, Lg("Atteindre la Forêt de Varech"), Lg("C’est la deuxième zone des Grandes Profondeurs. Le résultat compte à la fin de la plongée."), 11, x => [x.ph.win ? 1 : x.ph.deep || 0, 1], phare],
     ['ile3', 2, Lg("Atteindre la troisième île"), Lg("Deux maîtres à vaincre sur la deuxième île de l’Archipel."), 16, x => [Arch.openIsle(x.col, 2) ? 2 : Arch.ISLES[1][2].filter(k => x.col.boss[k]?.w).length, 2], ile, { c: 1 }],
-    ['niv20', 2, Lg("Atteindre le niveau 20"), Lg("La médaille de cuivre, et un premier PV de plus au départ."), 19, x => [Carnet.haut(x.e), 20], () => CarnetUI.ecran('m')],
+    ['niv20', 2, Lg("Atteindre le niveau 15"), Lg("La légendaire du capitaine vous attend alors dans la Collection."), 19, x => [Carnet.haut(x.e), 15], () => CarnetUI.ecran('m')],
     ['traversee', 3, Lg("Achever une Traversée"), Lg("Du port à la Grande Marée, sans perdre deux fois."), 10, x => [x.ct.trav || 0, 1], va('traversee', () => Traversee.accueil())],
     ['abysses', 3, Lg("Atteindre les Abysses"), Lg("La dernière zone. Choisissez bien vos reliques en descendant."), 25, x => [x.ph.win ? 2 : x.ph.deep || 0, 2], phare],
-    ['niv30', 3, Lg("Atteindre le niveau 30"), Lg("Un capitaine bien entraîné, avant la dernière descente."), 19, x => [Carnet.haut(x.e), 30], () => CarnetUI.ecran('m')],
+    ['niv30', 3, Lg("Atteindre le niveau 20"), Lg("La médaille de cuivre, et un premier PV de plus au départ."), 19, x => [Carnet.haut(x.e), 20], () => CarnetUI.ecran('m')],
     ['phare', 3, Lg("Rallumer le Phare"), Lg("Tout en bas, le Veilleur garde la lumière."), 26, x => [x.ph.win || 0, 1], phare, { o: 1, t: Lg("Porteur de lumière") }],
   ];
   const pris = () => CarnetUI.e.pr ??= [], mes = (e, x) => { const [a, b] = e[5](x); return { a: Math.min(a, b), b, ok: a >= b }; }, ico = k => `<i class="v3" style="--c:${k % 4};--r:${k >> 2}" aria-hidden="true"></i>`, prix = e => ({ ...PRIX, ...e[7] });
