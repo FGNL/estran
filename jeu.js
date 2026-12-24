@@ -1064,6 +1064,104 @@ const Arch = (() => {
 if (typeof module !== 'undefined') module.exports = Arch;
 
 ;
+// ESTRAN, le râtelier : plusieurs decks par capitaine, essais joués par l'ordinateur, recettes des maîtres, code à partager. Sans affichage : tout passe par decks-ui.js.
+// Sauvegarde, clé « decks » : { v, h: { capitaine: { a: identifiant du deck joué, L: [deck] } } }. La clé « deck.<capitaine> » reste celle du deck joué : le reste du jeu ne lit qu'elle.
+const Ponton = (() => {
+  const node = typeof module !== 'undefined' && typeof require !== 'undefined', K = node ? { ...require('./cartes.js'), Arch: require('./archipel.js') } : { C, HEROES, DECKS, FAMS, newGame, begin, act, think, aiMulligan, Arch };
+  const { C: CC, DECKS: DK, Arch: A } = K, HS = Object.keys(DK), MAX = 9, N = 30, cout = d => Math.max(1, Math.min(7, d.c)), compte = L => L.reduce((n, i) => (n[i] = (n[i] || 0) + 1, n), {});
+  const memes = (a, b) => a.length === b.length && a.slice().sort().join() === b.slice().sort().join(), sig = L => { let h = 7; for (const i of L.slice().sort()) for (const c of i) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h; };
+  // le nom peut venir d'un code reçu : aucun signe utile au HTML n'y reste
+  const nom = t => String(t ?? '').replace(/[<>&"'`\\]/g, m => m === "'" ? '’' : '').replace(/\s+/g, ' ').trim().slice(0, 24);
+
+  /* ---------- le râtelier ---------- */
+  function lire(store) {
+    const S = store.get('decks') || { v: 1, h: {} }; S.h ??= {}; let neuf = 0;
+    for (const h of HS) {
+      const R = S.h[h] ??= { a: '', L: [] }, vieux = store.get('deck.' + h); R.L = (R.L || []).filter(d => d && d.id && Array.isArray(d.c)); for (const d of R.L) d.c = d.c.filter(i => CC[i]);
+      if (!R.L.length) { R.L.push(neuve('Deck de ' + K.HEROES[h].n, vieux || DK[h], R)); R.a = R.L[0].id; neuf = 1; }
+      if (!R.L.some(d => d.id === R.a)) { R.a = R.L[0].id; neuf = 1; }
+      const d = actif(S, h); if (vieux && !memes(vieux, d.c)) { d.c = vieux.filter(i => CC[i]); neuf = 1; } // le deck joué a été changé ailleurs : c'est lui qui a raison
+    }
+    if (neuf) store.set('decks', S); return S;
+  }
+  const actif = (S, h) => S.h[h].L.find(d => d.id === S.h[h].a), un = (S, h, id) => S.h[h].L.find(d => d.id === id);
+  function neuve(n, c, R, o = {}) { let k = 1; while (R.L.some(d => d.id === 'd' + k)) k++; const pris = new Set(R.L.map(d => d.n)); let t = nom(n) || 'Sans nom', i = 2; const b = t.slice(0, 21); while (pris.has(t)) t = b + ' ' + i++; return { id: 'd' + k, n: t, c: c.slice(0, N), w: 0, l: 0, s: 0, ms: 0, p: {}, ...o }; }
+  function garder(store, S, h) { const d = actif(S, h); store.set('decks', S); const v = store.get('deck.' + h); if (memes(d.c, DK[h])) { if (v) store.set('deck.' + h, null); } else if (!v || !memes(v, d.c)) store.set('deck.' + h, d.c); }
+  const couverture = d => CC[d.cv] && d.c.includes(d.cv) ? d.cv : d.c.map(i => CC[i]).sort((a, b) => (b.l || 0) - (a.l || 0) || !!b.f - !!a.f || b.c - a.c || (a.id < b.id ? -1 : 1))[0]?.id;
+
+  /* ---------- le bilan ---------- */
+  function bilan(L) { const cu = [0, 0, 0, 0, 0, 0, 0], fam = {}; let cr = 0, t = 0; for (const i of L) { const d = CC[i]; cu[cout(d) - 1]++; t += d.c; if (!d.sp_) { cr++; if (d.fam) fam[d.fam] = (fam[d.fam] || 0) + 1; } } return { cu, cr, so: L.length - cr, moy: L.length ? t / L.length : 0, fam: Object.entries(fam).sort((a, b) => b[1] - a[1]) }; }
+  function main(L, second, rnd = Math.random) { L = L.slice(); const o = []; while (o.length < 3 + second && L.length) o.push(...L.splice(rnd() * L.length | 0, 1)); return o; }
+  // une partie jouée par petits morceaux, pour ne jamais figer l'écran : g() avance d'un coup, rend true quand elle est finie
+  function partie(h, L, o, graine) { const S = K.newGame({ h0: h, h1: o, d0: L, d1: DK[o], seed: graine }); K.aiMulligan(S, 0); K.aiMulligan(S, 1); K.begin(S); let g = 0; return { S, pas() { if (S.win != null || g++ > 900) return true; if (!K.act(S, K.think(S, 1, 40))) K.act(S, { t: 'end' }); S.ev = []; return S.win != null; } }; }
+  // joue n parties contre chacun des quatre capitaines ; souffle() rend la main à l'écran, stop() interrompt
+  async function essai(h, L, n, { souffle = async () => {}, stop = () => false, fait = () => {}, part = 9, graine = Math.random() * 1e9 | 0 } = {}) {
+    const v = HS.map(() => 0); let k = 0, t = Date.now();
+    for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const p = partie(h, L, HS[j], graine + i * 97 + j); while (!p.pas()) if (Date.now() - t >= part) { await souffle(); if (stop()) return null; t = Date.now(); } if (p.S.win === 0) v[j]++; k++; fait(k); }
+    return { n: k, w: v.reduce((a, b) => a + b, 0), v };
+  }
+
+  /* ---------- finir un deck ---------- */
+  const FORCE = { recif: 'd..cfkma...qhnku.mmj.p.k2k9a.bdzqg.oia..ja8..ib.y....g...dhflk..d..zm...k8nge..m.hwpmr9k...coj.fnk.z.e....9l9.h.icbh...im9f.hk.u.dgik.e.5.....e.....jj.s...lh...pg.z..b..io.llg.chm9..nkweja.ng8.j.o.kli.v.lc.fo.ggah.3..oo...lbn.ni.bp..ga...d..dj.f.fo.bp...a..8..g.ajf.kh..4f...fhl.k6ej3fcj.rap.rkk.o.61ta.d..m.8..phiqm.ibc...cckmg.3.....rdj.rpn.kmao.8jvo..af......dlh0lcdr.6m...oxgi..', braise: '.8.ihq.....th.jv.eo.hq..7mmc.bbria.tib...2a.lmb..hh.nc.bgjlmp.b.k8azh..sqa.kd..okmy.lsgg6..gqkhkon...k..9.9.d.j.fgc....j.eh.fl..q.mmn.fn8..n8.d..mp.dr.u..gkh....b...nc...nmjf.diie.j.mw..gb..ea.j.o..oiir..hgkpgai.f.9..oofb.th...g.hwz.8c..ce.e9l.d..k......b..c.fg.efk.kj......d.cp.p3fn5gai.scijs.j..o98...gt.m...ooj.ws.jca6ji.6.wme3o7b..oc..qk..i.eo.gdu.g.9l...u.h.n.0.gku.0j...kz.ih.', abysse: '...bhk...e.qg.ly.nh..r..bqobglatk8tfidk..3al.n7......ah..hlml..kn..zm.8.og.jf.8q.lu.ktli...grn.pmpj.hd....h.ike.edc.lc.i.dk.bo....qomci.bs...nn.....cu.u...oeg6p.g7...hd..l.nk..cjm...or..geo.lfgiloc.ki.r..f.jq.gk.e.c5imp..7od.m.f.ar.b6g.d.g..ck.jk.in..c..h3.g8.i.fffnlicn...f..gv.r5fr9cernsam.u.l...97..8j..f....sl.vtgj6b....a.xi.a...6.lf.jvn..e.eggggp..ffm..f....l.0.ggu.4njxcix.e..', orage: '..pgfl..g.htj.ntzks..o3.8rob.8ktnc.mic.1.58..jnb...b.d...gipp...c..zq8..r8.la8.q.kx.qzhr.rvdkh.dmm...k9b.j8.i.o9oge...8k.9iigqy...lfk.j.b.m...hgk..idp9pmu.jf....f..b.d.m.s.ik..afk..kkl..hc..f7.q.o..hi.rr.g.fi.hj.ey8..op...mb...a8co..ccd..da.agfb..j....hsi.ra..hjemf.hd....h...fobp5jp7bde.xdl.o.ik..88...e.iii.m.ll.qp.l9d....a.on.9....pke..ol.ml.fg.fcx...jmpe..g..k.0.cero9g...nr.g.h' };
+  const force = (h, i) => { const k = LISTE.indexOf(i), s = FORCE[h]; return s && k >= 0 && s[k] !== '.' ? (parseInt(s[k], 36) - 18) / 18 : -.2; };
+  const LISTE = Object.values(CC).filter(d => !d.tok && !d.sec && d.id !== '?').map(d => d.id).sort();
+  const jouables = h => LISTE.map(i => CC[i]).filter(d => !d.f || d.f === h);
+  const MOTS = ['Flux', 'Reflux', 'Épave', 'Entrée', 'Accord', 'Gèle', 'Réserve', 'Sonder', 'Fureur', 'Abordage', 'Puissance', 'Équipage'], motsDe = d => { const x = d.x || ''; return MOTS.filter(m => x.includes('<b>' + m)); }, vise = d => Object.keys(K.FAMS).filter(f => (d.x || '').includes('<b>' + K.FAMS[f]));
+  // ce que le début du deck raconte : ses familles, et ses mots-clés
+  function idee(L) { const f = {}, m = {}; for (const i of L) { const d = CC[i]; if (d.fam) f[d.fam] = (f[d.fam] || 0) + 1; for (const k of vise(d)) f[k] = (f[k] || 0) + 3; for (const k of motsDe(d)) if (k !== 'Entrée') m[k] = (m[k] || 0) + 1; } return { f, m, n: Math.max(1, L.length) }; }
+  const lien = (I, d) => { let s = 0; if (d.fam) s += (I.f[d.fam] || 0) / I.n; for (const k of vise(d)) s += (I.f[k] || 0) / I.n; for (const k of motsDe(d)) s += .5 * (I.m[k] || 0) / I.n; return Math.min(2, s); };
+  const PLAFOND = -.1; // l'aide écarte les mauvaises cartes sans aligner les meilleures : sans ce plafond, une touche donnait des decks à 90 % de victoires. Trouver mieux reste le jeu
+  const VISE = [0, 5.5, 6.5, 7, 5, 3.5, 1.5, 1]; // courbe visée pour 30 cartes
+  // une fin de deck : les choix du joueur ne bougent pas, le reste vient de ce qu'il possède
+  function finir(h, debut, max, { fid = 0, alea = 0, plafond = PLAFOND, rnd = Math.random } = {}) {
+    const D = debut.slice(0, N), q = compte(D), cu = [0, 0, 0, 0, 0, 0, 0, 0], I = idee(debut); D.forEach(i => cu[cout(CC[i])]++);
+    const P = jouables(h).map(d => ({ d, s: Math.min(plafond, force(h, d.id)) + (DK[h].includes(d.id) ? .15 : 0) + fid * lien(I, d) + alea * (rnd() - .5) }));
+    while (D.length < N) { let b = null, bs = -1e9; for (const { d, s } of P) { const n = q[d.id] || 0; if (n >= max(d)) continue; const c = cout(d), t = s - Math.max(0, cu[c] + 1 - VISE[c]) * .45 + (n ? .12 : 0); if (t > bs) { bs = t; b = d; } } if (!b) break; D.push(b.id); q[b.id] = (q[b.id] || 0) + 1; cu[cout(b)]++; }
+    return D;
+  }
+  // la fin de l'ancien bouton « Compléter » : deck conseillé d'abord, gardée comme point de comparaison
+  function finirBase(h, debut, max) { const D = debut.slice(0, N), q = i => D.filter(x => x === i).length; for (const i of [...DK[h], ...jouables(h).sort((a, b) => a.c - b.c).map(d => d.id)]) if (D.length < N && q(i) < max(CC[i])) D.push(i); return D; }
+  // trois fins différentes, départagées par de vraies parties
+  async function propose(h, debut, max, o = {}) {
+    const vu = new Set(), X = [], met = (k, c) => { const s = sig(c); if (c.length === N && !vu.has(s)) { vu.add(s); X.push({ k, c, n: 0, w: 0 }); } };
+    met('b', finirBase(h, debut, max)); met('f', finir(h, debut, max)); if (debut.length) { met('i', finir(h, debut, max, { fid: 1.1 })); met('i', finir(h, debut, max, { fid: .55 })); }
+    for (let i = 0; i < 5; i++) met('f', finir(h, debut, max, { alea: .8 })); if (debut.length) for (let i = 0; i < 4; i++) met('i', finir(h, debut, max, { fid: .8, alea: .7 }));
+    const tot = X.length * 16 + Math.min(6, X.length) * 24 + 3 * 60; let fait = 0; const joue = async (x, n) => { const b = fait, r = await essai(h, x.c, n, { ...o, fait: k => o.fait?.(Math.min(1, (b + k) / tot)) }); if (!r) return false; fait += r.n; x.n += r.n; x.w += r.w; return true; }, tri = L => L.sort((a, b) => b.w / b.n - a.w / a.n);
+    for (const x of X) if (!await joue(x, 4)) return null; let T = tri(X.slice()).slice(0, 4); const id = tri(X.filter(x => x.k === 'i')).slice(0, 2); T = [...new Set([...T, ...id])]; for (const x of T) if (!await joue(x, 6)) return null;
+    tri(T); const F = [T[0]], reste = T.slice(1), I = tri(reste.filter(x => x.k === 'i')); if (F[0].k !== 'i' && I[0]) F.push(I[0]); for (const x of reste) if (F.length < 3 && !F.includes(x)) F.push(x);
+    for (const x of F) { x.n = x.w = 0; if (!await joue(x, 15)) return null; } // le score montré vient de parties neuves : celles qui ont servi à choisir seraient trop flatteuses
+    o.fait?.(1); return tri(F);
+  }
+
+  /* ---------- recettes et codes ---------- */
+  const RECETTES = {
+    bigorne: {"h": "braise", "n": "Tournée du patron", "x": "On encaisse derrière le comptoir, puis on présente la note.", "c": "leplateaudargent crabe* marmitondebord* crabeadeuxmaisons* rhumenflamme* homardenarmure* pieuvredecirque* serpent* corsaireretraitee* feudegreve* pinceurdegarde* bigorneaudormeur* poulpedocker carapaceambulante crabillonneenchef* flibuste* generalherisson"},
+    crapaudin: {"h": "recif", "n": "Mains baladeuses", "x": "Un peu de tout, surtout ce qui était à l’autre.", "c": "bibelotlapiecerare submersible* seichepeintre* sirene* crabe* raie* lanternier* doublefond* perliere* regate jardinier* bouture* epongegeante* carapaceambulante ancre baleine* dugong seve"},
+    farceur: {"h": "abysse", "n": "Blague à tiroirs", "x": "La marée tourne, et la chute vient à la fin.", "c": "farcelepoissondavril exocetfarceur* crabedescocotiers* lampiondefete* mousse* hippo* loutresurfeuse* narval* depipe* clochefelee* astrelle maelstrom* raie* reinedessardines* crabe leviathanlenfantendormi triporteuramphibie*"},
+    banquise: {"h": "orage", "n": "Laine et glace", "x": "Tout geler, puis prendre son temps.", "c": "lechaledebanquise givre* harpon* tortue* phoquefacteur* esprit* machineaglaces* nuagedegarde* foudre* tricoteusedefilets* oursonnemarine* morseadefensesdor* briseglace nuee* levieuxboree baleineabosseconteuse courant etincelle"},
+    boreal: {"h": "orage", "n": "Pieds lourds", "x": "Des créatures larges comme des portes.", "c": "avalanchetraineauvivant isopode* carapaceambulante* golem* orquejoviale* oursonnemarine* bigorneaudormeur crabillonneenchef* coquillevidereinemuette crabe* tortue* crevetteboxeuse* generalherisson bibelotlapiecerare courant* etincelle* givre triporteuramphibie lechaledebanquise"},
+    divas: {"h": "recif", "n": "Tour de chant", "x": "Un banc de poissons qui chante plus fort à chaque arrivée.", "c": "ondineetoiledutrio reinedessardines* remorafidele* poissonscie* regate* maitressedecole* anchoissolitaire* loutresurfeuse* orquejoviale* capitainemoustache ballon* leviathanlenfantendormi clowntenace* raie* farcelepoissondavril requin baudroie* botanistedeslagons"},
+    vulcaine: {"h": "braise", "n": "Fonte brute", "x": "Du feu tôt, du feu tard.", "c": "enclumecoeurdevulcaine mitraille* salamandre* fumeur* boulet* requinlave* crabechaudron* braisillon* gobieincandescent* homarddeforge ballon* requin* anchoissolitaire* maitressedecole* reinedessardines* carapaceambulante dragonfeuille"},
+    generaloursin: {"h": "recif", "n": "Mur d’épines", "x": "Personne ne passe, et ceux qui essaient le regrettent.", "c": "generalherisson batterie* harpon* crabillonneenchef* isopode* conquederalliement* oursintireur* crabeadeuxmaisons* gardiendecluse* grandfilet* homardenarmure* grueportuaire* pinceurdegarde* crabe* tortue* behemothdesmoules"},
+    cendrelune: {"h": "braise", "n": "Dernières plumes", "x": "Les pertes servent toujours à quelque chose.", "c": "plumedecendrelune chefdevoliere* mitraille* phaetondore* fusee* brulot* picvertdemat* fantomedeproue* cormoranplongeur* pluiedebraises* albatrosvoyageur* oiseautison* foudebassan* perroquetdevigie* colombedecume goeland*"},
+    minuit: {"h": "orage", "n": "Une perle d’avance", "x": "Tout arrive un tour plus tôt que prévu.", "c": "minuitmoinsune submersible* harpon* automatedegala* medusemiroir* ctenophorearcenciel* crabe* maelstrom* foudre* spectreducapitaine* horloger meduseparachutiste* rorqualpaisible* boulonechappe* triporteuramphibie* tortue*"},
+    coquillevide: {"h": "abysse", "n": "Grand silence", "x": "Ce qui se tait mord quand même.", "c": "coquillevidereinemuette baudroielustre* isopoderoyal* crabe* sirene* spectreducapitaine* soif* gorgolafaimdenbas tisseusedelinceuls* anguillespectrale* veuvedesmarees* espritduponton* moineanemone* gouffre* fossoyeur oursin* tortue"},
+    leviathan: {"h": "abysse", "n": "Fond sans fond", "x": "De grosses mâchoires, de plus en plus grosses.", "c": "leviathanlenfantendormi crabe* kraken barracudaaffame* harpon* devoreuraveugle* murene* maelstrom* lamproiecollante* requinblancbalafre* rorqualpaisible* grandgousier* meduse* reinedessardines* ballon* verdos*"},
+  }; for (const k in RECETTES) RECETTES[k].c = RECETTES[k].c.split(' ').flatMap(i => i.endsWith('*') ? [i.slice(0, -1), i.slice(0, -1)] : [i]);
+  // ce qu'il manque au joueur pour un deck donné, et ce même deck avec des remplaçantes
+  function manque(L, max) { const q = {}, M = []; const G = L.filter(i => { q[i] = (q[i] || 0) + 1; if (q[i] <= max(CC[i])) return true; M.push(i); return false; }); return { a: G, m: M }; }
+  const S24 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', cle = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h = (h ^ h >>> 24) >>> 0; return S24[h & 63] + S24[h >>> 6 & 63] + S24[h >>> 12 & 63] + S24[h >>> 18 & 63]; };
+  const PAR = {}; for (const d of Object.values(CC)) if (!d.tok && d.id !== '?' && CC[d.id] === d) PAR[cle(d.id)] = d.id;
+  const code = (h, L) => { const n = compte(L), I = Object.keys(n).sort(), de = I.filter(i => n[i] > 1).map(cle).join(''), se = I.filter(i => n[i] === 1).map(cle).join(''), s = HS.indexOf(h) + '.' + de + '.' + se; return 'ED1.' + s + '.' + cle(s).slice(0, 2); };
+  function decode(t) {
+    t = String(t).slice(0, 4000); const m = t.match(/ED1\.([0-3])\.((?:[\w-]{4})*)\.((?:[\w-]{4})*)\.([\w-]{2})/); if (!m || cle(m[1] + '.' + m[2] + '.' + m[3]).slice(0, 2) !== m[4]) return null;
+    const h = HS[+m[1]], L = [], X = s => (s.match(/.{4}/g) || []).map(k => PAR[k]); for (const [g, n] of [[m[2], 2], [m[3], 1]]) for (const i of X(g)) { if (!i || CC[i].f && CC[i].f !== h || n > (CC[i].sec ? 1 : A.max(CC[i])) || L.includes(i)) return null; for (let k = 0; k < n; k++) L.push(i); }
+    if (!L.length || L.length > N) return null; const a = t.slice(0, m.index).trim().split('\n')[0].match(/^(.{1,40}?) \([^)]*\)/); return { h, c: L, n: nom(a ? a[1] : '') };
+  }
+  const O = { MAX, N, HS, LISTE, RECETTES, lire, actif, un, neuve, garder, couverture, memes, compte, sig, nom, bilan, main, partie, essai, force, idee, lien, finir, finirBase, propose, manque, code, decode, jouables, cle, PAR }; if (node) module.exports = O; return O;
+})();
+
+;
 // ESTRAN : illustrations. Une image art/<clé>.jpg est utilisée si elle figure dans ART_FILES, sinon un dessin SVG de secours.
 const INK = '#0e2028';
 const FAC = { // [fond clair, fond profond, corps, accent, lumière]
@@ -3107,7 +3205,7 @@ async function playEv(L) {
 }
 const suite = async g => { while (G === g && file.length) await playEv(file.shift()); };
 async function doAct(A) {
-  if (!G || busy && !libre()) return; if (ctx.mode === 'lecon' && !Tuto.permet(A)) { sel = null; clearAim(); zoom(); if (!busy) render(clone(G)); return; } if (ctx.mode === 'enigme' && A.t === 'end') { sel = null; clearAim(); zoom(); const g = G; while (busy && G === g) await sleep(40); if (G === g && g.win == null) DefisUI.verdict(); return; } sel = null; clearAim(); zoom(); const mine = G, avant = ctx.mode === 'enigme' && clone(G); G.ev = []; const ok = act(G, A), ev = G.ev; G.ev = []; if (ok && avant) DefisUI.note(avant); if (ok && A.t !== 'end') vibre(A.t === 'atk' ? 22 : 12);
+  if (!G || busy && !libre()) return; if (ctx.mode === 'lecon' && !Tuto.permet(A)) { sel = null; clearAim(); zoom(); if (!busy) render(clone(G)); return; } if (ctx.mode === 'enigme' && A.t === 'end') { sel = null; clearAim(); zoom(); const g = G; while (busy && G === g) await sleep(40); if (G === g && g.win == null) DefisUI.verdict(); return; } sel = null; clearAim(); zoom(); const mine = G, avant = ctx.mode === 'enigme' && clone(G), jid = A.t === 'play' && G.P[0].hand.find(c => c.u === A.u)?.id; G.ev = []; const ok = act(G, A), ev = G.ev; G.ev = []; if (ok) Decks.joue(ctx, jid); if (ok && avant) DefisUI.note(avant); if (ok && A.t !== 'end') vibre(A.t === 'atk' ? 22 : 12);
   if (busy) { if (ok) { file.push(ev); if (A.u != null) $(`.hc[data-u="${A.u}"]`)?.classList.add('att'); } return; } // l'animation en cours continue, celle-ci la suivra
   busy = true;
   if (ok) { await playEv(ev); await suite(mine); if (G !== mine) return; } busy = false; render(clone(G)); save(); if (!ok) return; next();
@@ -3243,7 +3341,7 @@ const EMO = () => `<div class="emo">${[['salut', 'Saluer'], ['bravo', 'Félicite
 const emoWire = () => $$('.emo button').forEach(b => { b.onclick = () => { $('#modal').hidden = true; sfx.click(); say(0, b.dataset.e); const g = G; setTimeout(() => { if (G === g && G && !$('#game').hidden && Math.random() < .75) say(1, b.dataset.e === 'salut' ? Arch.V[V.P[1].hero]?.bye ? 'bye' : 'salut' : b.dataset.e === 'prov' ? 'prov' : Math.random() < .5 ? 'bravo' : 'prov'); }, 1500); }; });
 const relHTML = r => r.length ? `<div class="rel">${r.map(k => `<span><b>${RELICS[k][0]}</b> : ${RELICS[k][1]}</span>`).join('')}</div>` : '';
 const swapBox = () => box('Repêcher', '<p>Une fois par tour, pour 1 perle (ou 1 de Réserve), glissez une carte de votre main sur ce bouton : elle passe sous la pioche et vous en tirez une autre.</p>');
-function deckBox(p) { const n = {}; V.P[p].deck.forEach(i => n[i] = (n[i] || 0) + 1); box('Votre pioche', `<p>${V.P[p].deck.length} cartes, ordre inconnu.</p><div class="list">${Object.keys(n).sort((a, b) => C[a].c - C[b].c).map(i => `<div><b>${C[i].c}</b> ${C[i].n}${n[i] > 1 ? ' ×' + n[i] : ''}</div>`).join('')}</div>`, [['Fermer', null, 'pri'], ['Changer le dos', () => Dos.menu(() => { if (G) { show(''); $('#game').hidden = false; render(V); } else home(); })]]); }
+function deckBox(p) { const n = {}; V.P[p].deck.forEach(i => n[i] = (n[i] || 0) + 1); box('Votre pioche', `<p>${V.P[p].deck.length} cartes, ordre inconnu.</p><div class="list">${Object.keys(n).sort((a, b) => C[a].c - C[b].c).map(i => `<div><b>${C[i].c}</b> ${C[i].n}${n[i] > 1 ? ' ×' + n[i] : ''}</div>`).join('')}</div>`, [['Fermer', null, 'pri'], ['Changer le dos', () => Dos.menu(() => { if (G) { show(''); $('#game').hidden = false; render(V); } else home(); }, Decks.dosDe(ctx.setup) ? Decks.cible(ctx.setup) : null)]]); }
 function sondeBox() { const m = box('Sonder', `<p>Prenez une carte. Les autres passent sous la pioche.</p><div class="trio">${G.pend.opts.map((i, k) => `<button data-i="${k}">${card(i)}</button>`).join('')}</div>`, []); m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { m.hidden = true; doAct({ t: 'pick', i: +b.dataset.i }); }); if (ctx.mode === 'guide') Guide.sonde(m); }
 async function credits(back) { // les auteurs des sons et des musiques enregistrés
   await Son.credits(); const L = window.ESTRAN_CREDITS || [], esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -3280,7 +3378,7 @@ function menuBox() {
   if (ctx.mode === 'lecon') return Tuto.menu(); if (ctx.mode === 'guide') return Guide.menu();
   const fin = () => { G.win = 1; busy = false; file = []; finish(); G = null; }; // G vide : une animation encore en route ne compte pas la défaite deux fois
   if (ctx.mode === 'enigme') return DefisUI.menu();
-  box('Pause', DefisUI.nomRegle(ctx.setup), [['Continuer', null, 'pri'], ['Historique', () => Combat.histo(menuBox)], ['Règles', () => rules(true)], ['Réglages', () => params(menuBox)], ['Quitter, partie gardée', () => { save(); G = null; home(); }], ['Abandonner', () => box('Abandonner ?', '<p>La partie comptera comme une défaite.</p>', [['Rester', menuBox, 'pri'], ['Abandonner', fin]])]]).firstChild.classList.add('pause');
+  box('Pause', DefisUI.nomRegle(ctx.setup), [['Continuer', null, 'pri'], ['Historique', () => Combat.histo(menuBox)], ['Règles', () => rules(true)], ['Réglages', () => params(menuBox)], ['Quitter, partie gardée', () => { save(); G = null; Dos.prete(null); home(); }], ['Abandonner', () => box('Abandonner ?', '<p>La partie comptera comme une défaite.</p>', [['Rester', menuBox, 'pri'], ['Abandonner', fin]])]]).firstChild.classList.add('pause');
 }
 
 /* ---------- parties ---------- */
@@ -3292,6 +3390,7 @@ const diff = { get dou() { return opt.dou ? 1 : 0; }, html: t => `<div class="di
   cable: () => $$('#df button').forEach(b => { b.onclick = () => { sfx.click(); opt.dou = +b.dataset.v; store.set('opt', opt); $$('#df button').forEach(x => x.classList.toggle('on', x === b)); $('#dfx').textContent = DIFX[opt.dou]; }; }) };
 const pvNiv = o => /^(duel|run|boss)$/.test(o.mode) && !o.defi && !o.first1 && Carnet.HS.includes(o.h0) ? Carnet.pv(Carnet.nivH(CarnetUI.e, o.h0)) : 0; // PV de départ donnés par le niveau du capitaine, jamais dans les Défis, les leçons ni les parties guidées ; la plongée les ajoute à son départ
 async function launch(o) {
+  Decks.depart(o);
   ctx = { mode: o.mode, lvl: o.lvl, foeName: o.foeName || '', setup: o }; if (o.mode === 'duel') o = { ...PVN[o.lvl], ...(o.lvl > 1 ? { d1: GRANDS[o.h1] } : {}), ...Object.fromEntries(Object.entries(o).filter(e => e[1] !== undefined)) }; { const b = pvNiv(o); if (b) o = { ...o, hp0: (o.hp0 ?? 26) + b }; } G = newGame({ ...o, seed: undefined, first: undefined }); dispatchEvent(new Event('estran:partie')); Combat.vide(); busy = true; file = []; depart = true; sel = null; aiMulligan(G, 1); const g0 = G, cam = /dive|boss/.test(o.mode) ? null : Entree.prise(); stage(); preload([...(o.d0 || DECKS[o.h0]), ...(o.d1 || DECKS[o.h1])]); if (o.mode === 'dive') { show('<i></i>', 'veil'); await Plongee.intro(o); if (G !== g0) return; } if (o.mode === 'boss') { show('<i></i>', 'veil'); await Archipel.intro(o); if (G !== g0) return; }
   show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); await Entree.va(cam, opt.fast); if (G !== g0) return; await new Promise(r => requestAnimationFrame(() => setTimeout(r))); if (G !== g0) return; } const out = new Set(), H = G.P[0].hand;
   const m = box('Main de départ', `${DefisUI.nomRegle(o)}<p>${G.first === 0 ? RULES[o.rule]?.eq ? 'Vous commencez, avec 1 perle de Réserve.' : 'Vous commencez.' : `Vous jouez en second, avec une carte${RULES[o.rule]?.eq ? '' : ' et 1 perle de Réserve'} en plus.`} Touchez les cartes à remplacer.</p><div class="trio">${H.map(c => `<button data-u="${c.u}">${card(c.id)}</button>`).join('')}</div>`, [['Garder', async () => { depart = false; mulligan(G, 0, [...out]); const g = G; render(clone(G)); say(1, 0); G.ev = []; begin(G); const ev = G.ev; G.ev = []; await playEv(ev); await suite(g); if (G !== g) return; busy = false; render(clone(G)); save(); next(); }, 'pri']]);
@@ -3300,12 +3399,12 @@ async function launch(o) {
 }
 function resume(s = store.get('duel')) { if (!s) return home(); G = s.G; ctx = s.ctx; Combat.charge(s.hist); busy = true; file = []; depart = true; sel = null; const g = G, cam = /dive|boss/.test(ctx.mode) ? null : Entree.prise(); stage(); show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); Entree.va(cam, opt.fast).then(() => { if (G === g) { depart = false; busy = false; render(clone(G)); next(); } }); } else { depart = false; busy = false; render(clone(G)); next(); } }
 // Décor et musique du combat en cours
-function stage() { Coffre.libere(); { const g = G; setTimeout(() => G === g && Fin.chauffe([G.P[0].hero, G.P[1].hero]), 500); setTimeout(() => G === g && (Legendes.chauffe(G.P.flatMap(q => [...q.hand.map(c => c.id), ...q.deck]))), 6000); } const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
+function stage() { Coffre.libere(); Dos.prete(Decks.dosDe(ctx.setup)); { const g = G; setTimeout(() => G === g && Fin.chauffe([G.P[0].hero, G.P[1].hero]), 500); setTimeout(() => G === g && (Legendes.chauffe(G.P.flatMap(q => [...q.hand.map(c => c.id), ...q.deck]))), 6000); } const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
 function finish() {
   $('#game').classList.add(...(G.win === 2 ? ['coule0', 'coule1'] : ['coule' + (1 - G.win)])); // le vaincu ne revient pas derrière le résultat, même après un abandon
   if (ctx.mode === 'lecon') { const w = G.win === 0; G = null; busy = false; zoom(); clearAim(); return Tuto.fin(w); }
   if (ctx.mode === 'guide') { const w = G.win === 0, h = G.P[1].hero; G = null; busy = false; zoom(); clearAim(); return Guide.fin(w, h); }
-  store.set('duel', null); zoom(); clearAim(); CarnetUI.partie(G, ctx); const w = G.win === 0; if (ctx.mode === 'dive') { const q = G.P[0], T = G.T; G = null; busy = false; return Plongee.end(w, q, T, ctx.setup); }
+  store.set('duel', null); zoom(); clearAim(); Dos.prete(null); Decks.partie(G, ctx); CarnetUI.partie(G, ctx); const w = G.win === 0; if (ctx.mode === 'dive') { const q = G.P[0], T = G.T; G = null; busy = false; return Plongee.end(w, q, T, ctx.setup); }
   if (ctx.mode === 'boss') { const T = G.T, left = G.P[0].hp; G = null; busy = false; return Archipel.end(w, ctx.setup, T, left); }
   const gain = ctx.mode === 'duel' ? Archipel.gain(w ? [40, 100, 150][ctx.lvl] ?? 35 : 30, w && ctx.setup.h0) + (w && ctx.setup.defi ? DefisUI.prime(ctx.setup) : '') : '';
   const st = store.get('stats', { w: 0, n: 0 }); st.n++; if (w) st.w++; st.s = w ? (st.s || 0) + 1 : 0; st.l = w ? 0 : (st.l || 0) + 1; const top = st.s > 1 && st.s > (st.m || 0); st.m = Math.max(st.m || 0, st.s); store.set('stats', st); w ? sfx.win() : sfx.lose(); if (w) for (let i = 0; i < 8; i++) setTimeout(() => burst(Math.random() * W, Math.random() * H * .6, ['#ffcf5a', '#f0573c', '#fff', '#7fe0e0'], 40, 10), i * 150);
@@ -3336,7 +3435,7 @@ function modes() {
 }
 /* Progression : un code à copier d'une adresse du jeu à l'autre. Préfixe E1z = compressé, E1j = simple. */
 const passe = async (b, F) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new F('deflate-raw'))).arrayBuffer());
-const CLES = /^(coll|conseils|deck\.\w+|defis|carnet|dive|diveS|duel|opt|phare|oeufs|pick|run|stats)$/;
+const CLES = /^(coll|conseils|deck\.\w+|decks|defis|carnet|dive|diveS|duel|opt|phare|oeufs|pick|run|stats)$/;
 async function codeProg() {
   const o = {}; for (const k of Object.keys(localStorage)) if (k.startsWith('estran.') && CLES.test(k.slice(7))) o[k.slice(7)] = store.get(k.slice(7));
   let b = new TextEncoder().encode(JSON.stringify(o)), t = 'E1j.'; if (window.CompressionStream) try { b = await passe(b, CompressionStream); t = 'E1z.'; } catch {}
@@ -3367,8 +3466,8 @@ const pick = store.get('pick', { h: 'recif', e: '', l: store.get('stats')?.n ? 1
 const myDeck = h => { const d = store.get('deck.' + h); return d && Arch.legal(col, d) && d.every(i => !C[i].sec || known(C[i])) ? d : DECKS[h]; };
 function choose() { Son.prepare('plage');
   store.set('pick', pick); const y = $('#screen').scrollTop;
-  show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Votre capitaine</h2></div><div class="pick">${Object.keys(HEROES).map(h => cap(h, h === pick.h)).join('')}</div><div class="opts"><div><h3>Adversaire</h3><div class="seg" id="fo"><button data-v="" class="${pick.e ? '' : 'on'}">Au hasard</button>${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${pick.e === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div></div><div><h3>Niveau</h3>${nivHTML(pick.l)}</div></div><div class="act"><button class="btn pri" id="go">Descendre sur la plage</button></div></div>`, 'shade clair'); $('#screen').scrollTop = y;
-  const choix = (s, f) => $$(s).forEach(b => { b.onclick = () => { sfx.click(); f(b); store.set('pick', pick); $$(s).forEach(x => x.classList.toggle('on', x === b)); }; }); choix('.cap', b => { pick.h = b.dataset.h; }); choix('#fo button', b => { pick.e = b.dataset.v; }); choix('#lv button', b => { pick.l = +b.dataset.v; $('#lvx').textContent = NIVX[pick.l]; }); // sans redessiner l'écran
+  show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Votre capitaine</h2></div><div class="pick">${Object.keys(HEROES).map(h => cap(h, h === pick.h)).join('')}</div>${Decks.ruban(pick.h)}<div class="opts"><div><h3>Adversaire</h3><div class="seg" id="fo"><button data-v="" class="${pick.e ? '' : 'on'}">Au hasard</button>${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${pick.e === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div></div><div><h3>Niveau</h3>${nivHTML(pick.l)}</div></div><div class="act"><button class="btn pri" id="go">Descendre sur la plage</button></div></div>`, 'shade clair'); $('#screen').scrollTop = y;
+  const choix = (s, f) => $$(s).forEach(b => { b.onclick = () => { sfx.click(); f(b); store.set('pick', pick); $$(s).forEach(x => x.classList.toggle('on', x === b)); }; }); Decks.cableRuban(() => pick.h); choix('.cap', b => { pick.h = b.dataset.h; Decks.majRuban(pick.h, () => pick.h); }); choix('#fo button', b => { pick.e = b.dataset.v; }); choix('#lv button', b => { pick.l = +b.dataset.v; $('#lvx').textContent = NIVX[pick.l]; }); // sans redessiner l'écran
   on('bk', home); on('go', () => { const o = Object.keys(HEROES); launch({ mode: 'duel', h0: pick.h, h1: pick.e || o[Math.random() * 4 | 0], d0: myDeck(pick.h), lvl: pick.l }); });
 }
 function rules(back) {
@@ -3379,25 +3478,8 @@ function rules(back) {
   on('bk', () => { if (back && G) { show(''); $('#game').hidden = false; render(V); } else home(); });
 }
 const known = d => !d.sec || !!store.get('phare')?.sec;
-let dk = { h: 'recif', c: '', r: '', q: '', p: 0 };
 const PAGE = () => matchMedia('(max-width:700px)').matches ? 12 : 24, plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]|<[^>]*>/g, '').toLowerCase();
-function decks() {
-  Scene.set({ z: 1, f: 'kelp' });
-  const L = store.get('deck.' + dk.h) || DECKS[dk.h].slice(), n = {}; L.forEach(i => n[i] = (n[i] || 0) + 1); const mxOf = d => d.sec ? 1 : Arch.use(col, d);
-  const pool = Object.values(C).filter(d => !d.tok && known(d) && (d.got || d.sec) && (!d.f || d.f === dk.h) && (!dk.r || d.rar === dk.r) && (!dk.q || plain(d.n + ' ' + (d.x || '') + ' ' + (FAMS[d.fam] || '')).includes(plain(dk.q))) && (dk.c === '' || (dk.c === 6 ? d.c >= 6 : dk.c === 'in' ? n[d.id] : d.c === dk.c))).sort((a, b) => a.c - b.c || (a.f ? -1 : 1) - (b.f ? -1 : 1) || a.n.localeCompare(b.n)), cu = [0, 0, 0, 0, 0, 0, 0]; L.forEach(i => cu[Math.max(1, Math.min(7, C[i].c)) - 1]++); const mx = Math.max(...cu, 1), y = $('#screen').scrollTop, bad = L.length === 30 && !Arch.legal(col, L), P = Math.max(1, Math.ceil(pool.length / PAGE())); dk.p = Math.min(dk.p, P - 1);
-  const set = D => { store.set('deck.' + dk.h, D); sfx.card(); decks(); }, plein = L.length === 30 && !bad;
-  const lignes = Object.keys(n).sort((a, b) => C[a].c - C[b].c || C[a].n.localeCompare(C[b].n)).map(i => `<button class="lig f-${C[i].f || 'n'} r-${C[i].rar || 'c'}" data-i="${i}" aria-label="Retirer ${C[i].n}"><b>${C[i].c}</b><span>${C[i].n}</span>${n[i] > 1 ? `<em>×${n[i]}</em>` : C[i].l ? '<em><i class="mleg"></i></em>' : ''}</button>`).join('') || '<p>Deck vide.</p>';
-  const courbe = `<div class="curve" aria-label="Courbe de coût">${cu.map((v, i) => `<i style="height:${v / mx * 100}%">${i + 1}${i === 6 ? '+' : ''}</i>`).join('')}</div>`, etat = bad ? 'Il vous manque des exemplaires de certaines cartes : le deck conseillé est joué à la place.' : plein ? 'Prêt à jouer.' : `Encore ${30 - L.length}. Un deck incomplet n’est pas joué : le deck conseillé le remplace.`;
-  const actes = `${L.length < 30 ? '<button class="btn sm pri" data-z="plus">Compléter</button>' : ''}<button class="btn sm" data-z="base">Deck conseillé</button>`;
-  const cout = `<div class="seg" id="cs">${[['', 'Toutes'], ['in', 'Dans le deck'], ...[1, 2, 3, 4, 5].map(i => [i, i]), [6, '6+']].map(([v, l]) => `<button data-v="${v}" class="${String(dk.c) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  show(`<div class="wrap deckw"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Mes decks</h2><b class="${plein ? 'bon' : ''}">${L.length}/30</b></div><div class="seg" id="ds">${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${dk.h === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div><div class="duo2"><div class="gauche">${filters(dk, cout, dk.c !== '')}<div class="cards">${pool.slice(dk.p * PAGE(), dk.p * PAGE() + PAGE()).map(d => `<div class="slot ${n[d.id] ? '' : 'out'}" role="button" tabindex="0" data-i="${d.id}" aria-label="Ajouter ${d.n}">${card(d.id)}${n[d.id] ? `<span class="qt">×${n[d.id]}</span>` : ''}</div>`).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(dk.p, P)}</div><aside class="liste"><h3>Votre deck</h3>${courbe}<p>${etat}</p><div class="ligs">${lignes}</div><div class="btns">${actes}</div><button class="lnk dosk2" data-z="dos">Changer le dos des cartes</button></aside></div><div class="act tel"><button class="btn pri" id="vd">Voir le deck, ${L.length}/30</button></div></div>`, 'shade'); $('#screen').scrollTop = y;
-  const cable = z => { z.querySelectorAll('.lig').forEach(b => { b.onclick = () => { const D = L.slice(); D.splice(D.indexOf(b.dataset.i), 1); set(D); if (z.id === 'modal') voir(); }; });
-    z.querySelectorAll('[data-z]').forEach(b => { b.onclick = () => { if (b.dataset.z === 'dos') { sfx.click(); $('#modal').hidden = true; return Dos.menu(decks); } if (b.dataset.z === 'base') { store.set('deck.' + dk.h, null); sfx.click(); decks(); } else { const D = L.slice(), q = i => D.filter(x => x === i).length; for (const i of [...DECKS[dk.h], ...DECKS[dk.h], ...Object.values(C).filter(d => !d.tok && known(d) && (!d.f || d.f === dk.h)).sort((a, b) => a.c - b.c).map(d => d.id)]) if (D.length < 30 && q(i) < mxOf(C[i])) D.push(i); set(D); } if (z.id === 'modal') voir(); }; }); };
-  const voir = () => $('#vd').click(); cable($('.liste'));
-  $('#vd').onclick = () => { const h = $('.modl .ligs')?.scrollTop || 0, m = box('Votre deck', `<div class="liste modl">${$('.liste').innerHTML.replace('<h3>Votre deck</h3>', '')}</div>`, [['Fermer', null, 'pri']]); cable(m); const l = m.querySelector('.ligs'); if (l) l.scrollTop = h; };
-  on('bk', home); $$('#ds button').forEach(b => b.onclick = () => { dk.h = b.dataset.v; dk.p = 0; decks(); }); $$('#cs button').forEach(b => b.onclick = () => { const v = b.dataset.v; dk.c = v === '' || v === 'in' ? v : +v; dk.p = 0; decks(); }); filterWire(dk, decks);
-  $$('.slot').forEach(b => { b.onclick = () => { const i = b.dataset.i; if (L.length >= 30) return void banner('Deck complet', 0, 500); if ((n[i] || 0) >= mxOf(C[i])) return void banner('Déjà au maximum', 0, 500); set([...L, i]); }; b.onkeydown = e => { if (e.key === 'Enter') b.click(); }; });
-}
+const decks = () => Decks.ecran();
 /* filtres et pages, communs aux decks et à la collection */
 const filters = (o, plus = '', actif = 0) => { const k = !!actif + !!o.r; return `<div class="flt ${o.ouv ? 'ouv' : ''}"><div class="fl1"><input type="search" id="fq" placeholder="Nom, effet, famille" value="${o.q.replace(/[&"<]/g, '')}" aria-label="Chercher une carte"><button class="btn sm" id="fb" aria-expanded="${!!o.ouv}">Filtres${k ? ` (${k})` : ''}</button></div><div class="fp">${plus}<div class="seg rar">${[['', 'Toutes raretés'], ...Object.entries(RAR)].map(([k, l]) => `<button data-r="${k}" class="r-${k || 'x'} ${o.r === k ? 'on' : ''}">${k ? '<i class="gem"></i>' : ''}${l}</button>`).join('')}</div></div></div>`; };
 const pager = (p, P) => P > 1 ? `<div class="pgr"><button class="btn sm" data-p="${p - 1}" ${p ? '' : 'disabled'}>Page précédente</button><span>${p + 1} / ${P}</span><button class="btn sm" data-p="${p + 1}" ${p < P - 1 ? '' : 'disabled'}>Page suivante</button></div>` : '';
@@ -3439,7 +3521,7 @@ async function offlineBox() {
 }
 addEventListener('resize', size); size(); requestAnimationFrame(frame); setTimeout(home);
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ duel: !!G })); hot?.ready?.(d => { if (d?.duel && store.get('duel')) resume(); });
-window.UI = { choisir: choose, modes, dkNet: () => { dk = { h: 'recif', c: '', r: '', q: '', p: 0 }; },
+window.UI = { choisir: choose, modes, dkNet: () => Decks.net(), capitaine: h => { pick.h = h; store.set('pick', pick); },
   bac: { ouvre() { store.bac = {}; this.col = structuredClone(col); }, mets(o) { Object.assign(store.bac, structuredClone(o)); }, collection(o) { const n = Object.assign(Arch.fresh(), o); Object.keys(col).forEach(k => delete col[k]); Object.assign(col, n); keepCol(); }, ferme() { const c = this.col; store.bac = null; this.col = null; if (c) { Object.keys(col).forEach(k => delete col[k]); Object.assign(col, c); syncCol(); } } }, pose, vie, conseilsVus: k => { seenT.push(...k); store.set('conseils', seenT); }, premiere: () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: -1, first1: 1 }),
   prise: { get G() { return G; }, get occupe() { return busy; }, get libre() { return !busy && libre(); }, set G(v) { G = v; if (!v) { busy = false; file = []; } }, copie: () => clone(G), remet(S) { G = S; G.ev = []; file = []; busy = false; sel = null; clearAim(); zoom(); render(clone(G)); }, pose(S, c) { ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); resume({ G: S, ctx: c }); } },
   jeu, rules, vibre, get fige() { return fige(performance.now()); }, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, gloss, relief: () => Relief.scan(), cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, NIVX, nivHTML, diff, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
@@ -3838,7 +3920,7 @@ const Dos = (() => {
   ];
   const rang = id => Math.max(0, L.findIndex(d => d[0] === id)), pos = i => `${(i % 4) * 100 / 3}% ${(i / 4 | 0) * 50}%`;
   const FOE = { recif: 'corail', braise: 'braise', abysse: 'kraken', orage: 'orage', banquise: 'banquise', boreal: 'banquise', divas: 'perle', vulcaine: 'braise', generaloursin: 'corail', cendrelune: 'baleine', minuit: 'meduse', coquillevide: 'perle', leviathan: 'kraken' };
-  const mien = () => L[rang(opt.dos)], seul = k => k === 'ancre' && window.DOS_ANCRE, stl = (k, i) => seul(k) ? `--dos:center;--dosi:url(${DOS_ANCRE});--dost:100% 100%` : `--dos:${pos(i)};--dosi:var(--dosp);--dost:400% 300%`;
+  let pret = null; const mien = () => L[rang(pret || opt.dos)], seul = k => k === 'ancre' && window.DOS_ANCRE, stl = (k, i) => seul(k) ? `--dos:center;--dosi:url(${DOS_ANCRE});--dost:100% 100%` : `--dos:${pos(i)};--dosi:var(--dosp);--dost:400% 300%`;
   const pose = () => { const r = document.documentElement.style, k = mien()[0]; for (const p of stl(k, rang(k)).split(';--')) { const i = p.indexOf(':'); r.setProperty('--' + p.slice(0, i).replace(/^--/, ''), p.slice(i + 1)); } };
   // le dos de l'adversaire dépend de lui, toujours le même
   function adverse(h) { let n = 0; for (const c of h) n = n * 31 + c.charCodeAt(0) >>> 0; const p = pos(FOE[h] ? rang(FOE[h]) : 1 + n % 11); for (const e of ['#backs', '#k1']) { const s = $(e).style; s.setProperty('--dos', p); s.setProperty('--dosi', 'var(--dosp)'); s.setProperty('--dost', '400% 300%'); } }
@@ -3849,21 +3931,202 @@ const Dos = (() => {
     c.animate([{ transform: P + 'rotateY(-180deg)' }, { transform: P + 'rotateY(0deg)' }], o); const a = d.animate([{ transform: P + 'rotateY(0deg)' }, { transform: P + 'rotateY(180deg)' }], { ...o, fill: 'both' });
     a.onfinish = a.oncancel = () => { d.remove(); c.style.backfaceVisibility = c.style.webkitBackfaceVisibility = ''; };
   }
-  function menu(retour) {
+  const prete = k => { if (pret === (k || null)) return; pret = k || null; pose(); }; // dos du deck en cours, à la place du dos habituel
+  function menu(retour, c) { // c : dos d'un seul deck { v, nom, met }
+    const avant = pret, retour0 = retour; if (c) { prete(c.v); const r = retour; retour = () => { prete(avant && c.v); r(); }; }
     const [id, n, t] = mien();
     const LL = L.filter(d => !d[3] || CarnetUI.dos(d[0]));
-    show(`<div class="wrap dosw"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Dos de cartes</h2></div><div class="dosg"><div class="dosp"><div class="dosb" id="dg"><span class="dos"></span></div><div role="status"><h3 id="dn">${n}</h3><p id="dt">${t}</p></div></div>
+    show(`<div class="wrap dosw"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Dos de cartes</h2></div>${c ? `<p class="aide">Pour « ${c.nom} » seulement. <button class="lnk" id="dh">Reprendre le dos habituel</button></p>` : ''}<div class="dosg"><div class="dosp"><div class="dosb" id="dg"><span class="dos"></span></div><div role="status"><h3 id="dn">${n}</h3><p id="dt">${t}</p></div></div>
       <div class="dosl" role="radiogroup" aria-label="Dos de cartes">${LL.map(([k, n], i) => `<button class="dosc" role="radio" aria-checked="${k === id}" data-k="${k}" style="${stl(k, i)}"><span class="dosb"><span class="dos"></span></span><b>${n}</b></button>`).join('')}</div></div></div>`, 'shade');
-    on('bk', retour);
+    on('bk', retour); if (c) on('dh', () => { c.met(null); c.v = null; menu(retour0, c); });
     $$('.dosc').forEach(b => { b.onclick = () => {
-      if (b.dataset.k === mien()[0]) return; opt.dos = b.dataset.k; store.set('opt', opt); sfx.card(); const g = $('#dg .dos'), [, n, t] = mien();
+      if (b.dataset.k === mien()[0]) return; if (c) { c.met(b.dataset.k); c.v = pret = b.dataset.k; } else { opt.dos = b.dataset.k; store.set('opt', opt); } sfx.card(); const g = $('#dg .dos'), [, n, t] = mien();
       $$('.dosc').forEach(x => x.setAttribute('aria-checked', x === b)); $('#dn').textContent = n; $('#dt').textContent = t;
       if (calm) return pose(); g.getAnimations().forEach(a => a.cancel()); const P = 'perspective(900px) ', v = g.style; v.setProperty('--dos', getComputedStyle(document.documentElement).getPropertyValue('--dos')); pose();
       g.animate([{ transform: P + 'rotateY(0deg)' }, { transform: P + 'rotateY(89deg)' }], { duration: 150, easing: 'ease-in' }).onfinish = () => { v.removeProperty('--dos'); g.animate([{ transform: P + 'rotateY(-89deg) scale(1.04)' }, { transform: P + 'rotateY(0deg)' }], { duration: 260, easing: 'cubic-bezier(.2,1.2,.4,1)' }); };
       b.querySelector('.dos').animate([{ transform: 'none' }, { transform: 'scale(1.09)' }, { transform: 'none' }], 300);
     }; });
   }
-  pose(); return { menu, tire, pose, adverse, mien, L };
+  pose(); return { menu, prete, tire, pose, adverse, mien, L };
+})();
+
+;
+// ESTRAN, écrans de « Mes decks » : le râtelier, un deck (cartes, ajout, bilan), les recettes des maîtres et les codes. Les règles sont dans decks.js.
+const Decks = (() => {
+  const { $, $$, store, box, show, on, card, gloss, art, sfx, banner, col, known, plain, filters, pager, filterWire, calm, opt } = UI, P = Ponton, HS = P.HS;
+  let S = null, f = net_(), pile = {}, vus = null; // S : râtelier en mémoire, f : filtres et position, pile : retours en arrière du deck ouvert, vus : lignes à garder à l'écran même vides
+  function net_() { return { h: 'recif', id: '', t: 'deck', c: '', r: '', q: '', p: 0 }; }
+  const net = () => { S = null; f = net_(); pile = {}; vus = null; }, lis = () => S = P.lire(store), garde = h => P.garder(store, S, h);
+  const mx = d => d.sec ? (known(d) ? 1 : 0) : Arch.use(col, d), complet = d => d.c.length === P.N && Arch.legal(col, d.c) && d.c.every(i => !C[i].sec || known(C[i]));
+  const pl = (n, m) => `${n} ${m}${n > 1 ? 's' : ''}`, vig = (id, k = '') => `<span class="vig ${k}">${C[id] ? art(C[id].art, C[id].f) : ''}</span>`, pct = (w, n) => Math.round(w * 100 / Math.max(1, n));
+  const courbe = (cu, k = '') => { const m = Math.max(...cu, 1); return `<div class="crb ${k}" role="img" aria-label="Courbe de coût : ${cu.map((v, i) => `${v} à ${i + 1}${i === 6 ? ' et plus' : ''}`).join(', ')}">${cu.map((v, i) => `<i><u style="--v:${(v / m).toFixed(3)};height:${v / m * 100}%"></u>${k ? `<s>${i + 1}${i === 6 ? '+' : ''}</s>` : ''}</i>`).join('')}</div>`; };
+  const etat = d => d.c.length < P.N ? `Brouillon, ${pl(d.c.length, 'carte')} sur ${P.N}` : !complet(d) ? 'Il vous manque des exemplaires' : d.w + d.l ? `${pl(d.w, 'victoire')}, ${pl(d.l, 'défaite')}` : 'Prêt, jamais joué';
+  const seg = (id, L, v) => `<div class="seg" id="${id}">${L.map(([k, l]) => `<button data-v="${k}" class="${k === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const cable = (id, g) => $$(`#${id} button`).forEach(b => { b.onclick = () => { sfx.click(); g(b.dataset.v); }; });
+  const change = (L, i, n) => { if (n > 0) return [...L, i]; const D = L.slice(), k = D.indexOf(i); if (k >= 0) D.splice(k, 1); return D; };
+
+  /* ---------- le râtelier ---------- */
+  function ecran(h) {
+    if (h) f.h = h; Scene.set({ z: 1, f: 'kelp' }); lis(); f.id = ''; vus = null; const R = S.h[f.h], A = P.actif(S, f.h), L = [A, ...R.L.filter(d => d !== A)];
+    show(`<div class="wrap deckw rat"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Mes decks</h2><b class="bon">${R.L.length}/${P.MAX}</b></div>${seg('ds', HS.map(h => [h, HEROES[h].n]), f.h)}
+      <div class="rks">${L.map(d => `<div class="rk ${d === A ? 'joue' : ''}" data-id="${d.id}" role="button" tabindex="0" aria-label="Ouvrir ${d.n}">${vig(P.couverture(d), 'gr')}<div><h3>${d.n}</h3><p>${etat(d)}</p>${courbe(P.bilan(d.c).cu)}</div>${d === A ? '<em>Deck joué</em>' : complet(d) ? `<button class="btn sm" data-a="${d.id}" aria-label="Jouer avec ${d.n}">Choisir</button>` : ''}</div>`).join('')}
+      <button class="rcm" id="rec"><span class="vig">${art('hero_bigorne', 'n')}</span><span><b>Recettes des maîtres</b><small>${HR().length} sur ${Arch.ORDER.length} à vous</small></span></button></div>
+      <div class="act"><button class="btn pri" id="nv">Nouveau deck</button></div></div>`, 'shade');
+    on('bk', UI.home); on('nv', nouveau); on('rec', recettes); cable('ds', v => ecran(v));
+    $$('.rk').forEach(b => { b.onclick = e => { if (e.target.closest('[data-a]')) return; sfx.click(); f.t = 'deck'; page(b.dataset.id); }; b.onkeydown = e => { if (e.key === 'Enter' && e.target === b) b.click(); }; });
+    $$('[data-a]').forEach(b => { b.onclick = () => { S.h[f.h].a = b.dataset.a; garde(f.h); sfx.buff(); ecran(); }; });
+  }
+  const HR = () => Arch.ORDER.filter(k => col.boss[k]?.w && P.RECETTES[k]);
+  const plein = () => { if (S.h[f.h].L.length < P.MAX) return false; box('Râtelier plein', `<p>${HEROES[f.h].n} garde ${P.MAX} decks au plus. Supprimez-en un pour faire de la place.</p>`, [['Compris', null, 'pri']]); return true; };
+  function cree(n, c, o) { const R = S.h[f.h], d = P.neuve(n, c, R, o); R.L.push(d); garde(f.h); f.t = 'deck'; vus = null; page(d.id); return d; }
+  function nouveau() {
+    if (plein()) return; const n = HEROES[f.h].n;
+    const m = box('Nouveau deck', `<p>Pour ${n}. Votre deck actuel ne bouge pas.</p><div class="chx">${[['v', 'Partir de zéro', 'Vous choisissez les 30 cartes.'], ['c', 'Copier le deck conseillé', 'Un deck prêt à jouer, à retoucher.'], ['j', 'Laisser le jeu composer', 'Il essaie plusieurs decks avec vos cartes et vous en propose trois.'], ['r', 'Suivre la recette d’un maître', 'Battez un maître pour apprendre son deck.'], ['k', 'Coller un code', 'Le deck d’un ami, en une ligne.']].map(([k, t, x]) => `<button data-k="${k}"><b>${t}</b><small>${x}</small></button>`).join('')}</div>`, [['Annuler', null]]);
+    m.querySelectorAll('.chx button').forEach(b => { b.onclick = () => { sfx.click(); m.hidden = true; const k = b.dataset.k; if (k === 'r') return recettes(); if (k === 'k') return coller(); if (k === 'c') return cree('Deck conseillé', DECKS[f.h]); if (k === 'j') return compose(f.h, [], (c, t) => cree(t, c)); cree('Nouveau deck', []); f.t = 'plus'; page(f.id); }; });
+  }
+
+  /* ---------- un deck ---------- */
+  const D = () => P.un(S, f.h, f.id);
+  function page(id) {
+    if (!S) lis(); if (id && id !== f.id) { f.id = id; f.c = f.r = f.q = ''; f.p = 0; vus = null; } const d = D(); if (!d) return ecran(); vus ??= new Set(d.c); if (f.t !== 'deck') vus = new Set(d.c); const y = page.t === f.t + f.id ? $('#screen').scrollTop : 0; page.t = f.t + f.id;
+    show(`<div class="wrap deckw dk1 t-${f.t}"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>${d.n}</h2><b id="nb"></b></div>${seg('dt', [['deck', 'Le deck'], ['plus', 'Ajouter'], ['bilan', 'Bilan']], f.t)}${f.t === 'deck' ? vueDeck(d) : f.t === 'plus' ? vuePlus(d) : vueBilan(d)}${f.t === 'bilan' ? '' : '<div class="act"><div class="duob" id="ac"></div></div>'}</div>`, 'shade'); $('#screen').scrollTop = y;
+    on('bk', retour); cable('dt', v => { f.t = v; page(); }); if (f.t === 'deck') cableDeck(); if (f.t === 'plus') cablePlus(); if (f.t === 'bilan') cableBilan(); maj();
+  }
+  function retour() { // un deck joué laissé incomplet ne passe plus inaperçu
+    const d = D(); if (!d || d !== P.actif(S, f.h) || complet(d)) return ecran();
+    const autre = S.h[f.h].L.find(x => x !== d && complet(x));
+    box('Ce deck ne peut pas jouer', `<p>${d.c.length < P.N ? `Il manque ${pl(P.N - d.c.length, 'carte')} à « ${d.n} »` : `Il vous manque des exemplaires pour « ${d.n} »`}. En attendant, ${HEROES[f.h].n} jouera ${autre ? `« ${autre.n} »` : 'le deck conseillé'}.</p>`, [['Continuer ce deck', null, 'pri'], ['Laisser en brouillon', () => { if (autre) { S.h[f.h].a = autre.id; garde(f.h); } ecran(); }]]);
+  }
+  const pm = (i, n, m) => `<span class="pm" data-pm="${i}"><button class="rd moins" data-i="${i}" data-s="-1" ${n ? '' : 'disabled'} aria-label="Retirer ${C[i].n}">−</button><b>${n}</b><button class="rd plus" data-i="${i}" data-s="1" ${n < m && D().c.length < P.N ? '' : 'disabled'} aria-label="Ajouter ${C[i].n}">+</button></span>`;
+  function pose(L, sansPile) { const d = D(); if (!sansPile) { const p = pile[f.h + d.id] ??= []; p.push(d.c); if (p.length > 40) p.shift(); } d.c = L; garde(f.h); maj(); }
+  function bouge(i, s) {
+    const d = D(), n = d.c.filter(x => x === i).length; if (s > 0) { if (d.c.length >= P.N) return void banner('Deck complet', 0, 500); if (n >= mx(C[i])) return void banner(mx(C[i]) ? 'Déjà au maximum' : 'Pas encore à vous', 0, 500); } else if (!n) return;
+    sfx.card(); vus.add(i); pose(change(d.c, i, s));
+  }
+  // après un changement, seuls les compteurs bougent : la page n'est jamais redessinée en entier
+  function maj() {
+    const d = D(), n = P.compte(d.c), k = d.c.length, ok = complet(d), e = $('#nb'); if (!e) return; e.textContent = `${k}/${P.N}`; e.className = ok ? 'bon' : '';
+    $$('[data-pm]').forEach(x => { const i = x.dataset.pm, c = n[i] || 0, m = mx(C[i]); x.children[0].disabled = !c; x.children[1].textContent = c; x.children[2].disabled = c >= m || k >= P.N; x.closest('.lg1')?.classList.toggle('vide', !c); });
+    $$('.cards .slot[data-i]').forEach(x => { const c = n[x.dataset.i] || 0, q = x.querySelector('.qt'); x.classList.toggle('dedans', !!c); q.hidden = !c; if (q.textContent !== '×' + c) { q.textContent = '×' + c; if (c && !calm) q.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], 200); } });
+    if ($('#res')) $('#res').innerHTML = resume(d); const L = $('.dk1 aside .rgs'); if (L) { L.innerHTML = lignes(d, new Set(d.c)); cableLignes(L); }
+    const a = $('#ac'); if (!a) return; const p = (pile[f.h + d.id] || []).length; a.innerHTML = `<button class="btn" id="an" ${p ? '' : 'disabled'}>Annuler</button>${f.t === 'plus' ? `<button class="btn pri" id="vd">Voir le deck, ${k}/${P.N}</button>` : ok ? '<button class="btn pri" id="jo">Jouer ce deck</button>' : `<button class="btn pri" id="co">${k < P.N ? 'Compléter' : 'Remplacer les cartes'}</button>`}`;
+    on('an', () => { const p = pile[f.h + d.id]; if (!p?.length) return; const L = p.pop(); L.forEach(i => vus.add(i)); if (f.t === 'deck' && L.some(i => !$(`[data-pm="${i}"]`))) { d.c = L; garde(f.h); page(); } else pose(L, 1); });
+    if ($('#vd')) on('vd', () => { f.t = 'deck'; page(); }); if ($('#jo')) on('jo', () => { S.h[f.h].a = d.id; garde(f.h); UI.capitaine(f.h); UI.choisir(); });
+    if ($('#co')) on('co', () => { const g = P.manque(d.c, i => mx(i)).a; compose(f.h, g, c => { vus = new Set(c); pose(c); page(); }); });
+  }
+  const resume = d => { const b = P.bilan(d.c); return `${courbe(b.cu, 'gde')}<p class="rsm">${d.c.length ? `<b>${b.cr}</b> créature${b.cr > 1 ? 's' : ''}, <b>${b.so}</b> sort${b.so > 1 ? 's' : ''}, coût moyen <b>${b.moy.toFixed(1).replace('.', ',')}</b>` : 'Ce deck est vide. Touchez « Ajouter ».'}</p>`; };
+  const lignes = (d, I) => { const n = P.compte(d.c); return [...I].filter(i => C[i]).sort((a, b) => C[a].c - C[b].c || C[a].n.localeCompare(C[b].n)).map(i => { const m = (n[i] || 0) > mx(C[i]); return `<div class="lg1 f-${C[i].f || 'n'} ${m ? 'mq' : ''}"><button class="lit" data-lit="${i}" aria-label="Lire ${C[i].n}"><b>${C[i].c}</b>${vig(i)}<span>${C[i].n}${m ? '<small>Il vous en manque</small>' : ''}</span></button>${pm(i, n[i] || 0, mx(C[i]))}</div>`; }).join('') || '<p class="vd">Aucune carte pour l’instant.</p>'; };
+  const vueDeck = d => `<div class="pn"><div id="res"></div><button class="btn sm" id="op">Options du deck</button></div><div class="rgs">${lignes(d, vus)}</div>`;
+  const cableLignes = z => { z.querySelectorAll('.rd').forEach(b => { b.onclick = () => bouge(b.dataset.i, +b.dataset.s); }); z.querySelectorAll('[data-lit]').forEach(b => { b.onclick = () => fiche(b.dataset.lit); }); };
+  function cableDeck() { cableLignes($('.rgs')); on('op', options); }
+
+  /* ---------- ajouter ---------- */
+  function vuePlus(d) {
+    const non = f.c === 'non', L = Object.values(C).filter(x => !x.tok && x.id !== '?' && (!x.f || x.f === f.h) && (x.sec ? known(x) && !non : non ? !mx(x) : mx(x)) && (!f.r || x.rar === f.r) && (!f.q || plain(x.n + ' ' + (x.x || '') + ' ' + (FAMS[x.fam] || '')).includes(plain(f.q))) && (non || f.c === '' || (f.c === 6 ? x.c >= 6 : x.c === f.c))).sort((a, b) => a.c - b.c || (a.f ? -1 : 1) - (b.f ? -1 : 1) || a.n.localeCompare(b.n)), n = UI.PAGE, N = Math.max(1, Math.ceil(L.length / n)); f.p = Math.min(f.p, N - 1);
+    const cout = seg('cs', [['', 'Toutes'], ...[1, 2, 3, 4, 5].map(i => [i, i]), [6, '6+'], ['non', 'À gagner']], f.c);
+    return `<div class="duo2"><div class="gauche">${filters(f, cout, f.c !== '')}<p class="aide">${non ? 'Ces cartes vous manquent. Touchez-en une pour savoir où la gagner.' : 'Touchez pour ajouter. Gardez le doigt posé pour lire.'}</p><div class="cards">${L.slice(f.p * n, f.p * n + n).map(x => non ? `<div class="slot lock" role="button" tabindex="0" data-mq="${x.id}" aria-label="${x.n}, à gagner">${card(x.id)}</div>` : `<div class="slt"><div class="slot" role="button" tabindex="0" data-i="${x.id}" aria-label="Ajouter ${x.n}">${card(x.id)}<span class="qt" hidden></span></div>${pm(x.id, 0, mx(x))}</div>`).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(f.p, N)}</div><aside class="liste"><h3>${d.n}</h3><div class="rgs"></div></aside></div>`;
+  }
+  let long = 0; // moment du dernier appui long : le relâcher ne doit rien ajouter
+  function cablePlus() {
+    cable('cs', v => { f.c = /^\d$/.test(v) ? +v : v; f.p = 0; page(); }); filterWire(f, () => page()); $$('.cards .rd').forEach(b => { b.onclick = () => bouge(b.dataset.i, +b.dataset.s); });
+    $$('.cards .slot').forEach(b => { const i = b.dataset.i || b.dataset.mq; b.onclick = () => { if (performance.now() - long < 500) return; b.dataset.i ? bouge(i, 1) : fiche(i); }; b.onkeydown = e => { if (e.key === 'Enter') b.click(); }; appui(b, () => fiche(i)); });
+  }
+  function appui(b, g) {
+    let t = 0, x = 0, y = 0; const fin = () => { clearTimeout(t); t = 0; };
+    b.addEventListener('pointerdown', e => { if (e.button) return; x = e.clientX; y = e.clientY; fin(); t = setTimeout(() => { t = 0; long = performance.now() + 1e5; UI.vibre(8); g(); addEventListener('pointerup', () => { long = performance.now(); }, { once: true, capture: true }); addEventListener('pointercancel', () => { long = performance.now(); }, { once: true, capture: true }); }, 340); });
+    b.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 10) fin(); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(k, fin); b.addEventListener('contextmenu', e => { e.preventDefault(); if (e.pointerType === 'mouse' || e.button === 2) { fin(); if ($('#modal').hidden) g(); } });
+  }
+  // une carte en grand, ses mots-clés, et de quoi l'ajouter ou la retirer
+  function fiche(i) {
+    const c = C[i], m = mx(c), d = D(); sfx.card(); const li = Arch.L[i];
+    const M = box('', `<div class="fiche ${m ? '' : 'lock'}"><div class="gr">${card(i)}</div><div><p class="rr r-${c.rar}"><i class="gem"></i>${RAR[c.rar] || ''}${c.fam ? ', ' + FAMS[c.fam] : c.sp_ ? ', sort' : ''}</p>${li ? `<p class="cit">« ${li} »</p>` : ''}${gloss(i)}${m ? d ? `<div class="fpm">${pm(i, d.c.filter(x => x === i).length, m)}<small>${m > 1 ? `${m} exemplaires au plus` : c.l || c.sec ? 'Un seul exemplaire par deck' : 'Vous en avez un seul'}</small></div>` : '' : `<p>${Archipel.how(c)}</p>`}</div></div>`, [['Fermer', null, 'pri']]);
+    M.querySelectorAll('.rd').forEach(b => { b.onclick = () => bouge(i, +b.dataset.s); });
+  }
+
+  /* ---------- options ---------- */
+  function options() {
+    const d = D(), a = P.actif(S, f.h) === d;
+    const m = box(d.n, `<div class="chx deux2">${[['n', 'Renommer'], ['i', 'Changer l’image'], ['d', 'Changer le dos'], ['c', 'Copier ce deck'], ['k', 'Partager le code'], ['x', 'Supprimer']].map(([k, t]) => `<button data-k="${k}"><b>${t}</b></button>`).join('')}</div>`, [...(!a && complet(d) ? [['En faire le deck joué', () => { S.h[f.h].a = d.id; garde(f.h); sfx.buff(); banner('Deck joué', 0, 600); }, 'pri']] : []), ['Fermer', null]]);
+    m.querySelectorAll('.chx button').forEach(b => { b.onclick = () => { sfx.click(); m.hidden = true; ({ n: renommer, i: image, d: dosDeck, c: () => { if (!plein()) cree(d.n, d.c, { cv: d.cv, dos: d.dos }); }, k: partager, x: supprimer })[b.dataset.k](); }; });
+  }
+  function renommer() {
+    const d = D(), va = () => { const t = P.nom(m.querySelector('input').value); if (t) { d.n = t; garde(f.h); } page(); };
+    const m = box('Renommer', '<input class="code nomd" maxlength="24" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="Nom du deck">', [['Garder ce nom', va, 'pri'], ['Annuler', null]]), i = m.querySelector('input'); i.value = d.n; i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') { m.hidden = true; va(); } };
+  }
+  function image() { const d = D(); if (!d.c.length) return box('Pas encore d’image', '<p>Ajoutez une carte : son illustration pourra servir d’image.</p>', [['Compris', null, 'pri']]); const m = box('L’image du deck', `<div class="imgs">${[...new Set(d.c)].map(i => `<button data-i="${i}" class="${P.couverture(d) === i ? 'on' : ''}" aria-label="${C[i].n}">${vig(i)}</button>`).join('')}</div>`, [['Annuler', null]]); m.querySelectorAll('.imgs button').forEach(b => { b.onclick = () => { sfx.card(); d.cv = b.dataset.i; garde(f.h); m.hidden = true; ecran(); }; }); }
+  const cible = (h, id, fin) => { const d = P.un(S, h, id); return d && { v: d.dos || null, nom: d.n, met: k => { d.dos = k || undefined; garde(h); }, fin }; };
+  const dosDeck = () => Dos.menu(() => page(), cible(f.h, f.id));
+  const supprimer = () => { const d = D(), R = S.h[f.h]; if (R.L.length < 2) return box('Votre dernier deck', '<p>Un capitaine garde toujours un deck. Créez-en un autre avant de supprimer celui-ci.</p>', [['Compris', null, 'pri']]); box('Supprimer ce deck ?', `<p>« ${d.n} » sera effacé, avec son carnet. Vos cartes restent à vous.</p>`, [['Le garder', null, 'pri'], ['Supprimer', () => { R.L = R.L.filter(x => x !== d); if (R.a === d.id) R.a = (R.L.find(complet) || R.L[0]).id; garde(f.h); ecran(); }, 'rz']]); };
+  async function copie(t, champ) { let ok = false; champ.focus(); champ.setSelectionRange(0, champ.value.length); try { ok = document.execCommand('copy'); } catch {} if (!ok) try { await navigator.clipboard.writeText(t); ok = true; } catch {} return ok; }
+  function partager() {
+    const d = D(); if (!d.c.length) return box('Deck vide', '<p>Ajoutez des cartes avant de le partager.</p>', [['Compris', null, 'pri']]); const t = `${d.n} (${HEROES[f.h].n}), deck pour Estran\n${P.code(f.h, d.c)}`, partage = !!navigator.share;
+    const m = box('Partager ce deck', '<p>Envoyez ce texte à un ami. Chez lui : Mes decks, Nouveau deck, Coller un code.</p><textarea class="code" readonly rows="6" aria-label="Code du deck"></textarea><p role="status" class="dit"></p>', [['Fermer', null]]), a = m.querySelector('textarea'), B = m.querySelector('.btns'); a.value = t;
+    const b = document.createElement('button'); b.className = 'btn pri'; b.textContent = partage ? 'Envoyer' : 'Copier'; b.onclick = async () => { sfx.click(); if (partage) try { return await navigator.share({ text: t }); } catch (e) { if (e.name === 'AbortError') return; } const ok = await copie(t, a), s = m.querySelector('.dit'); if (s) s.textContent = ok ? 'Code copié.' : 'La copie est bloquée ici : le texte est sélectionné, touchez-le puis choisissez Copier.'; }; B.prepend(b);
+  }
+  function coller() {
+    const m = box('Coller un code', '<p>Collez le texte reçu, en entier.</p><textarea class="code" rows="4" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Code reçu"></textarea><p role="status" class="dit"></p>', [['Annuler', null]]), b = document.createElement('button'); b.className = 'btn pri'; b.textContent = 'Voir ce deck';
+    b.onclick = () => { sfx.click(); const r = P.decode(m.querySelector('textarea').value); if (!r) { m.querySelector('.dit').textContent = 'Ce code est incomplet ou n’est pas un deck d’Estran.'; return; } m.hidden = true; plan({ h: r.h, c: r.c, n: r.n || 'Deck reçu', x: `Un deck pour ${HEROES[r.h].n}.`, bk: () => ecran() }); }; m.querySelector('.btns').prepend(b);
+  }
+
+  /* ---------- recettes des maîtres, et deck reçu ---------- */
+  function recettes() {
+    const L = HR(); lis(); show(`<div class="wrap deckw recs"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Recettes</h2><b class="bon">${L.length}/${Arch.ORDER.length}</b></div><p class="aide">Battez un maître de l’Archipel : il vous apprend son deck, arrangé pour l’un de vos capitaines.</p><div class="rks">${Arch.ORDER.map(k => { const b = Arch.B[k], r = P.RECETTES[k], ok = L.includes(k), n = ok ? P.manque(r.c, d => mx(d)).a.length : 0; return `<button class="rk ${ok ? '' : 'lock'}" data-k="${k}"><span class="vig gr">${art('hero_' + k, 'n')}</span><span class="tx1"><b>${r.n}</b><small>${ok ? `${b.n}, pour ${HEROES[r.h].n}` : `Battez ${b.n}`}</small>${ok ? `<small>${n === P.N ? 'Vous avez toutes les cartes' : `${n} cartes sur ${P.N}`}</small>` : ''}</span></button>`; }).join('')}</div></div>`, 'shade');
+    on('bk', () => ecran()); $$('.rk').forEach(e => { e.onclick = () => { sfx.click(); const k = e.dataset.k, r = P.RECETTES[k], b = Arch.B[k]; if (e.classList.contains('lock')) return box(b.n, '<p>Sa recette se gagne en le battant une fois, dans l’Archipel.</p>', [['Aller à l’Archipel', () => Archipel.map(Math.max(0, Arch.ISLES.findIndex(i => i[2].includes(k)))), 'pri'], ['Fermer', null]]); plan({ h: r.h, c: r.c, n: r.n, x: `La recette de ${b.n}, arrangée pour ${HEROES[r.h].n}. ${r.x}`, bk: recettes }); }; });
+  }
+  // un deck à recréer : ce qu'on a, ce qui manque, où le gagner
+  function plan({ h, c, n, x, bk }) {
+    f.h = h; f.id = ''; const cache = i => C[i].sec && !known(C[i]), q = P.compte(c), a = P.manque(c, d => mx(d)), g = P.compte(a.a), k = a.m.length;
+    show(`<div class="wrap deckw plan"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>${n}</h2><b class="${k ? '' : 'bon'}">${a.a.length}/${c.length}</b></div><div class="pn"><p>${x}</p>${courbe(P.bilan(c).cu, 'gde')}<p>${k ? `Il vous manque <b>${pl(k, 'carte')}</b>. Touchez une carte pour savoir où la gagner.` : 'Vous avez toutes les cartes.'}</p></div><div class="rgs">${Object.keys(q).sort((a, b) => C[a].c - C[b].c || C[a].n.localeCompare(C[b].n)).map(i => { const m = q[i] - (g[i] || 0); return `<div class="lg1 ${m ? 'mq' : ''}"><button class="lit" ${cache(i) ? 'disabled' : `data-lit="${i}"`}><b>${cache(i) ? '?' : C[i].c}</b>${cache(i) ? '<span class="vig"></span>' : vig(i)}<span>${cache(i) ? 'Carte inconnue' : C[i].n}${m ? `<small>${g[i] ? 'Il vous en manque une' : 'À gagner'}</small>` : ''}</span></button><b class="qx">×${q[i]}</b></div>`; }).join('')}</div><div class="act"><button class="btn pri" id="go">${k || c.length < P.N ? 'Créer avec des remplaçantes' : 'Créer ce deck'}</button></div></div>`, 'shade');
+    on('bk', bk); $$('[data-lit]').forEach(b => { b.onclick = () => fiche(b.dataset.lit); }); on('go', () => { if (plein()) return; cree(n, k || c.length < P.N ? P.finir(h, a.a, d => mx(d), { fid: .5 }) : c); if (k) banner(`${pl(k, 'carte')} remplacée${k > 1 ? 's' : ''}`, 0, 1100); });
+  }
+
+  /* ---------- l'ordinateur essaie ---------- */
+  const souffle = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+  // fenêtre d'attente avec jauge ; f reçoit { souffle, stop, fait }
+  async function attente(t, x, g) {
+    let fin = 0; const m = box(t, `<p>${x}</p><div class="jau" role="progressbar" aria-label="Avancement"><i></i></div>`, [['Arrêter', () => { fin = 1; }]]), j = m.querySelector('.jau i'), moi = m.firstChild, parti = () => fin || m.hidden || m.firstChild !== moi || document.hidden && 0;
+    const r = await g({ souffle, stop: parti, part: 11, fait: v => { j.style.transform = `scaleX(${v})`; } }); if (parti()) return null; m.hidden = true; await souffle(); await souffle(); return r;
+  }
+  async function compose(h, debut, prend) {
+    const R = await attente('Finir le deck', debut.length ? `Vos ${debut.length} cartes ne bougent pas. L’ordinateur essaie plusieurs façons de finir, et joue avec chacune.` : 'L’ordinateur compose plusieurs decks avec vos cartes, et joue avec chacun.', o => P.propose(h, debut, d => mx(d), o)); if (!R) return;
+    if (!R.length) return box('Pas assez de cartes', '<p>Il n’y a pas de quoi finir ce deck avec vos cartes.</p>', [['Compris', null, 'pri']]);
+    const T = { i: ['Fidèle à votre idée', 'Elle suit les familles et les effets déjà choisis.'], f: ['Équilibrée', 'Des cartes sûres, à tous les coûts.'], b: ['Classique', 'Proche du deck conseillé.'] }, dit = {}, q0 = P.compte(debut);
+    const m = box(debut.length ? 'Trois fins possibles'.replace('Trois', ['', 'Une', 'Deux', 'Trois'][R.length]).replace(/^(Une.*)$/, 'Une fin possible') : 'Voici mes decks', `<div class="fins">${R.map((r, k) => { const [t, x] = T[r.k], n = dit[r.k] = (dit[r.k] || 0) + 1, q = P.compte(r.c), aj = Object.keys(q).filter(i => q[i] > (q0[i] || 0)).sort((a, b) => force(h, b) - force(h, a)); return `<button data-k="${k}">${vig(P.couverture({ c: aj.length ? aj : r.c }), 'gr')}<span class="tx1"><b>${t}${n > 1 ? ' ' + n : ''}</b><em>${pct(r.w, r.n)} % de victoires à l’essai</em><small>${x}</small><small class="nms">${debut.length ? 'Ajoute ' : ''}${aj.map(i => C[i].n + (q[i] - (q0[i] || 0) > 1 ? ' ×2' : '')).join(', ')}</small></span></button>`; }).join('')}</div><p class="aide">Mesuré sur ${R[0].n} parties contre les quatre capitaines. Comptez dix points de hasard, en plus ou en moins.</p>`, [['Annuler', null]]);
+    m.querySelectorAll('.fins button').forEach(b => { b.onclick = () => { sfx.buff(); m.hidden = true; const r = R[+b.dataset.k]; prend(r.c, { i: 'Mon idée', f: 'Deck équilibré', b: 'Deck classique' }[r.k]); }; });
+  }
+  const force = P.force;
+
+  /* ---------- le bilan ---------- */
+  let tir = null;
+  function vueBilan(d) {
+    const ok = complet(d), b = P.bilan(d.c), e = d.e && d.e.s === P.sig(d.c) ? d.e : null, n = d.w + d.l, top = Object.entries(d.p || {}).filter(x => C[x[0]]).sort((a, b) => b[1] - a[1])[0]; if (tir?.id !== f.h + d.id || tir.s !== P.sig(d.c)) tir = { id: f.h + d.id, s: P.sig(d.c), n: 0, L: P.main(d.c, 0) };
+    const mot = p => p < 40 ? 'Il prend l’eau.' : p < 48 ? 'Il flotte, sans plus.' : p <= 56 ? 'Il tient bien la mer.' : 'Il fend les vagues.';
+    return `<div class="bils"><section class="pn"><h3>Essai en mer</h3>${e ? `<p class="grosp"><b>${pct(e.w, e.n)} %</b> de victoires. ${mot(pct(e.w, e.n))}</p>${P.HS.map((h, i) => { const v = pct(e.v[i], e.n / 4); return `<div class="jg"><span>Contre ${HEROES[h].n}</span><div class="jau"><i style="transform:scaleX(${v / 100})"></i></div><b>${v} %</b></div>`; }).join('')}<p class="aide">${e.n} parties jouées par l’ordinateur des deux côtés, contre les decks conseillés. Entre de bonnes mains, un deck fait souvent mieux.</p>` : `<p>${ok ? 'L’ordinateur joue 200 parties avec ce deck et vous dit contre qui il gagne.' : 'Il faut 30 cartes à vous pour prendre la mer.'}</p>`}<button class="btn ${e ? 'sm' : 'pri'}" id="es" ${ok ? '' : 'disabled'}>${e ? 'Refaire l’essai' : 'Prendre la mer'}</button></section>
+      <section class="pn"><h3>Main de départ</h3>${d.c.length > 3 ? `<div class="mains" id="mn">${mainHTML()}</div><button class="btn sm" id="tr">Tirer une autre main</button>` : '<p>Ajoutez quelques cartes pour tirer une main.</p>'}</section>
+      <section class="pn"><h3>Composition</h3>${resume(d)}${b.fam.length ? `<div class="fams">${b.fam.map(([k, n]) => `<span>${FAMS[k]} <b>${n}</b></span>`).join('')}</div>` : ''}</section>
+      <section class="pn"><h3>Carnet du deck</h3>${n ? `<div class="crn"><span><b>${d.w}</b>${d.w > 1 ? 'victoires' : 'victoire'}</span><span><b>${d.l}</b>${d.l > 1 ? 'défaites' : 'défaite'}</span><span><b>${d.ms}</b>meilleure série</span></div>${top ? `<button class="top1" data-lit="${top[0]}">${vig(top[0])}<span>Carte la plus jouée<b>${C[top[0]].n}</b><small>${top[1]} fois</small></span></button>` : ''}` : '<p>Jouez un duel ou un maître avec ce deck : ses résultats s’écriront ici.</p>'}</section></div>`;
+  }
+  const mainHTML = () => tir.L.map(i => `<button data-lit="${i}" aria-label="${C[i].n}, coût ${C[i].c}">${vig(i)}<b>${C[i].c}</b></button>`).join('');
+  function cableBilan() {
+    const lit = () => $$('.bils [data-lit]').forEach(b => { b.onclick = () => fiche(b.dataset.lit); }); lit();
+    if ($('#tr')) on('tr', () => { tir.L = P.main(D().c, 0); $('#mn').innerHTML = mainHTML(); lit(); sfx.card(); if (!calm) $$('#mn button').forEach((b, i) => b.animate([{ transform: 'translateY(26px) rotate(-5deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: i * 60, fill: 'backwards', easing: 'cubic-bezier(.2,1.2,.4,1)' })); });
+    if ($('#es')) on('es', async () => { const d = D(), h = f.h, L = d.c.slice(), r = await attente('Essai en mer', '200 parties contre les quatre capitaines. Quelques secondes suffisent.', o => P.essai(h, L, 50, { ...o, fait: k => o.fait(k / 200) })); if (!r) return; d.e = { n: r.n, w: r.w, v: r.v, s: P.sig(L) }; garde(h); sfx.buff(); if (f.id === d.id && $('.t-bilan')) page(); });
+  }
+
+  /* ---------- pendant les parties ---------- */
+  // au lancement : la partie retient quel deck elle joue ; à la fin, le deck note le résultat
+  function depart(o) { delete o.dkid; if (!/^(duel|boss)$/.test(o.mode) || o.first1 || !o.d0 || !HS.includes(o.h0)) return; lis(); const d = P.actif(S, o.h0); if (complet(d) && P.memes(d.c, o.d0)) o.dkid = d.id; }
+  const dosDe = o => { if (!o?.dkid) return null; const d = P.un(lis(), o.h0, o.dkid); return d?.dos || null; };
+  function partie(G, ctx) { const o = ctx.setup; if (!o?.dkid || G.win === 2) return; lis(); const d = P.un(S, o.h0, o.dkid); if (!d) return; if (G.win === 0) { d.w++; d.s++; d.ms = Math.max(d.ms, d.s); } else { d.l++; d.s = 0; } d.p ??= {}; for (const i in ctx.jc || {}) d.p[i] = (d.p[i] || 0) + ctx.jc[i]; store.set('decks', S); }
+  const joue = (ctx, id) => { if (id && ctx.setup?.dkid) (ctx.jc ??= {})[id] = (ctx.jc[id] || 0) + 1; };
+  const sert = id => { const R = lis().h; let n = 0; for (const h of HS) for (const d of R[h].L) n = Math.max(n, d.c.filter(x => x === id).length); return n; }; // plus grand nombre d'exemplaires dans un même deck
+
+  /* ---------- le ruban : quel deck sera joué, et en changer, sur les écrans où l'on choisit son capitaine ---------- */
+  const ruban = h => { lis(); const d = P.actif(S, h), ok = complet(d); return `<button class="rcm rub" id="rub"><span class="vig">${art(C[ok ? P.couverture(d) : P.couverture({ c: DECKS[h] })].art, h)}</span><span><small>${ok ? 'Deck joué' : 'Votre deck est incomplet'}</small><b>${ok ? d.n : 'Deck conseillé'}</b></span><i>Changer</i></button>`; };
+  function cableRuban(lireH) { const e = $('#rub'); if (!e) return; e.onclick = () => { sfx.click(); const h = lireH(); lis(); const A = P.actif(S, h), L = S.h[h].L.filter(complet); const m = box('Quel deck ?', `<div class="chx">${L.map(d => `<button data-id="${d.id}" class="${d === A ? 'on' : ''}">${vig(P.couverture(d))}<b>${d.n}</b><small>${etat(d)}</small></button>`).join('') || '<p>Aucun deck complet pour ce capitaine.</p>'}</div>`, [['Fermer', null], ['Aller à Mes decks', () => { f = net_(); ecran(h); }]]); m.querySelectorAll('.chx button').forEach(b => { b.onclick = () => { sfx.buff(); S.h[h].a = b.dataset.id; garde(h); m.hidden = true; majRuban(h, lireH); }; }); }; }
+  function majRuban(h, lireH) { const e = $('#rub'); if (!e) return; e.outerHTML = ruban(h); cableRuban(lireH); }
+
+  return { ecran, page, net, depart, partie, joue, sert, dosDe, cible: o => o?.dkid ? (lis(), cible(o.h0, o.dkid)) : null, ruban, cableRuban, majRuban, plan, get S() { return S; }, get f() { return f; } };
 })();
 
 ;
@@ -5036,7 +5299,7 @@ const Archipel = (() => {
 
   /* ---------- fiche d'une carte : créer, recycler ---------- */
   const HOW = d => d.set === 'b' ? 'Carte de base, toujours à vous.' : d.set === 't' ? `Se gagne en battant ${Object.values(Arch.B).find(b => b.tr === d.id)?.n || 'un maître'} en Fureur, dans l’Archipel.` : d.set === 'e' ? `Butin de ${Arch.B[Object.keys(Arch.BUTIN).find(k => Arch.BUTIN[k] === d.id)].n}, dans l’Archipel : deux exemplaires à la première victoire.` : d.set === 'q' ? `Exploit : ${Arch.QUESTS.find(q => q[0] === d.id)?.[1] || ''}.` : 'Se trouve dans les casiers, ou se crée avec de la nacre.';
-  const inDecks = id => Object.keys(DECKS).reduce((m, h) => Math.max(m, (store.get('deck.' + h) || []).filter(x => x === id).length), 0);
+  const inDecks = id => Decks.sert(id);
   function detail(id, sure) {
     const d = C[id], h = Arch.has(col, d), i = col.neuf.indexOf(id); if (i >= 0) { col.neuf.splice(i, 1); keepCol(); $(`.slot[data-i="${id}"] .nw`)?.remove(); } sfx.card(); const li = Arch.L[id], x = d.set === 'x', full = h >= Arch.max(d), used = inDecks(id) >= h && h > 0;
     const m = box('', `<div class="fiche ${h ? '' : 'lock'}"><div class="gr" id="fc">${card(id)}</div><div><p class="rr r-${d.rar}"><i class="gem"></i>${RAR[d.rar]}${d.fam ? ', ' + FAMS[d.fam] : d.sp_ ? ', sort' : ''}</p>${li ? `<p class="cit">« ${li} »</p>` : ''}<p>${HOW(d)}</p><p>${h ? (d.set === 'b' ? '' : `Vous en avez <b>${h}</b>${full ? '' : `, il en faut ${Arch.max(d)} pour le maximum`}.`) : 'Il vous manque cette carte.'}</p>${x ? `<p class="nacre">${NAC}<span>${col.nac}</span></p>` : ''}${sure ? `<p><b>${sure === 'v' ? `Recycler un exemplaire contre ${Arch.SALE[d.rar]} grains de nacre ?${h <= Arch.max(d) ? ' Ce n’est pas un double.' : ''}` : `Créer cette carte pour ${Arch.COST[d.rar]} grains de nacre ?`}</b></p>` : x && used ? '<p>Un de vos decks l’utilise : retirez-la du deck pour la recycler.</p>' : ''}</div></div>`,
@@ -5096,7 +5359,7 @@ const Archipel = (() => {
     show(`<div class="plunge ${w ? 'won' : ''}"><div><small>${b.n}${o.fury ? ', en Fureur' : ''}</small><h2>${w ? 'Vaincu' : 'La marée vous rend'}</h2><p class="cit">« ${Arch.V[k][w ? don === b.tr || o.fury ? 'lose' : 'low' : 'win']} »</p>${don ? `<div class="trio one gr">${card(don)}</div><p>${C[don].n} rejoint votre collection${C[don].l ? '' : ', en deux exemplaires'}.</p>` : ''}${dore ? '<p class="gagne">Un casier doré gagné ! À ouvrir dans la Collection.</p>' : ''}${first && !got(C[b.tr]) ? `<p>Revenez le défier en Fureur : il garde encore ${C[b.tr].n}.</p>` : ''}<p>${w ? `En ${plur(Math.ceil(T / 2), 'manche')}, avec ${left} PV restants.` : b.rule[0] + ' : ' + b.rule[1]}</p>${g}${nu ? `<p class="gagne">${Arch.ISLES[i + 1][0]} est maintenant à portée de voile.</p>` : ''}<div class="btns"><button class="btn pri" id="go">${w ? 'Reprendre la mer' : 'Réessayer'}</button>${w ? '' : '<button class="btn" id="mp">L’Archipel</button>'}</div></div></div>`, 'ile');
     on('go', () => w ? map(nu ? i + 1 : i) : UI.launch(Arch.setup(k, o.h0, myDeck(o.h0), o.fury, o.doux))); if (!w) on('mp', () => map(i)); if (don && !calm) setTimeout(() => { const e = $('.trio.one'); if (e) FX2.reveal(ctr(e), C[don].rar); }, 400);
   }
-  return { feats, nacrees: () => { f = { r: '', q: '', p: 0, s: '', o: 'nac' }; collection(); }, net: () => { f = { r: '', q: '', p: 0, s: '', o: '' }; }, gain, take, map, sheet, intro, phase, end, collection, open };
+  return { how: HOW, feats, nacrees: () => { f = { r: '', q: '', p: 0, s: '', o: 'nac' }; collection(); }, net: () => { f = { r: '', q: '', p: 0, s: '', o: '' }; }, gain, take, map, sheet, intro, phase, end, collection, open };
 })();
 
 ;
@@ -5440,7 +5703,7 @@ const Tuto = (() => {
       B.collection({ nac: 20 }); B.mets({ stats: { w: 2, n: 4 }, phare: null, defis: null, oeufs: null, carnet: null });
       CarnetUI.essai({ q: [{ k: 'cr', p: 14, ok: 1 }, { k: 'w', p: 1 }, { k: 'dmg', p: 12 }], g: { k: 'g6', p: 4 }, xp: 340, ct: { n: 4, w: 2, cr: 14, dmg: 31, kill: 9 }, m: { recif: { x: 30, p: 0 } } });
     }
-    if (id === 'decks') { B.mets({ 'deck.recif': null }); UI.dkNet(); UI.decks(); }
+    if (id === 'decks') { B.mets({ 'deck.recif': null, decks: null }); UI.dkNet(); UI.decks(); }
     if (id === 'defis') { B.mets({ defis: null }); DefisUI.ecran(); }
   };
   const plongeeEssai = () => { // une petite carte, toujours la même
@@ -5512,15 +5775,15 @@ const Tuto = (() => {
         { t: 'Elle est dans la collection ! Touchez <b>Fermer</b>.', m: () => $$('#modal .btns .btn').find(b => b.textContent === 'Fermer'), tape: '#modal .btns .btn:last-child', pret: () => un('#modal .fiche')() && !un('#modal .fiche.lock')(), joie: 1 },
         { t: 'Des cartes en trop ? Ce bouton les change en nacre.', m: un('#rd') },
       ] },
-    { id: 'decks', n: 'Mes decks', d: 'Changer une carte de son deck', i: 'k_maquereautigre', ou: 'Ouvrir mes decks', va: () => UI.decks(), bravo: ['Un deck a toujours 30 cartes.', 'Touchez une carte pour l’ajouter ou la retirer.', '« Deck conseillé » remet tout comme avant.'],
+    { id: 'decks', n: 'Mes decks', d: 'Changer une carte de son deck', i: 'k_maquereautigre', ou: 'Ouvrir mes decks', va: () => UI.decks(), bravo: ['Un deck a toujours 30 cartes.', 'Neuf decks par capitaine : essayez, rien ne se perd.', 'Le bilan dit contre qui votre deck gagne.'],
       vis: [
-        { t: 'Votre <b>deck</b>, ce sont les cartes que vous emportez. Il en faut toujours <b>30</b>.', m: un('.deckw .top b') },
-        { t: 'Chaque capitaine a son propre deck.', m: un('#ds') },
-        { t: 'Regardons les cartes. Touchez <b>Voir le deck</b>.', m: un('#vd'), tape: '#vd', si: () => un('#vd')() },
-        { t: 'Touchez cette carte pour la <b>retirer</b>.', m: un('#modal .lig, aside.liste .lig'), tape: '.lig', pret: () => !un('#vd')() || fenetre() },
-        { t: 'Il en reste 29. Fermez la liste.', m: un('#modal .btns .btn.pri:last-child'), tape: '#modal .btns .btn.pri:last-child', pret: fenetre, si: () => un('#vd')() || fenetre() },
-        { t: 'Il manque une carte. Touchez celle-ci pour l’<b>ajouter</b>.', m: () => un('.cards .slot.out')() || un('.cards .slot')(), tape: '.cards .slot', tant: () => !/^30/.test(txt('.deckw .top b')), pret: () => !fenetre() },
+        { t: 'Voici votre <b>râtelier</b>. Vos decks y sont rangés, un râtelier par capitaine.', m: un('#ds') },
+        { t: 'Un <b>deck</b>, ce sont les 30 cartes que vous emportez. Touchez celui-ci.', m: un('.rk'), tape: '.rk' },
+        { t: 'Le bouton <b>−</b> retire une carte. Essayez.', m: un('.rgs .moins'), tape: '.rgs .moins', pret: () => un('.rgs .moins')() },
+        { t: 'Il en reste 29. Touchez <b>Ajouter</b>.', m: un('#dt [data-v=plus]'), tape: '#dt [data-v=plus]' },
+        { t: 'Touchez une carte pour l’<b>ajouter</b>. Gardez le doigt posé pour la lire.', m: () => un('.cards .slot:not(.dedans)')() || un('.cards .slot')(), tape: '.cards .slot, .cards .plus', tant: () => !/^30/.test(txt('.deckw .top b')), pret: () => !fenetre() && un('.cards')() },
         { t: '30 sur 30 : votre deck est <b>prêt</b> !', m: un('.deckw .top b'), joie: 1, pret: () => /^30/.test(txt('.deckw .top b')) },
+        { t: 'Dans <b>Bilan</b>, l’ordinateur essaie votre deck et vous dit ce qu’il vaut.', m: un('#dt [data-v=bilan]') },
       ] },
     { id: 'carnet', n: 'Le carnet de bord', d: 'Quêtes, exploits et récompenses', i: 'k_archivistedesabysses', ou: 'Ouvrir mon carnet', va: () => CarnetUI.ecran(), bravo: ['Trois quêtes arrivent chaque jour. Elles vous attendent.', 'Chaque partie vous fait avancer sur la Route du large.', 'Une pastille rouge ? Une récompense est à prendre.'],
       vis: [
@@ -5961,9 +6224,9 @@ const DefisUI = (() => {
     const d = lu(), s = D.semaine(), R = RULES[k], y = $('#screen').scrollTop;
     show(`<div class="wrap defis">${haut(k === 'eclair' ? 'Duel éclair' : 'Règle de la semaine')}<div class="regle"><h3>${R.n}</h3><p>${R.x}</p><small>${d.r[k] ? 'Déjà gagnée une fois.' : 'Première victoire : 1 casier.'} L’adversaire joue avec la même règle.</small></div>
       ${k === 'eclair' ? '' : `<div class="seg" id="ru" aria-label="Toutes les règles">${[s, ...D.R.filter(x => x !== s)].map(x => `<button data-v="${x}" class="${x === k ? 'on' : ''}">${x === s ? 'Cette semaine : ' : ''}${RULES[x].n}${d.r[x] ? ' <i class="tr t-ok"></i>' : ''}</button>`).join('')}</div>`}
-      <div class="pick">${HS.map(h => cap(h, h === pick.h)).join('')}</div>${niveau()}<div class="act"><button class="btn pri" id="go">Descendre sur la plage</button></div></div>`, 'shade clair'); $('#screen').scrollTop = y;
+      <div class="pick">${HS.map(h => cap(h, h === pick.h)).join('')}</div>${Decks.ruban(pick.h)}${niveau()}<div class="act"><button class="btn pri" id="go">Descendre sur la plage</button></div></div>`, 'shade clair'); $('#screen').scrollTop = y;
     on('bk', ecran); cableNiveau(); $$('#ru button').forEach(b => { b.onclick = () => { sfx.click(); regle(b.dataset.v); }; });
-    $$('.cap').forEach(b => { b.onclick = () => { sfx.click(); pick.h = b.dataset.h; store.set('pick', pick); $$('.cap').forEach(x => x.classList.toggle('on', x === b)); }; });
+    Decks.cableRuban(() => pick.h); $$('.cap').forEach(b => { b.onclick = () => { sfx.click(); pick.h = b.dataset.h; store.set('pick', pick); Decks.majRuban(pick.h, () => pick.h); $$('.cap').forEach(x => x.classList.toggle('on', x === b)); }; });
     on('go', () => launch({ mode: 'duel', defi: k, rule: k, h0: pick.h, h1: D.tire(HS, 1)[0], d0: myDeck(pick.h), lvl: pick.l }));
   }
 
