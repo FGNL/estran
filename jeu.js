@@ -1030,7 +1030,7 @@ const Arch = (() => {
     orianejeuneallumeusedephares: 'Un phare, ça se mérite. Une nuit aussi.', matdecocagne: 'Grimpez ! Je suis à peine savonné.', archivistedesabysses: 'Chut. Je suis en train d’écrire votre fin.', estranlespritdelagreve: 'Je suis ce qui reste quand la mer s’en va.' };
 
   /* ---------- collection ---------- */
-  const COST = { c: 40, r: 100, e: 250, l: 1600 }, SALE = { c: 10, r: 25, e: 80, l: 200 }, price = c => c.open + c.cas < 12 ? 60 : c.open + c.cas < 30 ? 110 : 170, max = d => d.l ? 1 : 2;
+  const COST = { c: 50, r: 150, e: 500, l: 1600 }, SALE = { c: 5, r: 20, e: 100, l: 400 }, price = c => c.open + c.cas < 12 ? 100 : c.open + c.cas < 30 ? 200 : 300, max = d => d.l ? 1 : 2;
   const ALL = Object.values(CC).filter(d => !d.tok && !d.sec && d.id !== '?'), EXP = ALL.filter(d => d.set === 'x');
   // Ancienne sauvegarde d'un joueur qui a déjà joué : il garde les épiques et légendaires de base, et ses decks conseillés d'avant.
   function reprise(c, joue, decks) { if (c.dep) return false; c.dep = 1; if (!joue) return false; for (const d of ALL) if (d.voy) c.own[d.id] = Math.max(c.own[d.id] || 0, max(d)); for (const h in GR) decks(h, GR[h]); return true; }
@@ -1039,8 +1039,17 @@ const Arch = (() => {
   // chances par carte (chiffres validés par Guillaume) ; « pity » comme dans RAID : après PITY.s casiers sans légendaire, la chance monte de PITY.b par casier, et le casier PITY.max est garanti
   const PITY = { l: .003, e: .073, r: .34, s: 20, b: .02, max: 40, or: .08 }, montee = n => n >= PITY.max - 1 ? 1 : Math.max(0, n - PITY.s + 1) * PITY.b;
   const chance = (c, or = 0) => 1 - (1 - PITY.l) ** 5 * (or ? 1 - PITY.or : 1) * (1 - montee(c.dry)); // chance exacte de légendaire dans le prochain casier
+  // carte tirée dans une rareté. Les NEUF.libre premiers casiers et les légendaires donnent toujours du neuf ; ensuite la chance d'une carte nouvelle baisse
+  // à mesure que cette rareté se remplit, avec une nouvelle au moins par casier (dernière carte) tant qu'il en reste dans la rareté tirée
+  const NEUF = { libre: 3, a: .1, b: .4, deux: .5 };
+  function tirage(c, r, out, rnd) {
+    const P = EXP.filter(d => d.rar === r), vu = d => has(c, d) + out.filter(o => o === d.id).length, N = P.filter(d => !vu(d)), O = P.filter(vu), U = O.filter(d => vu(d) < max(d));
+    const force = r === 'l' || c.open < NEUF.libre || out.length === 4 && out.every(id => has(c, CC[id]));
+    const L = N.length && (!O.length || force || rnd() < NEUF.a + NEUF.b * N.length / P.length) ? N : U.length && (force || rnd() < NEUF.deux) ? U : O;
+    return L[rnd() * L.length | 0].id;
+  }
   function roll(c, rnd = Math.random, or = 0) { // un casier : 5 cartes, dont une rare au moins. Doré (or) : la dernière est épique ou légendaire, et une carte est nacrée
-    const out = [], mt = montee(c.dry); for (let i = 0; i < 5; i++) { const x = rnd(); let r = x < PITY.l ? 'l' : x < PITY.e ? 'e' : x < PITY.r ? 'r' : 'c'; if (i === 4 && r === 'c') r = 'r'; if (or && i === 4 && r !== 'l') r = rnd() < PITY.or ? 'l' : 'e'; if (i === 4 && mt && r !== 'l' && !out.some(o => CC[o].l) && rnd() < mt) r = 'l'; let P = EXP.filter(d => d.rar === r); const M = P.filter(d => has(c, d) + out.filter(o => o === d.id).length < max(d)); if (M.length && (r === 'l' || rnd() < .85)) P = M; out.push(P[rnd() * P.length | 0].id); }
+    const out = [], mt = montee(c.dry); for (let i = 0; i < 5; i++) { const x = rnd(); let r = x < PITY.l ? 'l' : x < PITY.e ? 'e' : x < PITY.r ? 'r' : 'c'; if (i === 4 && r === 'c') r = 'r'; if (or && i === 4 && r !== 'l') r = rnd() < PITY.or ? 'l' : 'e'; if (i === 4 && mt && r !== 'l' && !out.some(o => CC[o].l) && rnd() < mt) r = 'l'; out.push(tirage(c, r, out, rnd)); }
     c.dry = out.some(o => CC[o].l) ? 0 : c.dry + 1; or ? c.or-- : (c.cas--, c.open++); c.ir ??= {}; const nac = or ? rnd() * 5 | 0 : -1; return out.map((id, i) => { const d = CC[id], n = has(c, d); c.own[id] = n + 1; if (!n) c.neuf.push(id); const ir = !c.ir[id] && (i === nac || rnd() < 1 / 40) ? 1 : 0; if (ir) c.ir[id] = 1; return { id, n: !n, x: n >= max(d), ir }; });
   }
   const spare = (c, d) => d.set === 'x' ? Math.max(0, has(c, d) - max(d)) : 0;
@@ -1056,7 +1065,7 @@ const Arch = (() => {
     ['orianejeuneallumeusedephares', 'Vaincre le Veilleur en difficulté Normale', (c, x) => [x.veil ? 1 : 0, 1]], ['matdecocagne', 'Gagner un duel avec chacun des quatre capitaines', c => [Object.keys(c.cap).length, 4]], ['archivistedesabysses', 'Réunir 150 cartes différentes à gagner', c => [EXP.filter(d => has(c, d)).length, 150]], ['estranlespritdelagreve', 'Vaincre les douze maîtres en difficulté Normale', c => [ORDER.filter(k => c.boss[k]?.w && !c.boss[k].d).length, 12]]];
   const openIsle = (c, i) => i === 0 || ISLES[i - 1][2].filter(k => c.boss[k]?.w).length >= 2; // deux maîtres vaincus ouvrent l'île suivante
   // séries : une par faction. Chaque palier franchi donne sa récompense, à prendre dans l'album
-  const SERIES = ['recif', 'braise', 'abysse', 'orage', ''].map(f => EXP.filter(d => (d.f || '') === f)), TIERS = [[.25, 1, 0], [.5, 2, 0], [.75, 2, 200], [1, 3, 600]]; // [part réunie, casiers, nacre]
+  const SERIES = ['recif', 'braise', 'abysse', 'orage', ''].map(f => EXP.filter(d => (d.f || '') === f)), TIERS = [[.25, 1, 0], [.5, 1, 50], [.75, 1, 200], [1, 2, 600]]; // [part réunie, casiers, nacre]
   const done = (c, i) => SERIES[i].filter(d => has(c, d)).length, due = (c, i) => TIERS.map((t, j) => j).filter(j => done(c, i) >= Math.ceil(SERIES[i].length * TIERS[j][0]) && !(c.ser ??= {})[i + '.' + j]);
   function claim(c, i) { const o = { cas: 0, nac: 0 }; for (const j of due(c, i)) { c.ser[i + '.' + j] = 1; o.cas += TIERS[j][1]; o.nac += TIERS[j][2]; } c.cas += o.cas; c.nac += o.nac; return o; }
   function gain(c, n) { c.pts += n; let k = 0; while (c.pts >= price(c)) { c.pts -= price(c); c.cas++; k++; } return k; }
@@ -2661,10 +2670,10 @@ const Carnet = (() => {
   const CADV = ['Bois flotté', 'Lanterne de cuivre', 'Corail et bronze', 'Argent des hippocampes', 'Le Kraken', 'Sirènes d’or', 'Dragon des tempêtes', 'Trône de l’océan'].map((n, i) => ['v' + (i + 1), n, `Un capitaine au niveau ${i * 10 + 10}.`]); // cadres de niveau, un tous les 10 niveaux : jamais stockés, le niveau suffit
   const TR = { 3: 'Mousse', 8: 'Pied marin', 13: 'Gabier', 18: 'Coureur de grèves', 23: 'Second du bord', 28: 'Flibustier', 33: 'Vieux loup de mer', 38: 'Terreur des bars à sable', 43: 'Capitaine au long cours', 48: 'Légende de l’Estran' };
   const TM = { recif: ['Main verte', 'Jardinier du récif', 'Ami des coraux', 'Mémoire du récif'], braise: ['Mèche courte', 'Maître artificier', 'Moustache roussie', 'Feu de la Saint-Jean'], abysse: ['Invité du mardi', 'Voix des fonds', 'Lampe des abysses', 'Hôte du grand fond'], orage: ['Paratonnerre', 'Dompte-foudre', 'Œil du cyclone', 'Colère du ciel'] };
-  const DER = 50; // la route s'arrête à l'escale 50, puis tourne en rond : nacre à chaque escale, casier doré toutes les 5
+  const DER = 50; // la route s'arrête à l'escale 50, puis tourne en rond : nacre à chaque escale, casier doré toutes les 10
   function etape(n) {
-    if (n > DER) return n % 5 ? { n: 30 } : { o: 1 }; if (n === DER) return { d: 'ancre', o: 1 }; if (n % 10 === 0) return { o: 1 };
-    const m = n % 10; return m === 5 ? { k: ['argent', 'cuivre', 'jade', 'glace', 'nuit'][n / 10 | 0], n: 20 } : TR[n] ? { t: TR[n], n: 20 } : m === 1 || m === 6 ? { c: 1 } : m === 2 || m === 7 ? { n: 40 } : { i: 1 };
+    if (n > DER) return n % 10 ? { n: 30 } : { o: 1 }; if (n === DER) return { d: 'ancre', o: 1 }; if (n % 10 === 0) return { o: 1 };
+    const m = n % 10; return m === 5 ? { k: ['argent', 'cuivre', 'jade', 'glace', 'nuit'][n / 10 | 0], n: 20 } : TR[n] ? { t: TR[n], n: 20 } : m === 1 ? { c: 1 } : m === 2 || m === 6 || m === 7 ? { n: 40 } : { i: 1 };
   }
   /* ---------- niveaux des capitaines, de 1 à 80 : la montée suit un arc de cercle, rapide au début, lente à la fin ---------- */
   // m[h] : x expérience, l dernier niveau dont la récompense est prise, p ancienne maîtrise (10 rangs, avant les niveaux) : ce qui a été pris alors n'est pas redonné
@@ -2675,7 +2684,7 @@ const Carnet = (() => {
   const CADC = ['Bois flotté', 'Laiton du vieux port', 'Argent et corail', 'Trésor des dragons'];
   function gagneC(e, L, w) { e.nc ??= {}; const M = []; for (const id in L) { if (!CC[id] || CC[id].tok) continue; const a = e.nc[id] || 0, b = Math.min(CSEUIL[CMAX], a + 2 * Math.min(3, L[id]) + (w ? 1 : 0)); if (b > a) e.nc[id] = b; if (nivC(b) > nivC(a)) M.push({ id, r0: nivC(a), r: nivC(b) }); } return M.sort((x, y) => palC(y.r) - palC(y.r0) - palC(x.r) + palC(x.r0) || y.r - x.r); }
   const RANGS = [3, 6, 8, 10, 12, 15, 17, 20, 22, 25], LEG = 15; // les dix anciens rangs, tous atteints au moins aussi tôt qu'avant ; la légendaire du capitaine est au niveau 15
-  const RECN = { 3: { n: 30 }, 6: { t: 0 }, 8: { i: 1 }, 10: { c: 1 }, 12: { k: 1 }, 15: { n: 60, leg: 1 }, 17: { i: 1 }, 20: { c: 1, pv: 1 }, 22: { t: 1 }, 25: { o: 1, k: 'nacre' }, 28: { n: 40 }, 30: { c: 1 }, 33: { i: 1 }, 36: { n: 60 }, 40: { o: 1, pv: 1 }, 44: { i: 1 }, 47: { n: 60 }, 50: { c: 1 }, 53: { i: 1 }, 56: { n: 80 }, 60: { o: 1, pv: 1, t: 2 }, 64: { i: 1 }, 68: { c: 1 }, 70: { n: 100 }, 76: { c: 1 }, 80: { o: 1, pv: 1, t: 3 } };
+  const RECN = { 3: { n: 30 }, 6: { t: 0 }, 8: { i: 1 }, 10: { c: 1 }, 12: { k: 1 }, 15: { n: 60, leg: 1 }, 17: { i: 1 }, 20: { n: 60, pv: 1 }, 22: { t: 1 }, 25: { o: 1, k: 'nacre' }, 28: { n: 40 }, 30: { c: 1 }, 33: { i: 1 }, 36: { n: 60 }, 40: { o: 1, pv: 1 }, 44: { i: 1 }, 47: { n: 60 }, 50: { c: 1 }, 53: { i: 1 }, 56: { n: 80 }, 60: { o: 1, pv: 1, t: 2 }, 64: { i: 1 }, 68: { n: 80 }, 70: { n: 100 }, 76: { c: 1 }, 80: { o: 1, pv: 1, t: 3 } };
   const NIVR = Object.keys(RECN).map(Number), recN = (h, n) => { const r = { ...RECN[n] }; if (r.t != null) r.t = TM[h][r.t]; if (r.k === 1) r.k = h; if (r.i) r.f = h; if (n % 10 === 0) r.kn = 'v' + n / 10; return r; };
   const cadN = n => n < 10 ? 'laiton' : 'v' + Math.min(8, n / 10 | 0), cadre = (e, h) => e.sel.cad === 'niv' ? cadN(nivH(e, h)) : e.sel.cad; // « niv » : le cadre suit le niveau du capitaine montré
   const duN = m => m ? NIVR.filter(n => n > (m.l || 1) && n <= niv(m.x) && !(RANGS.includes(n) && RANGS.indexOf(n) < (m.p || 0))) : []; // récompenses de niveau à prendre
@@ -2784,7 +2793,7 @@ const Carnet = (() => {
     if (r.k) { if (e.cad.includes(r.k)) { col.nac += 100; L.push(['n', 100]); } else { e.cad.push(r.k); L.push(['k', r.k]); } } if (r.t && !e.tit.includes(r.t)) { e.tit.push(r.t); L.push(['t', r.t]); if (!e.sel.tit) e.sel.tit = r.t; } if (r.d && !e.dos.includes(r.d)) { e.dos.push(r.d); L.push(['d', r.d]); } return L;
   }
   function nacree(col, f, rnd = Math.random) { col.ir ??= {}; const P = A.ALL.filter(d => A.has(col, d) && !col.ir[d.id]), F = f ? P.filter(d => d.f === f) : P, d = pick(F.length ? F : P, rnd); if (!d) return null; col.ir[d.id] = 1; return d.id; } // toujours une carte déjà possédée
-  const PAR = 5, prixQ = q => ({ n: 15, xp: 100, xc: 5 + (q.x || 0) }), prixG = q => ({ o: 1, xp: 400, xc: 30 + 5 * (q.x || 0) });
+  const PAR = 8, prixQ = q => ({ n: 15, xp: 100, xc: 5 + (q.x || 0) }), prixG = q => ({ o: 1, xp: 400, xc: 30 + 5 * (q.x || 0) });
   function prendQ(e, col, i, rnd) { const q = i === 'g' ? e.g : e.q[i]; if (!q?.ok || q.fini) return null; if (i === 'g') { q.fini = 1; e.ng++; return donne(e, col, prixG(q), rnd); } e.q.splice(i, 1); e.nq++; return donne(e, col, { ...prixQ(q), ...(e.nq % PAR ? {} : { c: 1 }) }, rnd); }
   function prendR(e, col, rnd) { if (e.rt >= escale(e)) return null; e.rt++; return donne(e, col, etape(e.rt), rnd); }
   function prendM(e, col, h, rnd) { // la prochaine récompense de niveau, avec le niveau d'où elle vient
@@ -3841,7 +3850,7 @@ const CarnetUI = (() => {
     return `${reel ? '' : Quete.onglet(1)}<section class="qg ${g.ok && !g.fini ? 'ok' : g.fini ? 'fait' : ''}">${lignes(G)}<div><small>Quête de la semaine, demandée par ${nom(G[1])}</small><h3>${G[3]}</h3><p class="cit">« ${G[2]} »</p>${g.fini ? '<p>Accomplie. La prochaine arrive lundi.</p>' : g.ok ? '<button class="btn sm pri" data-q="g">Prendre</button>' : jauge(g.p, G[4])}${g.fini ? '' : `<div class="puc">${puces(K.prixG(g))}</div>`}</div></section>
       ${choixXp()}<div class="qh"><h3>Quêtes du jour</h3><span class="pips" aria-label="${k} sur ${K.PAR}">${Array.from({ length: K.PAR }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}${CAS()}</span></div>
       <div class="cb-ql">${L.map(([q, i]) => { const d = K.def(q); return `<section class="${q.ok ? 'ok' : ''} ${q.nv ? 'nvq' : ''}">${lignes(d)}<div><h4>${d[3]}</h4><p class="cit">« ${d[2]} »</p>${q.ok ? '' : jauge(q.p, d[4])}</div><div class="qa">${q.ok ? `<button class="btn sm pri" data-q="${i}">Prendre</button>` : e.ech ? `<button class="lnk" data-x="${i}">Échanger</button>` : ''}<div class="puc">${puces(K.prixQ(q))}</div></div></section>`; }).join('') || '<p class="aide">Tout est fait. Trois nouvelles quêtes arrivent demain à 4 h.</p>'}</div>
-      <p class="aide">Trois quêtes par jour, six en attente au plus. Elles n’expirent jamais et avancent dans tous les modes. Toutes les cinq quêtes accomplies : un casier.${e.ech ? ' Un échange possible aujourd’hui.' : ''}</p>`;
+      <p class="aide">Trois quêtes par jour, six en attente au plus. Elles n’expirent jamais et avancent dans tous les modes. Toutes les huit quêtes accomplies : un casier.${e.ech ? ' Un échange possible aujourd’hui.' : ''}</p>`;
   }
   // l'expérience des quêtes et des exploits va au capitaine choisi ici, sinon au dernier joué
   const choixXp = () => { const c = K.cible(e); return `<div class="xcs" role="radiogroup" aria-label="Capitaine qui reçoit l’expérience"><p><b>${nom(c)}</b> reçoit l’expérience des quêtes et exploits</p>${HS.map(h => `<button role="radio" aria-checked="${h === c}" data-xc="${h}" aria-label="${nom(h)}, niveau ${K.nivH(e, h)}">${portrait(h, 'laiton')}${Niveaux.med(K.nivH(e, h))}</button>`).join('')}</div>`; };
@@ -3855,7 +3864,7 @@ const CarnetUI = (() => {
   function route() {
     const n = K.escale(e), a = Math.max(0, n - e.rt), F = Math.max(K.DER, Math.ceil((n + 1) / 5) * 5), R = [];
     for (let l = 0; l < F / 5; l++) { const c = Array.from({ length: 5 }, (_, i) => l * 5 + i + 1); if (l % 2) c.reverse(); R.push(`<div class="rang ${l % 2 ? 'inv' : ''} ${n >= l * 5 + 5 ? 'plein' : ''}">${c.map(i => { const r = K.etape(i), s = i <= e.rt ? 'pris' : i <= n ? 'du' : i === n + 1 ? 'ici' : ''; return `<button class="esk ${s} ${r.o || r.k || r.d ? 'gros' : ''}" data-i="${i}" aria-label="Escale ${i}"><span>${r.d ? '<i class="mdos"></i>' : r.o ? CAS(1) : r.k ? `<i class="mcad cd-${r.k}"></i>` : r.c ? CAS() : r.t ? '<i class="mtit"></i>' : r.i ? '<i class="mirz"></i>' : NAC}</span><em>${s === 'pris' ? '<i class="tr t-ok"></i>' : i}</em></button>`; }).join('')}</div>`); }
-    return `<div class="qh"><h3>La Route du large</h3>${a ? `<button class="btn sm pri" id="tp">Tout prendre (${a})</button>` : ''}</div><p class="aide">Chaque partie, chaque quête et chaque exploit vous fait avancer. Une escale tous les ${K.ESC} milles. Touchez une escale pour voir ce qu’elle garde.</p><div class="rte">${R.join('')}</div><p class="aide">Après l’escale ${K.DER}, la route continue : de la nacre à chaque escale, un casier doré toutes les cinq.</p>`;
+    return `<div class="qh"><h3>La Route du large</h3>${a ? `<button class="btn sm pri" id="tp">Tout prendre (${a})</button>` : ''}</div><p class="aide">Chaque partie, chaque quête et chaque exploit vous fait avancer. Une escale tous les ${K.ESC} milles. Touchez une escale pour voir ce qu’elle garde.</p><div class="rte">${R.join('')}</div><p class="aide">Après l’escale ${K.DER}, la route continue : de la nacre à chaque escale, un casier doré toutes les dix.</p>`;
   }
   function routeW() {
     const tout = src => { const L = []; let r; while ((r = K.prendR(e, col))) L.push(...r); if (L.length) recu(L, src); }; if ($('#tp')) $('#tp').onclick = () => tout($('#tp'));
@@ -6256,23 +6265,29 @@ const DefisUI = (() => {
   const img = id => art(C[id].art, C[id].f), attend = ms => new Promise(r => setTimeout(r, ms)), haut = t => `<div class="top"><button class="btn sm" id="bk">Retour</button><h2>${t}</h2></div>`;
   const niveau = () => `<h3>Niveau de l’adversaire</h3>${nivHTML(pick.l)}`;
   const cableNiveau = () => $$('#lv button').forEach(b => { b.onclick = () => { sfx.click(); pick.l = +b.dataset.v; $('#lvx').textContent = NIVX[pick.l]; store.set('pick', pick); $$('#lv button').forEach(x => x.classList.toggle('on', x === b)); }; });
+  const SERIE = 4, TOUS = D.E.length + D.R.length + 1, faits = d => Object.keys(d.e).length + Object.keys(d.r).length; // énigmes, règles de la semaine et duel éclair comptent ensemble
+  const serieTxt = d => { const n = faits(d); return n >= TOUS ? 'Tous les défis sont réussis.' : n >= TOUS - TOUS % SERIE ? 'Dernier défi : un casier doré.' : `Prochain casier : ${n % SERIE} défi${n % SERIE > 1 ? 's' : ''} sur ${SERIE}.`; };
+  function serie(d) { // un défi réussi pour la première fois, déjà noté dans d
+    const n = faits(d), or = n === TOUS, c = !or && n % SERIE === 0; if (or) col.or = (col.or || 0) + 1; else if (c) col.cas++; else col.nac += 15; keepCol();
+    return `<p class="gagne">${or ? 'Les 21 défis sont réussis : un casier doré gagné !' : c ? `Série de ${SERIE} défis complète : un casier gagné !` : `Défi réussi : +15 grains de nacre. ${serieTxt(d)}`}</p>`;
+  }
   const carte = (id, pic, c, t, x, s, won) => `<button id="${id}" class="${won ? 'won' : ''}" style="--c:${c};--d:0s"><span class="pic">${pic}</span><b>${t}</b><i>${x}</i><small>${s}</small></button>`;
 
   /* ---------- entrée ---------- */
   function ecran() {
     Scene.set(null); Son.play('accueil'); const d = lu(), n = Object.keys(d.e).length, s = D.semaine(), R = RULES[s];
-    show(`<div class="wrap defis">${haut('Défis')}<div class="mtr quatre">
+    show(`<div class="wrap defis">${haut('Défis')}<p class="aide">Réussissez 4 défis différents pour gagner un casier. ${serieTxt(d)}</p><div class="mtr quatre">
       ${carte('de', img('medusemiroir'), '#8fd8ff', 'Énigmes', 'Une position, un seul tour. Trouvez la suite de coups qui marche.', `${n} sur ${D.E.length} résolues`, n === D.E.length)}
-      ${carte('dr', img('sablierrenverse'), '#ffd76a', 'Règle de la semaine', `${R.n} : ${R.x}`, d.r[s] ? 'Déjà gagnée' : 'Première victoire : 1 casier', d.r[s])}
+      ${carte('dr', img('sablierrenverse'), '#ffd76a', 'Règle de la semaine', `${R.n} : ${R.x}`, d.r[s] ? 'Déjà gagnée' : 'Compte pour la série', d.r[s])}
       ${carte('dc', img('mimique'), '#c9b0ff', 'Deux coffres', 'Choisissez deux coffres de 15 cartes prêtées : ils font votre deck.', 'Un deck différent à chaque fois')}
-      ${carte('dx', img('foudre'), '#ff9d6a', 'Duel éclair', RULES.eclair.x, d.r.eclair ? 'Déjà gagné' : 'Première victoire : 1 casier', d.r.eclair)}</div></div>`, 'shade');
+      ${carte('dx', img('foudre'), '#ff9d6a', 'Duel éclair', RULES.eclair.x, d.r.eclair ? 'Déjà gagné' : 'Compte pour la série', d.r.eclair)}</div></div>`, 'shade');
     on('bk', UI.modes); on('de', enigmes); on('dr', () => regle(s)); on('dc', coffres); on('dx', () => regle('eclair'));
   }
 
   /* ---------- règle de la semaine et duel éclair : choix du capitaine et du niveau ---------- */
   function regle(k) {
     const d = lu(), s = D.semaine(), R = RULES[k], y = $('#screen').scrollTop;
-    show(`<div class="wrap defis">${haut(k === 'eclair' ? 'Duel éclair' : 'Règle de la semaine')}<div class="regle"><h3>${R.n}</h3><p>${R.x}</p><small>${d.r[k] ? 'Déjà gagnée une fois.' : 'Première victoire : 1 casier.'} L’adversaire joue avec la même règle.</small></div>
+    show(`<div class="wrap defis">${haut(k === 'eclair' ? 'Duel éclair' : 'Règle de la semaine')}<div class="regle"><h3>${R.n}</h3><p>${R.x}</p><small>${d.r[k] ? 'Déjà gagnée une fois.' : 'La première victoire compte pour la série.'} L’adversaire joue avec la même règle.</small></div>
       ${k === 'eclair' ? '' : `<div class="seg" id="ru" aria-label="Toutes les règles">${[s, ...D.R.filter(x => x !== s)].map(x => `<button data-v="${x}" class="${x === k ? 'on' : ''}">${x === s ? 'Cette semaine : ' : ''}${RULES[x].n}${d.r[x] ? ' <i class="tr t-ok"></i>' : ''}</button>`).join('')}</div>`}
       <div class="pick">${HS.map(h => cap(h, h === pick.h)).join('')}</div>${Decks.ruban(pick.h)}${niveau()}<div class="act"><button class="btn pri" id="go">Descendre sur la plage</button></div></div>`, 'shade clair'); $('#screen').scrollTop = y;
     on('bk', ecran); cableNiveau(); $$('#ru button').forEach(b => { b.onclick = () => { sfx.click(); regle(b.dataset.v); }; });
@@ -6296,8 +6311,8 @@ const DefisUI = (() => {
       on('go', () => { const f = D.tire(D.CAP.filter(k => k !== x), 1)[0], g = D.tire(D.LIB.filter(k => k !== y), 1)[0]; launch({ mode: 'duel', defi: 'coffres', h0: H, h1: D.CO[f].h, d0: D.deck(x, y), d1: D.deck(f, g), lvl: pick.l }); });
     }; etape();
   }
-  function prime(o) { // première victoire avec une règle : un casier, une seule fois
-    const d = lu(); if (!o.rule || d.r[o.rule]) return ''; d.r[o.rule] = 1; garde(d); col.cas++; keepCol(); return `<p class="gagne">Première victoire avec « ${RULES[o.rule].n} » : un casier gagné !</p>`;
+  function prime(o) { // première victoire avec une règle : elle compte dans la série
+    const d = lu(); if (!o.rule || d.r[o.rule]) return ''; d.r[o.rule] = 1; garde(d); return serie(d);
   }
 
   /* ---------- énigmes ---------- */
@@ -6327,7 +6342,7 @@ const DefisUI = (() => {
   function rate() { sfx.lose(); box('Pas encore', `<p>${pourquoi()}</p>`, [['Reprendre avant la fin du tour', () => { fini = false; jeu.remet(H.pop()); }, 'pri'], ['Recommencer', reprend], ['Quitter', sort]]); }
   function reussi() {
     fini = true; const d = lu(), neuf = !d.e[cur]; d.e[cur] = 1; garde(d); sfx.win(); if (!UI.calm) for (let i = 0; i < 5; i++) setTimeout(() => fx.burst(Math.random() * UI.W(), Math.random() * UI.H() * .6, ['#ffcf5a', '#8fd8ff', '#fff'], 34, 9), i * 140);
-    const reste = D.E.map((_, i) => i).filter(i => !d.e[i]), suiv = reste.find(i => i > cur) ?? reste[0], gain = neuf ? Archipel.gain(60) : '';
+    const reste = D.E.map((_, i) => i).filter(i => !d.e[i]), suiv = reste.find(i => i > cur) ?? reste[0], gain = neuf ? serie(d) : '';
     box('Énigme résolue', `<p>${reste.length ? `« ${P().n} » est à vous. ${D.E.length - reste.length} sur ${D.E.length}.` : 'Les douze énigmes sont résolues.'}</p>${gain}`, [...(suiv != null ? [[`Suivante : ${D.E[suiv].n}`, () => joue(suiv), 'pri']] : []), ['Toutes les énigmes', sort, suiv == null ? 'pri' : ''], ['La refaire', reprend]]);
   }
   function sort() { jeu.G = null; enigmes(); }
