@@ -2668,6 +2668,10 @@ const Carnet = (() => {
   // m[h] : x expérience, l dernier niveau dont la récompense est prise, p ancienne maîtrise (10 rangs, avant les niveaux) : ce qui a été pris alors n'est pas redonné
   const NMAX = 80, SEUIL = (() => { const S = .985, X = 11200, A = u => 1 - Math.sqrt(1 - u * u); return Array.from({ length: NMAX + 1 }, (_, n) => n < 2 ? 0 : Math.round(X * A(S * (n - 1) / (NMAX - 1)) / A(S) + 3 * (n - 1))); })();
   const niv = x => { let n = 1; while (n < NMAX && x >= SEUIL[n + 1]) n++; return n; }, nivH = (e, h) => niv(e.m[h]?.x || 0), haut = e => Math.max(...HS.map(h => nivH(e, h))), pal = n => n >= NMAX ? 4 : n / 20 | 0, pv = n => pal(n); // médaille de 0 à 4, et 1 PV de départ par médaille
+  /* ---------- niveaux des cartes, de 1 à 15 : l'apparence seulement, jamais une statistique. e.nc[id] = points : 2 par carte posée (3 fois au plus par partie), 1 de plus si la partie est gagnée ---------- */
+  const CSEUIL = [0, 0, 4, 9, 15, 24, 36, 50, 68, 90, 118, 155, 205, 270, 350, 450], CMAX = 15, nivC = x => { let n = 1; while (n < CMAX && x >= CSEUIL[n + 1]) n++; return n; }, palC = n => n / 5 | 0; // palier de 0 à 3 : un cadre aux niveaux 5, 10 et 15
+  const CADC = ['Bois flotté', 'Laiton du vieux port', 'Argent et corail', 'Trésor des dragons'];
+  function gagneC(e, L, w) { e.nc ??= {}; const M = []; for (const id in L) { if (!CC[id] || CC[id].tok) continue; const a = e.nc[id] || 0, b = Math.min(CSEUIL[CMAX], a + 2 * Math.min(3, L[id]) + (w ? 1 : 0)); if (b > a) e.nc[id] = b; if (nivC(b) > nivC(a)) M.push({ id, r0: nivC(a), r: nivC(b) }); } return M.sort((x, y) => palC(y.r) - palC(y.r0) - palC(x.r) + palC(x.r0) || y.r - x.r); }
   const RANGS = [3, 6, 8, 10, 12, 15, 17, 20, 22, 25], LEG = 15; // les dix anciens rangs, tous atteints au moins aussi tôt qu'avant ; la légendaire du capitaine est au niveau 15
   const RECN = { 3: { n: 30 }, 6: { t: 0 }, 8: { i: 1 }, 10: { c: 1 }, 12: { k: 1 }, 15: { n: 60, leg: 1 }, 17: { i: 1 }, 20: { c: 1, pv: 1 }, 22: { t: 1 }, 25: { o: 1, k: 'nacre' }, 28: { n: 40 }, 30: { c: 1 }, 33: { i: 1 }, 36: { n: 60 }, 40: { o: 1, pv: 1 }, 44: { i: 1 }, 47: { n: 60 }, 50: { c: 1 }, 53: { i: 1 }, 56: { n: 80 }, 60: { o: 1, pv: 1, t: 2 }, 64: { i: 1 }, 68: { c: 1 }, 70: { n: 100 }, 76: { c: 1 }, 80: { o: 1, pv: 1, t: 3 } };
   const NIVR = Object.keys(RECN).map(Number), recN = (h, n) => { const r = { ...RECN[n] }; if (r.t != null) r.t = TM[h][r.t]; if (r.k === 1) r.k = h; if (r.i) r.f = h; if (n % 10 === 0) r.kn = 'v' + n / 10; return r; };
@@ -2752,7 +2756,7 @@ const Carnet = (() => {
   function suit(s, ev, B) { // s : suivi gardé avec la partie, ev : événements du moteur, B : plateaux avant ces événements. Seul le camp 0 compte.
     const ow = s.ow ??= {}, note = P => { if (P) for (const p of [0, 1]) for (const m of P[p].board) ow[m.u] = p; }, up = (k, n = 1) => { s[k] = (s[k] || 0) + n; }; note(B);
     for (const e of ev) { note(e.v?.P); const mien = e.tg === 'h0' || ow[e.tg] === 0;
-      if (e.t === 'play' && !e.p) { const d = CC[e.id]; up(e.spell ? 'so' : 'cr'); up('cartes'); up('tc'); s.xtour = Math.max(s.xtour || 0, s.tc); if (d.c >= 5) up('chere'); if (d.l) up('leg'); if (d.f && e.v && d.f === e.v.P[0].hero) up('fac'); }
+      if (e.t === 'play' && !e.p) { const d = CC[e.id]; up(e.spell ? 'so' : 'cr'); up('cartes'); up('tc'); s.xtour = Math.max(s.xtour || 0, s.tc); if (!d.tok) { s.nc ??= {}; s.nc[e.id] = (s.nc[e.id] || 0) + 1; } if (d.c >= 5) up('chere'); if (d.l) up('leg'); if (d.f && e.v && d.f === e.v.P[0].hero) up('fac'); }
       else if (e.t === 'dmg' && e.tg === 'h1') { up('dmg', e.n); up('td', e.n); s.xgros = Math.max(s.xgros || 0, s.td); } else if (e.t === 'die') { for (const u of e.us) if (ow[u] === 1) up('kill'); } else if (e.t === 'heal' && mien) up('heal', e.n); else if (e.t === 'freeze' && ow[e.tg] === 1) up('gel');
       else if (e.t === 'tide') up('tide'); else if (e.t === 'pow' && !e.p) up('pow'); else if (e.t === 'swap' && !e.p) up('swap'); else if (e.t === 'awake' && !e.p) up('up'); else if (e.t === 'turn') { s.td = 0; s.tc = 0; }
       if (e.v?.P[0].board.length >= 6) s.plein = 1;
@@ -2760,13 +2764,13 @@ const Carnet = (() => {
   }
   const vaut = (mode, w, boss) => ({ xp: w ? 40 : 20, m: w ? 20 : 8 }); // milles et expérience de capitaine d'une partie
   function partie(e, s, o) { // o : { w (victoire), eg (égalité), mode, defi, h, lvl, T (tours), hp, max, arm, pioche, foe (PV adverses), heure }. Rend ce qui a avancé.
-    const c = e.ct, r = { ...s }, W = o.w, M = Math.ceil(o.T / 2); for (const k of ['ow', 'td', 'tc']) delete r[k]; if (o.T < 4 && !W) return { q: [], m: null, xp: 0 }; // un abandon immédiat ne compte pas
+    const c = e.ct, r = { ...s }, W = o.w, M = Math.ceil(o.T / 2); for (const k of ['ow', 'td', 'tc', 'nc']) delete r[k]; if (o.T < 4 && !W) return { q: [], m: null, xp: 0 }; // un abandon immédiat ne compte pas
     r.n = 1; r.w = W ? 1 : 0; if (o.mode === 'boss') { r.boss = 1; r.bossw = r.w; } if (o.mode === 'dive') r.divew = r.w; if (o.mode === 'run') r.runw = r.w; if (o.mode === 'duel') o.defi ? r.defi = 1 : r.duelw = r.w; if (o.eg) r.ega = 1;
     if (W) { r['w_' + o.h] = 1; if (o.lvl >= 2) r.fort = 1; if (M <= 6) r.vite = 1; if (M > 12) r.long = 1; if (o.hp <= 3) r.juste = 1; if (o.hp === 1) r.un = 1; if (o.hp >= o.max) r.net = 1; if (!s.pow) r.sans = 1; if (!s.cr) r.seul = 1; if (!o.pioche) r.fond = 1; if (o.arm >= 12) r.mur = 1; if (o.heure < 4) r.nuit = 1; } else if (!o.eg && o.foe === 1) r.ras = 1;
     for (const k in r) c[k] = k[0] === 'x' ? Math.max(c[k] || 0, r[k]) : (c[k] || 0) + r[k];
     const v = vaut(o.mode, W), av = []; e.xp += v.xp;
     for (const q of [...e.q, e.g]) { if (!q || q.ok) continue; const d = def(q), a = q.p; if (/^cap[sw]$/.test(d[5])) { if (d[5] === 'caps' || W) { q.h ??= []; if (!q.h.includes(o.h)) q.h.push(o.h); q.p = q.h.length; } } else q.p += r[d[5]] || 0; q.p = Math.min(q.p, d[4]); if (q.p > a) av.push({ t: d[3], a, p: q.p, b: d[4], ok: q.p >= d[4], g: q === e.g }); if (q.p >= d[4]) q.ok = 1; }
-    let m = null; if (HS.includes(o.h)) { m = gagneX(e, o.h, v.m); e.dh = o.h; } return { q: av, m, xp: v.xp };
+    let m = null; if (HS.includes(o.h)) { m = gagneX(e, o.h, v.m); e.dh = o.h; } return { q: av, m, xp: v.xp, c: gagneC(e, s.nc, W) };
   }
   const plus = (e, k, n = 1) => { e.ct[k] = (e.ct[k] || 0) + n; }; // événement hors duel : Traversée accomplie
   const escale = e => e.xp / ESC | 0;
@@ -2787,7 +2791,7 @@ const Carnet = (() => {
   function prendE(x, d, rnd) { const s = etat(x, d); if (!s.ok) return null; x.e.ex[d[0]] = s.p + 1; return donne(x.e, x.col, prixE(d, s.p), rnd); }
   function neufs(x) { const L = []; for (const d of E) { const f = etat(x, d).f; if (f > (x.e.vu[d[0]] || 0)) { x.e.vu[d[0]] = f; L.push([d, f - 1]); } } return L; } // exploits atteints depuis la dernière fois
   function dus(x) { const e = x.e; return { q: e.q.filter(q => q.ok).length + (e.g?.ok && !e.g.fini ? 1 : 0), r: Math.max(0, escale(e) - e.rt), e: E.reduce((n, d) => { const s = etat(x, d); return n + s.f - Math.min(s.f, s.p); }, 0), m: HS.reduce((n, h) => n + duN(e.m[h]).length, 0) }; }
-  return { Q, GQ, E, PAL, CADRES, CADV, cadN, cadre, ESC, DER, HS, PAR, prixQ, prixG, NMAX, SEUIL, LEG, NIVR, niv, nivH, haut, pal, pv, recN, duN, cible, gagneX, neuf, jour, sem, def, venir, echange, suit, partie, plus, escale, etape, prixE, palier, etat, donne, nacree, prendQ, prendR, prendM, prendE, neufs, dus };
+  return { Q, GQ, E, PAL, CADRES, CADV, cadN, cadre, ESC, DER, HS, PAR, prixQ, prixG, NMAX, SEUIL, LEG, NIVR, niv, nivH, haut, pal, pv, recN, duN, cible, gagneX, CSEUIL, CMAX, nivC, palC, CADC, gagneC, neuf, jour, sem, def, venir, echange, suit, partie, plus, escale, etape, prixE, palier, etat, donne, nacree, prendQ, prendR, prendM, prendE, neufs, dus };
 })();
 if (typeof module !== 'undefined') module.exports = Carnet;
 
@@ -3011,9 +3015,10 @@ let spoke = 0; const talk = (p, k, chance = 1) => { const n = performance.now();
 /* ---------- cartes ---------- */
 const kwList = k => Object.keys(K).filter(x => k & K[x]);
 const cardText = d => (d.k ? `<b>${kwList(d.k).map(x => KW[x][0]).join(', ')}</b>${d.x ? '. ' : ''}` : '') + (d.x || '');
+let ptsC = () => 0; const nvC = id => Carnet.nivC(ptsC(id)), pcC = id => Carnet.palC(nvC(id)); // niveau et palier d'une carte : le carnet donne les points
 function card(id, o = {}) {
-  const d = C[id], c = o.cost ?? d.c, ir = o.ir ?? col.ir?.[id];
-  return `<div class="card ${ir ? 'ir ' : ''}f-${d.f || 'n'} ${d.sp_ ? 'so' : 'cr'} ${d.l ? 'lg' : ''} ${d.of ? 'gv' : ''} r-${d.rar || 'c'}"><div class="pic">${art(d.art, d.f)}</div>${ir ? '<i class="irz" aria-hidden="true"></i>' : ''}${d.fam ? `<div class="fa">${FAMS[d.fam]}</div>` : ''}<div class="co ${c < d.c ? 'less' : ''}">${c}</div><div class="nm">${d.tok ? '' : `<i class="gem" title="${RAR[d.rar] || ''}"></i>`}<span${d.n.length > 21 ? ' class="lgn"' : ''}>${d.n}</span></div><div class="tx"><p${cardText(d).replace(/<[^>]*>/g, '').length > 62 ? (cardText(d).replace(/<[^>]*>/g, '').length > 102 ? ' class="lng xlg"' : ' class="lng"') : ''}>${cardText(d).replace(/ ([:;!?])/g, '\u00a0$1')}</p></div>${d.sp_ ? '' : `<div class="st a">${d.a}</div><div class="st h">${d.h}</div>`}</div>`;
+  const d = C[id], c = o.cost ?? d.c, ir = o.ir ?? col.ir?.[id], pc = d.tok ? 0 : o.pc ?? pcC(id);
+  return `<div class="card ${ir ? 'ir ' : ''}${pc ? `cnv cn${pc} ` : ''}f-${d.f || 'n'} ${d.sp_ ? 'so' : 'cr'} ${d.l ? 'lg' : ''} ${d.of ? 'gv' : ''} r-${d.rar || 'c'}"><div class="pic">${art(d.art, d.f)}</div>${ir ? '<i class="irz" aria-hidden="true"></i>' : ''}${pc ? '<i class="cnf" aria-hidden="true"></i>' : ''}${d.fam ? `<div class="fa">${FAMS[d.fam]}</div>` : ''}<div class="co ${c < d.c ? 'less' : ''}">${c}</div><div class="nm">${d.tok ? '' : `<i class="gem" title="${RAR[d.rar] || ''}"></i>`}<span${d.n.length > 21 ? ' class="lgn"' : ''}>${d.n}</span></div><div class="tx"><p${cardText(d).replace(/<[^>]*>/g, '').length > 62 ? (cardText(d).replace(/<[^>]*>/g, '').length > 102 ? ' class="lng xlg"' : ' class="lng"') : ''}>${cardText(d).replace(/ ([:;!?])/g, '\u00a0$1')}</p></div>${d.sp_ ? '' : `<div class="st a">${d.a}</div><div class="st h">${d.h}</div>`}</div>`;
 }
 function gloss(id, m) {
   const d = C[id], t = d.x || '', L = kwList((d.k || 0) | (m?.k || 0)).map(k => KW[k]);
@@ -3059,7 +3064,7 @@ function render(v) {
       if (!e) { e = document.createElement('div'); e.dataset.u = m.u; e.dataset.f = d.f || 'n'; e.tabIndex = 0; e.innerHTML = `<div class="pic">${art(d.art, d.f)}</div><div class="kw"></div><div class="st a"></div><div class="st h"></div><i class="cad"></i><i class="lu"></i>`; if (!calm) e.animate([{ transform: 'translateY(-40px) scale(1.35) rotate(-5deg)', opacity: 0 }, { transform: 'scale(.93)', offset: .7 }, { transform: 'none' }], { duration: 300 }); }
       old.delete(String(m.u)); if (row.children[rang] !== e) row.insertBefore(e, row.children[rang] || null); rang++;
       const gm = R === V ? m : find(R, m.u), can = mine && p === 0 && !!gm && canAtk(R, gm); e.setAttribute('aria-label', `${d.n}, ${m.a} attaque, ${m.h} vie`);
-      e.className = 'tok ' + kwList(m.k).join(' ') + (d.fam ? ' fam-' + d.fam : '') + (m.z ? ' gel' : '') + (d.l ? ' leg' : '') + (d.of ? ' gv' : '') + (!p && col.ir?.[m.id] ? ' ir' : '') + (can ? ' can' : '') + (sel?.a === m.u ? ' sel' : '') + (p === V.act && m.s && !can ? ' sick' : '');
+      e.className = 'tok ' + kwList(m.k).join(' ') + (d.fam ? ' fam-' + d.fam : '') + (m.z ? ' gel' : '') + (d.l ? ' leg' : '') + (d.of ? ' gv' : '') + (!p && col.ir?.[m.id] ? ' ir' : '') + (!p && !d.tok && pcC(m.id) ? ' cnv cn' + pcC(m.id) : '') + (can ? ' can' : '') + (sel?.a === m.u ? ' sel' : '') + (p === V.act && m.s && !can ? ' sick' : '');
       const [k, a, h] = [e.children[1], e.children[2], e.children[3]]; a.textContent = m.a; h.textContent = m.h; a.className = 'st a' + (m.a > d.a ? ' pl' : ''); h.className = 'st h' + (m.h < m.m ? ' low' : m.m > d.h ? ' pl' : '');
       const L = ['venin', 'siphon', 'ressac', 'ancre'].filter(x => m.k & K[x]); if (!m.x) { if (d.d) L.push('epave'); if (d.e || d.b || d.sp || d.hl || d.al || d.ti || d.at || d.pw || d.pl || d.hu || d.js) L.push('eff'); }
       const ks = L.join(); if (k.dataset.k !== ks) { k.dataset.k = ks; k.innerHTML = L.map(x => I[x]).join(''); k.style.color = '#0e2028'; }
@@ -3524,7 +3529,7 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => ({ duel: !!G })); hot?.rea
 window.UI = { choisir: choose, modes, dkNet: () => Decks.net(), capitaine: h => { pick.h = h; store.set('pick', pick); },
   bac: { ouvre() { store.bac = {}; this.col = structuredClone(col); }, mets(o) { Object.assign(store.bac, structuredClone(o)); }, collection(o) { const n = Object.assign(Arch.fresh(), o); Object.keys(col).forEach(k => delete col[k]); Object.assign(col, n); keepCol(); }, ferme() { const c = this.col; store.bac = null; this.col = null; if (c) { Object.keys(col).forEach(k => delete col[k]); Object.assign(col, c); syncCol(); } } }, pose, vie, conseilsVus: k => { seenT.push(...k); store.set('conseils', seenT); }, premiere: () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: -1, first1: 1 }),
   prise: { get G() { return G; }, get occupe() { return busy; }, get libre() { return !busy && libre(); }, set G(v) { G = v; if (!v) { busy = false; file = []; } }, copie: () => clone(G), remet(S) { G = S; G.ev = []; file = []; busy = false; sel = null; clearAim(); zoom(); render(clone(G)); }, pose(S, c) { ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); resume({ G: S, ctx: c }); } },
-  jeu, rules, vibre, get fige() { return fige(performance.now()); }, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, gloss, relief: () => Relief.scan(), cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, NIVX, nivHTML, diff, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
+  nvC, set ptsC(f) { ptsC = f; }, jeu, rules, vibre, get fige() { return fige(performance.now()); }, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, gloss, relief: () => Relief.scan(), cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, NIVX, nivHTML, diff, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
 window.__estran = { get G() { return G; }, get busy() { return busy; }, launch, doAct, think, sync: () => render(clone(G)) };
 }
 
@@ -3673,7 +3678,7 @@ const Combat = (() => {
 ;
 // ESTRAN, niveaux des capitaines à l'écran : médailles 3D, montée animée, chemin des 80 niveaux. Les seuils et les récompenses sont dans carnet.js.
 const Niveaux = (() => {
-  const { $, $$, on, sfx, fx, ctr, calm } = UI, K = Carnet, NOMS = ['de bois', 'de cuivre', 'd’argent', 'd’or', 'de nacre'], nom = h => HEROES[h].n;
+  const { $, $$, on, sfx, fx, ctr, calm, card } = UI, K = Carnet, NOMS = ['de bois', 'de cuivre', 'd’argent', 'd’or', 'de nacre'], nom = h => HEROES[h].n;
   const med = (n, c = '') => `<span class="mnv ${c}" style="--p:${K.pal(n)}" role="img" aria-label="Niveau ${n}"><b>${n}</b></span>`; // la médaille, son métal et le niveau gravé
   const part = x => { const n = K.niv(x), a = K.SEUIL[n], b = K.SEUIL[n + 1]; return { n, a, b, f: b ? (x - a) / (b - a) * 100 : 100 }; }; // avancée dans le niveau en cours
 
@@ -3722,7 +3727,31 @@ const Niveaux = (() => {
       <p class="aide">Une victoire donne 20 d’expérience, une défaite 8. Les quêtes et les exploits en donnent au capitaine de votre choix. Les PV en plus comptent partout, sauf dans les Défis, les leçons et les parties guidées.</p>`;
   }
   const ficheW = () => { $('#nt').onclick = () => { const m = $('#nt .mnv'); if (m.classList.contains('tour')) return; sfx.coin(); tourne(m, +m.textContent, 1100, 2).then(() => m.isConnected && eclat(m)); }; };
-  return { med, tourne, ligne, monte, sacre, fiche, ficheW, part, NOMS };
+  /* ---------- niveaux des cartes : l'apparence seulement ---------- */
+  const ins = p => `<i class="cni" style="--p:${p - 1}" aria-hidden="true"></i>`;
+  function ficheC(id) { // dans la fiche d'une carte : son niveau, sa barre, ses trois cadres
+    const x = CarnetUI.e.nc?.[id] || 0, n = K.nivC(x), a = K.CSEUIL[n], b = K.CSEUIL[n + 1], s = K.palC(n) + 1;
+    return `<div class="ncf"><div class="ncp"><b>Niveau ${n}</b>${[1, 2, 3].map(p => `<span class="${n >= p * 5 ? 'ok' : ''}" aria-label="${K.CADC[p]}, niveau ${p * 5}">${ins(p)}<small>${p * 5}</small></span>`).join('')}</div>${b ? `<div class="jauge" style="--a:${(x - a) / (b - a) * 100}%;--b:${(x - a) / (b - a) * 100}%"><i></i><span>${x - a}/${b - a}</span></div>` : ''}<small>${s > 3 ? `Cadre « ${K.CADC[3]} », le plus beau de tous.` : `Jouez-la pour la faire monter. Au niveau ${s * 5} : cadre « ${K.CADC[s]} ».`} Sa force ne change pas.</small></div>`;
+  }
+  function lignesC(L) { // dans le bilan : les cartes qui montent, puis la fête si l'une d'elles gagne un cadre
+    if (!L?.length) return ''; const P = L.filter(c => K.palC(c.r) > K.palC(c.r0)); if (P.length) attendC(P);
+    return `<div class="ncl"><span>${L.length > 1 ? `${L.length} cartes montent` : 'Une carte monte'}</span>${L.slice(0, 3).map(c => `<span class="${K.palC(c.r) > K.palC(c.r0) ? 'cp' : ''}">${K.palC(c.r) ? ins(K.palC(c.r)) : ''}${C[c.id].n} <b>${c.r}</b></span>`).join('')}${L.length > 3 ? `<span>et ${L.length - 3} de plus</span>` : ''}</div>`;
+  }
+  async function attendC(P) { // après la montée du capitaine et sa propre fête
+    const z = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 60 && !$('.ncl'); i++) await z(120); await z(2600); while ($('.sacre')) await z(300); if ($('.ncl')) sacreC(P);
+  }
+  function sacreC(P) { // la carte tourne sur elle-même et revient dans son nouveau cadre ; trois cartes au plus à la fois
+    $('.sacre')?.remove(); const L = P.slice(0, 3), t = Math.max(...L.map(c => K.palC(c.r))), u = L.length === 1, d = document.createElement('div'); d.className = `sacre scc n${L.length} t${t}`; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Nouveau cadre de carte');
+    d.innerHTML = `<i class="srs" aria-hidden="true"></i><div class="sct">${L.map(c => `<div class="scx"><div class="sci"><div class="sca">${card(c.id, { pc: K.palC(c.r0) })}</div><div class="dos"></div></div></div>`).join('')}</div><h2>${u ? K.CADC[t] : 'Nouveaux cadres'}</h2><p>${u ? `${C[L[0].id].n} atteint le niveau <b>${L[0].r}</b>${L[0].r >= K.CMAX ? ', le dernier, et porte le plus beau des cadres.' : ' et gagne un nouveau cadre.'}` : `${L.map(c => `${C[c.id].n} <b>${c.r}</b>`).join(', ')}${P.length > 3 ? ` et ${P.length - 3} de plus` : ''}.`}</p><div class="btns"><button class="btn pri">Continuer</button></div>`;
+    document.body.append(d); const f = () => { d.classList.add('fini'); setTimeout(() => d.remove(), calm ? 0 : 260); }, B = d.querySelector('.pri'); B.onclick = () => { sfx.click(); f(); }; d.onkeydown = e => { if (e.key === 'Escape') f(); }; B.focus({ preventScroll: true });
+    const X = [...d.querySelectorAll('.scx')], pose = i => { X[i].querySelector('.sca').innerHTML = card(L[i].id, { pc: K.palC(L[i].r) }); }; if (calm) { L.forEach((_, i) => pose(i)); d.classList.add('la'); return d; } sfx.dive?.();
+    X.forEach((x, i) => { const T = 1500 + t * 200, w = 250 + i * 260, s = x.querySelector('.sci'); s.animate([{ transform: 'translateY(40px) scale(.7) rotateY(-20deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: w - 250, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' });
+      const a = s.animate([{ transform: 'rotateY(0) scale(1)', easing: 'cubic-bezier(.6,0,.9,.6)' }, { transform: 'rotateY(180deg) scale(.86) rotateX(8deg)', offset: .38, easing: 'linear' }, { transform: 'rotateY(900deg) scale(.86) rotateX(8deg)', offset: .8, easing: 'cubic-bezier(.1,.6,.3,1)' }, { transform: 'rotateY(1080deg) scale(1)' }], { duration: T, delay: w + 350 });
+      setTimeout(() => d.isConnected && pose(i), w + 350 + T * .38); // le dos est devant : le cadre change sans se voir
+      a.finished.then(() => { if (!d.isConnected) return; const p = K.palC(L[i].r), c = ctr(x), k = [0, ['#ffe0a0', '#fff', '#c98a3a'], ['#fff', '#dfe9f2', '#ff8a7a'], ['#ffe9a8', '#fff', '#6fb4ff', '#ffcf5a']][p]; $('#fx').classList.add('devant'); fx.burst(c.x, c.y, k, 26 + p * 14, 6 + p * 2); fx.rays(c.x, c.y, k[0], 200 + p * 70, 50 + p * 16); s.animate([{ transform: 'scale(1.16)' }, { transform: 'scale(.97)', offset: .6 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' }); x.classList.add('neuf'); p > 2 ? sfx.awake() : sfx.relic(); if (i === X.length - 1) { d.classList.add('la'); setTimeout(() => $('#fx').classList.remove('devant'), 1700); } }).catch(() => {}); });
+    return d;
+  }
+  return { ficheC, lignesC, sacreC, med, tourne, ligne, monte, sacre, fiche, ficheW, part, NOMS };
 })();
 
 ;
@@ -3731,6 +3760,7 @@ const CarnetUI = (() => {
   const { $, $$, store, box, show, on, card, art, sfx, fx, ctr, col, keepCol, home, calm, opt } = UI, K = Carnet, HS = K.HS, V = Arch.V;
   const sv = store.get('carnet'); if (sv?.sel && !sv.cv && sv.sel.cad === 'laiton') sv.sel.cad = 'niv'; // le cadre d'origine laisse la place au cadre de niveau, une seule fois
   let e = Object.assign(K.neuf(), sv, { cv: 1 }), ong = 'q', fam = 'Duels', dernier = null, vuH = null, qui = store.get('pick')?.h || 'recif';
+  UI.ptsC = id => (reel ?? e).nc?.[id] || 0;
   const garde = () => store.set('carnet', e), plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`, pct = (a, b) => Math.min(100, a / b * 100), NAC = '<i class="nac" aria-hidden="true"></i>', nom = h => HEROES[h]?.n || '';
   const x = () => ({ e, ct: e.ct, col, ph: store.get('phare') || {}, df: store.get('defis') || {}, st: store.get('stats') || {}, oe: store.get('oeufs') || [] }), dus = () => K.dus(x()), total = d => d.q + d.r + d.e + d.m;
   const jauge = (a, b, de = a) => `<div class="jauge" style="--a:${pct(de, b)}%;--b:${pct(a, b)}%"><i></i><span>${a}/${b}</span></div>`;
@@ -3753,7 +3783,7 @@ const CarnetUI = (() => {
   }
   function bilan() { // ce que la partie a fait avancer, ajouté au bilan de tous les modes
     const b = dernier; dernier = null; if (!b || !b.xp) return ''; const Q = b.q.sort((a, c) => (c.ok || 0) - (a.ok || 0) || c.p / c.b - a.p / a.b).slice(0, 3);
-    return `<div class="cbb">${b.m ? Niveaux.ligne(b.m) : ''}${Q.map(q => `<div class="${q.ok ? 'ok' : ''}"><span>${q.g ? '<b>Quête de la semaine</b> ' : ''}${q.t}</span><div class="pbar" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.p, q.b)}%"><i></i></div><em>${q.ok ? 'Accomplie' : `${q.p}/${q.b}`}</em></div>`).join('')}<small>+${b.xp} milles sur la Route du large${b.m && K.duN(e.m[b.m.h]).length ? '. <b>Récompense de niveau à prendre dans le Carnet</b>' : ''}</small></div>`;
+    return `<div class="cbb">${b.m ? Niveaux.ligne(b.m) : ''}${Q.map(q => `<div class="${q.ok ? 'ok' : ''}"><span>${q.g ? '<b>Quête de la semaine</b> ' : ''}${q.t}</span><div class="pbar" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.p, q.b)}%"><i></i></div><em>${q.ok ? 'Accomplie' : `${q.p}/${q.b}`}</em></div>`).join('')}${Niveaux.lignesC(b.c)}<small>+${b.xp} milles sur la Route du large${b.m && K.duN(e.m[b.m.h]).length ? '. <b>Récompense de niveau à prendre dans le Carnet</b>' : ''}</small></div>`;
   }
   const fait = k => { K.plus(e, k); garde(); setTimeout(veille, 1200); };
 
@@ -5284,7 +5314,7 @@ const Archipel = (() => {
       <div class="ser" aria-label="Séries">${SER.map((s, i) => { const a = Arch.done(col, i), t = Arch.SERIES[i].length, d = Arch.due(col, i).length; return `<button data-i="${i}" class="f-${FK[i] || 'n'} ${f.s === i ? 'on' : ''} ${d ? 'due' : ''}"><b>${s}</b><span class="pbar" style="--b:${pct(a, t)}%"><i></i>${Arch.TIERS.map((x, j) => `<em class="${col.ser?.[i + '.' + j] ? 'ok' : ''}" style="left:${x[0] * 100}%"></em>`).join('')}</span><small>${d ? 'Récompense à prendre' : `${a}/${t}`}</small></button>`; }).join('')}</div>
       ${`<div class="btns"><button class="btn sm ${qr ? 'pri' : ''}" id="qu">Légendaires à gagner${qr ? ' : à prendre' : ''}</button>${sp.n || Tuto.enVisite ? `<button class="btn sm" id="rd" ${sp.n ? '' : 'disabled'}>${sp.n ? `Recycler ${plur(sp.n, 'double')} (+${sp.v})` : 'Aucun double'}</button>` : ''}</div>`}
       ${filters(f, `<div class="seg" id="ow">${[['', `Toutes ${n}/${Arch.ALL.length}`], ['oui', 'Obtenues'], ['non', 'Manquantes'], ['nac', `Nacrées ${Object.keys(col.ir || {}).length}`], ['neuf', `Nouvelles${col.neuf.length ? ' ' + col.neuf.length : ''}`], ['dbl', 'En double']].map(([k, l]) => `<button data-v="${k}" class="${f.o === k ? 'on' : ''}">${l}</button>`).join('')}</div>`, f.o)}
-      <div class="cards">${L.slice(f.p * UI.PAGE, f.p * UI.PAGE + UI.PAGE).map(d => { const h = Arch.has(col, d); return `<div class="slot ${h ? '' : 'lock'} ${!h && Arch.canMake(col, d) ? 'mk' : ''}" role="button" tabindex="0" data-i="${d.id}" aria-label="${d.n}${h ? '' : ', manquante'}">${card(d.id)}${h > 1 ? `<span class="qt">×${h}</span>` : ''}${col.neuf.includes(d.id) ? '<span class="nw">Nouvelle</span>' : ''}</div>`; }).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(f.p, P)}</div>`, 'shade'); if (stay) $('#screen').scrollTop = y;
+      <div class="cards">${L.slice(f.p * UI.PAGE, f.p * UI.PAGE + UI.PAGE).map(d => { const h = Arch.has(col, d); return `<div class="slot ${h ? '' : 'lock'} ${!h && Arch.canMake(col, d) ? 'mk' : ''}" role="button" tabindex="0" data-i="${d.id}" aria-label="${d.n}${h ? '' : ', manquante'}">${card(d.id)}${h > 1 ? `<span class="qt">×${h}</span>` : ''}${UI.nvC(d.id) > 1 ? `<span class="ncv" aria-label="Niveau ${UI.nvC(d.id)}">${UI.nvC(d.id)}</span>` : ''}${col.neuf.includes(d.id) ? '<span class="nw">Nouvelle</span>' : ''}</div>`; }).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(f.p, P)}</div>`, 'shade'); if (stay) $('#screen').scrollTop = y;
     on('bk', () => { f.o === 'neuf' && (f.o = ''); home(); }); $('#cs').onclick = () => col.cas || col.or ? open() : banner('Aucun casier', 0, 500); if (col.cas || col.or) on('op', open); on('qu', feats);
     if ($('#rd')) $('#rd').onclick = () => { sfx.click(); box('Recycler les doubles', `<p>${plur(sp.n, 'carte')} en trop ${sp.n > 1 ? 'deviennent' : 'devient'} ${sp.v} grains de nacre. Vous gardez tous les exemplaires jouables.</p>`, [['Recycler', () => { Arch.sellSpares(col); keepCol(); sfx.coin(); const t = ctr($('.nacre')), b = ctr($('#rd')); if (!calm) for (let i = 0; i < 22; i++) FX2.coin(b.x + rn(-60, 60), b.y, (t.x - b.x) / 60 + rn(-1, 1), rn(-12, -7), i); collection(); tick(sp.v); }, 'pri'], ['Annuler', null]]); };
     $$('.ser button').forEach(b => { b.onclick = () => { const i = +b.dataset.i; sfx.click(); if (Arch.due(col, i).length) return prize(i, b); f.s = f.s === i ? '' : i; f.p = 0; collection(); }; }); $$('#ow button').forEach(b => { b.onclick = () => { sfx.click(); f.o = b.dataset.v; f.p = 0; collection(); }; }); filterWire(f, collection);
@@ -5302,7 +5332,7 @@ const Archipel = (() => {
   const inDecks = id => Decks.sert(id);
   function detail(id, sure) {
     const d = C[id], h = Arch.has(col, d), i = col.neuf.indexOf(id); if (i >= 0) { col.neuf.splice(i, 1); keepCol(); $(`.slot[data-i="${id}"] .nw`)?.remove(); } sfx.card(); const li = Arch.L[id], x = d.set === 'x', full = h >= Arch.max(d), used = inDecks(id) >= h && h > 0;
-    const m = box('', `<div class="fiche ${h ? '' : 'lock'}"><div class="gr" id="fc">${card(id)}</div><div><p class="rr r-${d.rar}"><i class="gem"></i>${RAR[d.rar]}${d.fam ? ', ' + FAMS[d.fam] : d.sp_ ? ', sort' : ''}</p>${li ? `<p class="cit">« ${li} »</p>` : ''}<p>${HOW(d)}</p><p>${h ? (d.set === 'b' ? '' : `Vous en avez <b>${h}</b>${full ? '' : `, il en faut ${Arch.max(d)} pour le maximum`}.`) : 'Il vous manque cette carte.'}</p>${x ? `<p class="nacre">${NAC}<span>${col.nac}</span></p>` : ''}${sure ? `<p><b>${sure === 'v' ? `Recycler un exemplaire contre ${Arch.SALE[d.rar]} grains de nacre ?${h <= Arch.max(d) ? ' Ce n’est pas un double.' : ''}` : `Créer cette carte pour ${Arch.COST[d.rar]} grains de nacre ?`}</b></p>` : x && used ? '<p>Un de vos decks l’utilise : retirez-la du deck pour la recycler.</p>' : ''}</div></div>`,
+    const m = box('', `<div class="fiche ${h ? '' : 'lock'}"><div class="gr" id="fc">${card(id)}</div><div><p class="rr r-${d.rar}"><i class="gem"></i>${RAR[d.rar]}${d.fam ? ', ' + FAMS[d.fam] : d.sp_ ? ', sort' : ''}</p>${li ? `<p class="cit">« ${li} »</p>` : ''}<p>${HOW(d)}</p><p>${h ? (d.set === 'b' ? '' : `Vous en avez <b>${h}</b>${full ? '' : `, il en faut ${Arch.max(d)} pour le maximum`}.`) : 'Il vous manque cette carte.'}</p>${sure ? '' : Niveaux.ficheC(id)}${x ? `<p class="nacre">${NAC}<span>${col.nac}</span></p>` : ''}${sure ? `<p><b>${sure === 'v' ? `Recycler un exemplaire contre ${Arch.SALE[d.rar]} grains de nacre ?${h <= Arch.max(d) ? ' Ce n’est pas un double.' : ''}` : `Créer cette carte pour ${Arch.COST[d.rar]} grains de nacre ?`}</b></p>` : x && used ? '<p>Un de vos decks l’utilise : retirez-la du deck pour la recycler.</p>' : ''}</div></div>`,
       sure ? [['Confirmer', () => sure === 'v' ? recycle(d) : create(d), 'pri'], ['Annuler', () => detail(id)]] : [...(x && !full ? [[`Créer (${Arch.COST[d.rar]})`, () => detail(id, 'c'), 'pri', !Arch.canMake(col, d)]] : []), ...(x && h ? [[`Recycler (+${Arch.SALE[d.rar]})`, () => detail(id, 'v'), '', used]] : []), ['Fermer', null]]);
     m.querySelectorAll('.btns .btn').forEach(b => { if (b.textContent.startsWith('Créer (') && !Arch.canMake(col, d) || b.textContent.startsWith('Recycler (') && used) b.disabled = true; });
   }
