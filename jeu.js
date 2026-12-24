@@ -202,7 +202,7 @@ const RELICS = {
   dent: ['Dent de mosasaure', 'Vos créatures à 5 perles ou plus ont +2/+2.', 'r_dent', 1], carillon: ['Carillon des noyés', 'Pendant votre tour, chaque Épave donne +5 Écho.', 'r_carillon', 1],
   loupe: ['Loupe de naufrageur', 'Une carte de plus au choix après chaque combat.', 'r_loupe', 1], bourse: ['Bourse percée', 'Les combats rapportent moitié plus de coquillages.', 'r_bourse', 1],
   secours: ['Bouteille de secours', 'Une seule fois : au lieu de perdre, revenez à 8 PV.', 'r_secours', 1], fil: ['Fil d’Ariane', 'Après chaque combat gagné, soignez 3 PV.', 'r_fil', 1],
-  prisme: ['Prisme étranger', 'Votre quatrième carte du tour double le Élan.', 'r_prisme', 1],
+  prisme: ['Prisme étranger', 'Votre quatrième carte du tour double l’Élan.', 'r_prisme', 1],
 };
 
 /* ---------- cartes ----------
@@ -920,7 +920,7 @@ function parse(spec, spell, d) {
   delete d.tset; const T = []; let v = 0, prev = '';
   for (const o of out) { if (o.pw) { T.push(`${B('Puissance')} +1.`); v += 1.5; continue; }
     let h = spell ? '' : TR[o.tr] ? B(TR[o.tr]) : TT[o.tr] || (o.tr === 'hu' ? B('Fureur') : `Quand vous jouez ${o.fam === '*' ? 'une autre créature' : `une autre créature ${B(G_.FAMS[o.fam])}`}`); const c = o.c ? o.c[0] === '&' ? `avec une autre créature ${B(G_.FAMS[o.c[1]])}` : B(COND[o.c][0]) : '', t = o.at[1](o.args, o.kw, spell);
-    if (c && o.tr === 'i' && !spell && o.c[0] !== '&') h = ''; const lab = h + '/' + c; if (lab === prev && T.length) T[T.length - 1] += ` ${cap1(t)}.`; else T.push([h, h ? c : cap1(c), h || c ? t : cap1(t)].filter(Boolean).join(' : ') + '.'); prev = lab;
+    if (c && o.tr === 'i' && !spell && o.c[0] !== '&') h = ''; const lab = h + '/' + c; if (lab === prev && T.length) T[T.length - 1] += ` ${cap1(t)}.`; else if (h && c && T.length && prev.startsWith(h + '/')) T.push(`${c} : ${t}.`); /* même moment, condition en plus : on ne répète pas l'en-tête */ else T.push([h, h ? c : cap1(c), h || c ? t : cap1(t)].filter(Boolean).join(' : ') + '.'); prev = lab;
     if (!spell && o.tr !== 'i') v += o.at[3] * (o.tr === 'd' ? .8 : 1.3) * (o.c ? .6 : 1); }
   d.x = T.join(' ').replace(/ de un /g, ' d’un '); if (v) d.v = Math.round(v * 10) / 10;
   const by = {}; for (const o of out) if (!o.pw) (by[o.tr] ??= []).push(o);
@@ -2044,7 +2044,7 @@ const Son = (() => {
     generalherisson: tambour .8 1 0, tambour .8 1 .2, tambour .9 1 .4, lame .7 1 .6, grele .6 1.35 .8
     plumedecendrelune: ailes .8 1.3 0, soupir .6 1.1 .3, feu .7 .8 .7
     minuitmoinsune: tictac .9 1.25 0, cloche .6 .7 .9, cloche .6 .7 1.35
-    coquillevidereinemuette: soupir .9 .65 0, mort .7 .7 .8, gong_2 .4 .6 .9
+    coquillevidereinemuette: soupir .9 .65 0, mort .7 .7 .8, gong .4 .6 .9
     leviathanlenfantendormi: coeur .8 .7 0, baleine .8 .6 .3, gouffre .9 .55 .7
     orianejeuneallumeusedephares: allume .7 1 0, lampe .5 1 .6, harpe@60,67,72,76 .5 .1 .7, cloche .4 1 .9
     matdecocagne: grelots .5 1.1 0, boing .7 1.2 .3, pieces .7 1 .7, marimba@67,71,74,79 .5 .1 .8
@@ -2067,6 +2067,7 @@ const Son = (() => {
     unit: d => { const r = 1.25 - Math.min(9, d.c) * .06; smp('pose', .8, r); (UNIT[d.f] || UNIT.n)(r); if (d.k & 1) smp('grelots', .35, 1, .08, .4); }, spell: f => (CAST[f] || CAST.n)(),
     hit: n => { const r = Math.max(.75, 1.15 - n * .04); const d = AC && AC.currentTime - choque < .3 ? .5 : 1; smp('coup', .8 * d, r); smp('tambour', Math.min(.8, .35 + n * .05) * d, r); if (n >= 4) smp('coupfort', Math.min(1, .5 + n * .06), 1, 0, .2); },
     die: (L = []) => { L.slice(0, 3).forEach((d, i) => { const c = Math.min(9, d.c || 1), v = .85 - .2 * i, t = i * .09; if (!smp('m_' + d.fam, v, 1.2 - c * .05, t, .08)) smp('mort', v, 1, t); if (c >= 6) smp('m_gros', .75, 1.25 - c * .05, t + .14, .2); }); if (!L.length) smp('mort', .8); }, heal: () => arp('harpe', [60, 64, 67, 72], .5, .07), buff: () => { smp('etoffe', .6); arp('harpe', [64, 71], .4, .07, .03); }, shield: () => { smp('armure', .6); smp('metal', .45, .9, .03, .2); },
+    tait: () => { smp('etoffe', .7, .8); smp('souffle', .45, .7, .04); }, // une créature réduite au silence : un bruit étouffé, pas celui du gel
     ice: () => { smp('glace', .7); arp('glock', [89, 94, 99], .16, .05); }, turn: () => { smp('cloche_bord', .32, 1, 0, .2); smp('cloche_bord', .26, 1, .22, .2); }, tide: () => { smp('mareem', .45); smp('galets', .3, .9, .1, .2); },
     awake: () => { smp('cloche', .5, 1.2, 0, .4); arp('harpe', [60, 64, 67, 72, 76], .55, .09); smp('grelots', .3, 1, .3, .4); },
     win: () => { baisse(.3, 2.6); smp('cloche', .5, 1, 0, .3); arp('harpe', [55, 59, 62, 67, 71, 74], .6, .12); arp('marimba', [67, 71, 74, 79, 83, 86], .45, .12); arp('glock', [79, 83, 86], .22, .02, .78, .5); smp('grosse_caisse', .5, 1, .78); },
@@ -2822,7 +2823,8 @@ if (typeof module !== 'undefined') module.exports = Carnet;
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const store = { bac: null, get(k, d) { if (store.bac && k in store.bac) return structuredClone(store.bac[k]) ?? d; try { return JSON.parse(localStorage.getItem('estran.' + k)) ?? d; } catch { return d; } }, set(k, v) { if (store.bac && k !== 'opt') { store.bac[k] = structuredClone(v ?? null); return; } try { localStorage.setItem('estran.' + k, JSON.stringify(v)); } catch {} } };
+// une sauvegarde abîmée (code de transfert tronqué, navigateur interrompu) est ignorée au lieu de bloquer un écran
+const store = { sain(k, v) { const o = v && typeof v === 'object' && !Array.isArray(v), L = Array.isArray(v); return k === 'duel' ? o && Array.isArray(v.G?.P) && v.G.P.length === 2 && typeof v.ctx?.mode === 'string' : k === 'run' ? o && !!HEROES[v.h] && Array.isArray(v.deck) : k === 'pick' ? o && !!HEROES[v.h] : k.startsWith('deck.') ? L && v.every(i => typeof i === 'string') : k === 'oeufs' || k === 'conseils' ? L : /^(coll|stats|decks|phare|opt|carnet|defis|dive|diveS)$/.test(k) ? o : true; }, bac: null, get(k, d) { if (store.bac && k in store.bac) return structuredClone(store.bac[k]) ?? d; try { const v = JSON.parse(localStorage.getItem('estran.' + k)); return v != null && store.sain(k, v) ? v : d; } catch { return d; } }, set(k, v) { if (store.bac && k !== 'opt') { store.bac[k] = structuredClone(v ?? null); return; } try { localStorage.setItem('estran.' + k, JSON.stringify(v)); } catch {} } };
 const opt = store.get('opt', { snd: 1, mus: 1, fast: 0 });
 let file = []; // coups déjà joués dont l'animation attend son tour
 const sleep = ms => new Promise(r => setTimeout(r, (opt.fast ? ms * .5 : ms) * (file.length ? .55 : 1)));
@@ -3232,7 +3234,7 @@ async function playEv(L) {
       case 'armor': { sfx.shield(); const c = ctr($('#h' + e.p)); ring(c.x, c.y, '#cfe0e4'); render(e.v); await sleep(150); break; }
       case 'shield': { sfx.shield(); const c = ctr(at); ring(c.x, c.y, '#bff6ff'); burst(c.x, c.y, ['#bff6ff', '#fff'], 16, 6); render(e.v); await sleep(150); break; }
       case 'freeze': { sfx.ice(); const c = ctr(at); ring(c.x, c.y, '#dff8ff'); Fin.givre(at); render(e.v); await sleep(120); break; }
-      case 'silence': { sfx.ice(); const c = ctr(at); ring(c.x, c.y, '#fff'); render(e.v); await sleep(250); break; }
+      case 'silence': { sfx.tait(); const c = ctr(at); ring(c.x, c.y, '#fff'); render(e.v); await sleep(250); break; }
       case 'bounce': case 'die': { if (e.t === 'die') sfx.die(e.us.map(u => C[find(V, u)?.id]).filter(Boolean)); else sfx.card(); const els = e.us.map(E).filter(Boolean); els.forEach(x => { const c = ctr(x); if (e.t === 'die') { smoke(c.x, c.y, '#4a3b30', 9, 40, .6, .6); burst(c.x, c.y, ['#ff9a4a', '#ffd48a'], 16, 6); land(c.x, c.y + 34, .8); if (deep()) bubbles(c.x, c.y, 22, 30); } if (e.t === 'die') { shatter(x); x.style.visibility = 'hidden'; } else { swirl(c.x, c.y, ['#fff', '#7fe0e0'], 60, 20); x.animate([{ transform: 'none' }, { transform: 'translateY(-90px) scale(.2) rotate(200deg)', opacity: 0 }], { duration: 270, fill: 'forwards' }); } }); await sleep(260); render(e.v); break; }
       case 'wreck': await sleep(110); break;
       case 'tide': sfx.tide(); surge(e.tide); render(e.v); await banner(e.tide ? 'Marée haute' : 'Marée basse', 0, 900); break;
@@ -3244,7 +3246,7 @@ async function playEv(L) {
       case 'phase': render(e.v); if (HEROES[e.v.P[e.p].hero].arch) await Archipel.phase(e.p); else await Plongee.phase(e.p); break;
       case 'secours': { render(e.v); sfx.awake(); sfx.bub(); const c = ctr($('#h' + e.p)); rays(c.x, c.y, '#8fe8ff', 300, 70); await banner('Bouteille de secours !', '#14535a', 900); break; }
       case 'swap': sfx.card(); render(e.v); await sleep(150); break;
-      case 'fatigue': await banner(`Pioche vide : ${e.n}`, '#5b1a1a', 600); break;
+      case 'fatigue': sfx.joue('tambour', .6, .6, 0, .3); await banner(`Pioche vide : ${e.n}`, '#5b1a1a', 600); break;
       case 'full': if (e.p === 0) await banner('Main pleine', '#48666c', 500); break;
       case 'win': { render(e.v); Son.hush(1); setTimeout(() => Son.hush(0), 2600); const KO = e.w < 2 ? [1 - e.w] : [0, 1], g = G; KO.forEach(p => vie(p, 'perd')); if (e.w < 2) { vie(e.w, 'gagne'); $$('.say').forEach(x => x.remove()); spoke = 0; if (!Fin.chauffe()) { talk(1 - e.w, 'lose'); await sleep(620); } }
         await Fin.coule(KO, e.w < 2 ? V.P[e.w].hero === 'reflet' ? V.P[1 - e.w].hero : V.P[e.w].hero : '', { vite: opt.fast, mots: e.w < 2 ? Arch.V[V.P[1 - e.w].hero]?.lose || '' : '' }); if (G !== g) return; $$('.say').forEach(x => x.remove()); if (e.w < 2) { spoke = 0; talk(e.w, 'win'); await sleep(900); } break; }
@@ -3407,6 +3409,9 @@ addEventListener('keydown', ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey ||
 
 /* ---------- fenêtres ---------- */
 const insec = h => h.replace(/ ([?!»]|:(?=[ <]|$))/g, '\u00a0$1').replace(/« /g, '«\u00a0'); // la ponctuation double ne part jamais seule à la ligne
+// tant qu'une fenêtre est ouverte, le clavier et les lecteurs d'écran n'atteignent plus ce qui est derrière
+{ const m = $('#modal'), maj = () => { for (const e of [$('#screen'), $('#game')]) if (e) e.inert = !m.hidden; }; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); new MutationObserver(maj).observe(m, { attributes: true, attributeFilter: ['hidden'] }); maj();
+  for (const e of [m, $('#screen')]) e.addEventListener('scroll', () => { if (e.scrollLeft) e.scrollLeft = 0; }, { passive: true }); } // un décor qui dépasse à droite ne doit jamais laisser la page partir de côté
 function box(t, html, btns = [['Fermer', null]]) { Cadre.ferme(); const m = $('#modal'); m.hidden = false; m.scrollTop = 0; m.innerHTML = `<div class="box"><h2>${insec(t)}</h2>${insec(html)}<div class="btns" style="width:100%"></div></div>`; btns.forEach(([l, f, c]) => { const b = document.createElement('button'); b.className = 'btn ' + (c || ''); b.textContent = l; b.onclick = () => { sfx.click(); m.hidden = true; f?.(); }; m.querySelector('.btns').append(b); }); return m; }
 function heroBox(p) { const q = V.P[p], h = HEROES[q.hero]; if (h.foe) return box(h.n, `<p>${h.ti}</p>${h.bio ? `<p class="bio">${h.bio}</p>` : ''}${h.rule ? `<p><b>${h.rule[0]}</b> : ${h.rule[1]}</p>` : ''}<p><b>${h.p1[0]}</b> (${pcost(V, p)} perles) : ${h.p1[1]}</p>${q.rel.length ? relHTML(q.rel) : ''}`); box(h.n, `<p>${h.ti}</p>${DefisUI.nomRegle(ctx.setup)}<p><b>${h.p1[0]}</b> (${pcost(V, p)} perles) : ${h.p1[1]}</p><p><b>Éveil</b>, ${h.qt[0].toLowerCase() + h.qt.slice(1)} (${q.up ? 'accompli' : q.q + '/' + h.goal}) : le pouvoir devient <b>${h.p2[0]}</b>. ${h.p2[1]}</p>${relHTML(q.rel)}<p class="bio">${Arch.V[q.hero]?.bio || ''}</p>${p ? '' : EMO()}`); emoWire(); }
 const EMO = () => `<div class="emo">${[['salut', 'Saluer'], ['bravo', 'Féliciter'], ['oups', 'S’excuser'], ['prov', 'Provoquer']].map(([k, l]) => `<button data-e="${k}">${l}</button>`).join('')}</div>`;
@@ -3438,7 +3443,7 @@ function params(back) { // réglages ; back : la pause d'une partie, où seuls l
   const m = box(enJeu ? 'Réglages' : 'Paramètres', `<div class="rgl"><section><h3>Son</h3>${reglettes()}</section>${S.map(([t, L], i) => `<section><h3>${t}</h3>${L.map(([l, , v, c], j) => `<button class="rgr ${c || ''}" data-i="${i}.${j}" ${typeof v === 'boolean' ? `role="switch" aria-checked="${v}"` : ''}><span>${l}</span>${typeof v === 'boolean' ? '<i class="itr"></i>' : `<em>${v}</em>`}</button>`).join('')}</section>`).join('')}${!enJeu && window.Chargement?.garde ? `<p class="garde" role="status">${Chargement.garde}</p>` : ''}</div>`, [['Terminé', back || null, 'pri']]);
   m.querySelectorAll('.rgr').forEach(b => { const [i, j] = b.dataset.i.split('.'); b.onclick = () => { sfx.click(); S[i][1][j][1](b); }; }); glisse(m); m.firstChild.classList.add('param'); m.scrollTop = y;
 }
-const razBox = () => box('Réinitialiser le jeu ?', '<p>Tout repart du tout début : votre collection, vos decks, vos casiers, vos victoires et vos parties en cours seront effacés de cet appareil.</p><p>Seuls le volume et les vibrations sont gardés.</p>', [['Garder ma partie', params, 'pri'], ['Continuer', () => box('Tout effacer ?', '<p><b>C’est définitif.</b> Une progression effacée ne peut pas être récupérée.</p>', [['Tout effacer', raz, 'rz'], ['Annuler', params, 'pri']])]]);
+const razBox = () => box('Réinitialiser le jeu ?', '<p>Tout repart du tout début : votre collection, vos decks, vos casiers, vos victoires et vos parties en cours seront effacés de cet appareil.</p><p>Seuls vos réglages de son, de vibrations et d’affichage sont gardés.</p>', [['Garder ma partie', params, 'pri'], ['Continuer', () => box('Tout effacer ?', '<p><b>C’est définitif.</b> Une progression effacée ne peut pas être récupérée.</p>', [['Tout effacer', raz, 'rz'], ['Annuler', params, 'pri']])]]);
 function raz() {
   G = null; const garde = Object.fromEntries(['vm', 'vs', 'va', 'vib', 'sil', 'snd', 'mus', 'calme', 'img', 'anim'].filter(k => opt[k] != null).map(k => [k, opt[k]]));
   try { Object.keys(localStorage).filter(k => k.startsWith('estran.')).forEach(k => localStorage.removeItem(k)); } catch {} store.set('opt', garde); location.reload();
@@ -5482,7 +5487,7 @@ const Archipel = (() => {
     m.querySelectorAll('.btns .btn').forEach(b => { if (b.textContent.startsWith('Créer (') && !Arch.canMake(col, d) || b.textContent.startsWith('Recycler (') && used) b.disabled = true; });
   }
   async function create(d) { if (!Arch.make(col, d)) return; keepCol(); const m = $('#modal'); m.hidden = false; m.innerHTML = `<div class="forge"><div class="gr" id="fc" style="opacity:0">${card(d.id)}</div></div>`; $('#fx').classList.add('devant'); const c = ctr($('#fc')); if (!calm) await FX2.weave(c, d.rar); const e = $('#fc'); if (e) { e.style.opacity = 1; if (!calm) e.animate([{ transform: 'scale(.3) rotate(-14deg)', filter: 'brightness(5)' }, { transform: 'scale(1.12)', filter: 'brightness(1.5)', offset: .6 }, { transform: 'none', filter: 'none' }], 620); FX2.reveal(c, d.rar); } await wait(1300); $('#fx').classList.remove('devant'); collection(); detail(d.id); }
-  async function recycle(d) { if (!Arch.has(col, d)) return collection(); const m = $('#modal'); m.hidden = false; m.innerHTML = `<div class="forge"><div class="gr" id="fc">${card(d.id)}</div><b class="nacre">${NAC}<span>${col.nac}</span></b></div>`; $('#fx').classList.add('devant'); if (!Arch.sell(col, d)) return; keepCol(); const e = $('#fc'); if (!calm) { e.animate([{ filter: 'none', opacity: 1 }, { filter: 'brightness(3) saturate(0)', opacity: 1, offset: .35 }, { filter: 'brightness(4) blur(6px)', opacity: 0 }], { duration: 760, fill: 'forwards' }); await FX2.grind(e, ctr(m.querySelector('.nacre'))); } m.querySelector('.nacre span').textContent = col.nac; sfx.coin(); await wait(700); $('#fx').classList.remove('devant'); m.hidden = true; collection(); }
+  async function recycle(d) { const avant = col.nac; if (!Arch.has(col, d) || !Arch.sell(col, d)) return collection(); keepCol(); const m = $('#modal'); m.hidden = false; m.innerHTML = `<div class="forge"><div class="gr" id="fc">${card(d.id)}</div><b class="nacre">${NAC}<span>${avant}</span></b></div>`; $('#fx').classList.add('devant'); const e = $('#fc'); if (!calm) { e.animate([{ filter: 'none', opacity: 1 }, { filter: 'brightness(3) saturate(0)', opacity: 1, offset: .35 }, { filter: 'brightness(4) blur(6px)', opacity: 0 }], { duration: 760, fill: 'forwards' }); await FX2.grind(e, ctr(m.querySelector('.nacre'))); } { const n = m.querySelector('.forge .nacre span'); if (n) n.textContent = col.nac; } sfx.coin(); await wait(700); $('#fx').classList.remove('devant'); if (!m.querySelector('.forge')) return; /* une autre fenêtre a pris la place entre-temps */ m.hidden = true; collection(); }
 
   /* ---------- ouverture d'un casier ---------- */
   function pity(or) { // la chance exacte de légendaire, avant d'ouvrir
