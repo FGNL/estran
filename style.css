@@ -1202,3 +1202,18 @@ html,body,#screen,#modal{touch-action:manipulation}
 @media(max-height:500px) and (orientation:landscape){.home h1{font-size:min(50px,14vh);width:auto;height:.85em;white-space:nowrap}.home h1 span{height:.85em}}
 
 /*hasard*/@media(max-width:480px){.qh{gap:8px}.qh h3{white-space:nowrap}.qh .pips{gap:2px}.qh .pips>i:not(.mcas){width:15px;height:15px}}
+/*parametres*/
+@media(orientation:portrait){html.icone #modal:has(.param){padding-top:calc(16px + var(--st) + var(--fl))}}
+.param .btns{margin-top:4px}@media(max-width:759px) and (min-height:501px){.param.box{max-width:440px}}
+@media(max-width:759px) and (min-height:501px){.param.box{gap:8px}.rgl{gap:5px}.rgl h3{margin:5px 0 0}.rgl>section:nth-child(3){grid-template-columns:1fr 1fr}.rgl>section:nth-child(3) h3{grid-column:1/-1}.rgl>section:nth-child(3) .rgr{font-size:16px;line-height:1.05;padding:0 13px;gap:6px}}
+@media(max-width:759px) and (min-height:501px) and (max-height:800px){.rgl>section:nth-child(2){grid-template-columns:1fr 1fr}.rgl>section:nth-child(2) h3{grid-column:1/-1}.rgl>section:nth-child(2) .rgr{font-size:16px;line-height:1.05;padding:0 12px;gap:6px}.rgl>section:nth-child(2) .itr{zoom:.8}}
+@media(max-width:759px) and (min-height:501px) and (max-height:620px){.param.box{gap:5px}.param.box h2{font-size:28px}.rgl{gap:3px}.rgl h3{margin:2px 0 0;font-size:18px}.rgl .rgr{min-height:44px;font-size:15px!important;padding:0 10px!important}.param .vol input{height:30px}.param .btns .btn{min-height:46px}}
+@media(max-height:500px){#modal:has(.param){padding-top:calc(8px + var(--st))}.param.box{max-width:none;gap:4px}.param.box h2{font-size:26px}.rgl{grid-template-columns:1.15fr 1fr 1fr;gap:4px 14px}.rgl>section{gap:4px}.rgl h3{margin:0;font-size:18px}.rgl .rgr{min-height:44px;font-size:15px;line-height:1.05;padding:0 11px;gap:6px}.rgl .itr{zoom:.8}.rgl .rgr em{font-size:15px}.param .vol input{height:40px}.param .vol{grid-template-columns:68px 1fr 24px;gap:8px;font-size:16px}}
+@media(max-width:759px) and (min-height:801px){.rgl>section:nth-child(2):not(:last-of-type):has(.rgr:nth-of-type(5)){grid-template-columns:1fr 1fr}.rgl>section:nth-child(2):not(:last-of-type):has(.rgr:nth-of-type(5)) h3{grid-column:1/-1}.rgl>section:nth-child(2):not(:last-of-type):has(.rgr:nth-of-type(5)) .rgr{font-size:16px;line-height:1.05;padding:0 12px;gap:6px}.rgl>section:nth-child(2):not(:last-of-type):has(.rgr:nth-of-type(5)) .itr{zoom:.8}}
+@media(max-width:350px) and (min-height:501px){.rgl>section .itr{zoom:.66!important}.rgl .rgr em{font-size:13px}.rgl>section .rgr{font-size:14.5px!important;padding:0 9px!important;gap:4px!important}}
+@media(min-width:760px) and (min-height:501px){.rgl>section:nth-child(3){grid-column:1/-1;grid-template-columns:1fr 1fr;gap:6px 26px}.rgl>section:nth-child(3) h3{grid-column:1/-1}}
+@media(max-width:759px) and (min-height:501px){.rgl>section:nth-child(2):not(:last-of-type):has(.rgr:nth-of-type(5)) .rgr{font-size:15px;padding:0 10px;gap:4px}.rgl>section:nth-child(2):not(:last-of-type):has(.rgr:nth-of-type(5)) em{font-size:13px}}
+@media(max-height:500px){.param.box:has(.rgr:nth-of-type(5)){gap:2px}.param.box:has(.rgr:nth-of-type(5)) h2{font-size:22px;line-height:1}.param.box:has(.rgr:nth-of-type(5)) .rgl>section{gap:2px}.param.box:has(.rgr:nth-of-type(5)) .btns{margin-top:2px}.param.box:has(.rgr:nth-of-type(5)) .btn{min-height:44px}}
+@media(max-height:500px){.rgl:not(:has(>section:nth-child(3))){grid-template-columns:1fr 1fr}}
+@media(max-width:759px) and (min-height:501px) and (max-height:800px){.rgl>section:nth-child(2) .rgr:nth-of-type(5){grid-column:1/-1}}
+/*fin parametres*/

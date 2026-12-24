@@ -1,5 +1,5 @@
 {
-"./": "7e553f77182c4ae9",
+"./": "c38b81fda94b860b",
 "art/anemone.jpg": "86d341014c2cb3f0",
 "art/angler.jpg": "d801fcba80ff870b",
 "art/antenna.jpg": "894cec51c9a8501a",
@@ -501,7 +501,7 @@
 "charge/bouton.webp": "5a7cc303069bd942",
 "charge/fond_l.webp": "852008bc114134d8",
 "charge/fond_p.webp": "c83bf4340e6f76f4",
-"charge/logo.webp": "eaccac4eb50e7738",
+"charge/logo.webp": "80f68b9b7465bc89",
 "charge/panneau.webp": "64dfea3babc2f7ff",
 "compteur.js": "87e7f6984ad97a13",
 "fin3.js": "30dc34acd949b96b",
@@ -535,5 +535,5 @@
 "site.js": "3ad2db4945a481cf",
 "sons-credits.json": "b8852c79ba0a1d01",
 "sons.js": "336cb60203372b9c",
-"style.css": "a4298ac4df63c811"
+"style.css": "906a9f6aa9263a94"
 }
