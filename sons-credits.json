@@ -346,16 +346,9 @@
  },
  {
   "cle": "flèches, élastique, légendaires",
-  "titre": "Skweaks, d’après Corsica_S (freesound.org/s/44664)",
+  "titre": "Skweaks, d’après tim.kahn (freesound.org/s/44664)",
   "auteur": "Écrivain",
   "id": "https://opengameart.org/content/skweaks",
-  "licence": "CC BY 3.0"
- },
- {
-  "cle": "flèches, élastique, légendaires",
-  "titre": "Bald eagle screams",
-  "auteur": "qubodup",
-  "id": "https://opengameart.org/content/bald-eagle-screams",
   "licence": "CC BY 3.0"
  },
  {
@@ -459,7 +452,7 @@
  {
   "cle": "coeur",
   "titre": "Heartbeat sounds",
-  "auteur": "estevinho",
+  "auteur": "bart",
   "id": "https://opengameart.org/content/heartbeat-sounds",
   "licence": "CC0"
  }

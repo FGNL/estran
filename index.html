@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Estran</title>
+<title>Moonstrand</title>
 <meta name="description" content="Jeu de cartes de duel sur une plage où la marée change les règles.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Estran">
-<meta name="estran-version" content="bb8ea76b9724">
+<meta name="apple-mobile-web-app-title" content="Moonstrand">
+<meta name="estran-version" content="0c71c4f24ae9">
 <meta name="theme-color" content="#0b1b1e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
@@ -23,7 +23,7 @@ body{margin:0;background:#0b1b1e}
 #charge{--W:min(96vw,470px,calc((100vh - 60px)*.72));--W:min(96vw,470px,calc((100dvh - 60px)*.72));position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:#0b1b1e url(charge/fond_p.webp) center/cover;color:#fff3dc;font:700 18px/1.25 "Alegreya Sans",system-ui,sans-serif;text-align:center;-webkit-user-select:none;user-select:none;transition:opacity .55s;touch-action:manipulation;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);box-sizing:border-box}
 #charge::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 75% at 50% 45%,#0000 30%,#050f128c),linear-gradient(#050f1220,#050f1258)}
 #charge.part{opacity:0;pointer-events:none}
-#charge .cl{position:relative;z-index:2;width:calc(var(--W)*.86);aspect-ratio:3.1;background:url(charge/logo.webp) center/contain no-repeat;margin-bottom:calc(var(--W)*-.115)}
+#charge .cl{position:relative;z-index:2;width:calc(var(--W)*.98);aspect-ratio:1400/225;background:url(charge/logo.webp) center/contain no-repeat;margin-bottom:calc(var(--W)*-.06)}
 #charge .cp{position:relative;width:var(--W);aspect-ratio:1150/1070;background:url(charge/panneau.webp) center/100% 100% no-repeat;transform-origin:50% -20%}
 #charge.la .cl{animation:cl .7s cubic-bezier(.2,1.2,.4,1) both}#charge.la .cp{animation:cp 1.5s cubic-bezier(.3,1,.5,1) both}#charge:not(.la) :is(.cl,.cp){opacity:0}
 @keyframes cl{from{opacity:0;transform:translateY(-30px)}}@keyframes cp{0%{opacity:0;transform:translateY(-16%) rotate(-2.4deg)}35%{opacity:1;transform:rotate(1.5deg)}62%{transform:rotate(-.8deg)}82%{transform:rotate(.35deg)}to{transform:none}}
@@ -45,7 +45,7 @@ body{margin:0;background:#0b1b1e}
 @media(prefers-reduced-motion:reduce){#charge *,#charge ::after{animation:none!important}}
 </style>
 </head><body>
-<div id="charge" role="dialog" aria-label="Chargement d’Estran"><canvas class="cf" hidden aria-hidden="true"></canvas><div class="cl" role="img" aria-label="Estran"></div><div class="cp"><div class="cj" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"><canvas aria-hidden="true"></canvas></div><i class="cb" aria-hidden="true"></i><p class="ct"></p><div class="cn"></div><button class="cg" aria-label="Jouer" hidden></button></div><button class="cr" hidden></button></div>
+<div id="charge" role="dialog" aria-label="Chargement de Moonstrand"><canvas class="cf" hidden aria-hidden="true"></canvas><div class="cl" role="img" aria-label="Moonstrand"></div><div class="cp"><div class="cj" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"><canvas aria-hidden="true"></canvas></div><i class="cb" aria-hidden="true"></i><p class="ct"></p><div class="cn"></div><button class="cg" aria-label="Jouer" hidden></button></div><button class="cr" hidden></button></div>
 <canvas id="sea" aria-hidden="true"></canvas>
 <div id="gulls" aria-hidden="true"></div>
 <main id="game" hidden>
@@ -62,5 +62,5 @@ body{margin:0;background:#0b1b1e}
 <div id="banner" aria-live="polite"></div>
 <div id="screen"></div>
 <div id="modal" hidden></div>
-<script src="site.js?bb8ea76b9724"></script>
+<script src="site.js?0c71c4f24ae9"></script>
 </body></html>

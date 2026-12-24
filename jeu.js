@@ -34,7 +34,7 @@ const RULES = {
   geants: { n: 'Eaux fertiles', x: 'Toutes les créatures arrivent avec +1/+2.', a: 1, h: 2 },
   vent: { n: 'Vent arrière', x: 'Toutes les créatures ont Abordage.', k: K.abordage },
   tresor: { n: 'La cale est pleine', x: 'La Réserve garde jusqu’à 6 perles et paie aussi les créatures.', res: 6 },
-  echo: { n: 'Le chant des profondeurs', x: 'La Résonance remonte sur la plage : Écho × Mult frappe à la fin de chaque tour.', son: 1 },
+  echo: { n: 'Le chant des profondeurs', x: 'La Résonance remonte sur la plage : Écho × Élan frappe à la fin de chaque tour.', son: 1 },
   eclair: { n: 'Duel éclair', x: '15 PV chacun, et quatre perles dès le premier tour.', hp: 15, mx: 3, eq: 1, hors: 1 },
 };
 const rule = S => RULES[S.rule] || {}, resMax = (S, p) => rule(S).res || (S.P[p].rel.includes('nacre') ? 4 : 2);
@@ -141,7 +141,7 @@ function deaths(S) {
   }
 }
 
-/* ---------- Résonance (Plongée) : Écho × Mult, l'onde frappe à la fin du tour ---------- */
+/* ---------- Résonance (Plongée) : Écho × Élan, l'onde frappe à la fin du tour ---------- */
 const WAVE = 6; // points d'onde pour 1 dégât
 function chime(S, p, e, m) { const q = S.P[p]; q.echo += e; q.mult += m; emit(S, { t: 'combo', p, e, m }); }
 function played(S, p, d, m) { // après chaque carte jouée
@@ -195,14 +195,14 @@ const RELICS = {
   lentille: ['Lentille de phare', 'Puissance +1.', 'light'], sel: ['Sel béni', 'Quand une de vos créatures meurt, soignez 1 PV.', 'potion'],
   tambour: ['Tambour de bord', 'Votre pouvoir coûte 1 perle de moins.', 'bell'], voile: ['Voile de fortune', 'Commencez avec une carte de plus.', 'ray'],
   // Reliques de la Plongée (4e valeur : réservées à ce mode)
-  diapason: ['Diapason d’argent', 'Votre première carte du tour donne +1 Mult de plus.', 'r_diapason', 1], conque: ['Conque amplificatrice', 'Vos sorts donnent +4 Écho.', 'r_conque', 1],
-  metronome: ['Métronome rouillé', 'Alterner créature et sort donne +1 Mult de plus.', 'r_metronome', 1], hublot: ['Hublot fêlé', 'Votre première carte du tour résonne deux fois.', 'r_hublot', 1],
+  diapason: ['Diapason d’argent', 'Votre première carte du tour donne +1 Élan de plus.', 'r_diapason', 1], conque: ['Conque amplificatrice', 'Vos sorts donnent +4 Écho.', 'r_conque', 1],
+  metronome: ['Métronome rouillé', 'Alterner créature et sort donne +1 Élan de plus.', 'r_metronome', 1], hublot: ['Hublot fêlé', 'Votre première carte du tour résonne deux fois.', 'r_hublot', 1],
   perle: ['Perle noire', 'Une onde de 3 dégâts ou plus vous soigne de 3 PV.', 'r_perle', 1], palmes: ['Semelles de plomb', 'Commencez chaque combat avec 4 Armure.', 'r_palmes', 1],
   bocal: ['Bocal à méduse', 'Commencez chaque combat avec une Lueur 1/1 qui a Siphon.', 'r_bocal', 1], dynamo: ['Dynamo', 'Une onde de 40 points ou plus remplit votre Réserve.', 'r_dynamo', 1],
   dent: ['Dent de mosasaure', 'Vos créatures à 5 perles ou plus ont +2/+2.', 'r_dent', 1], carillon: ['Carillon des noyés', 'Pendant votre tour, chaque Épave donne +5 Écho.', 'r_carillon', 1],
   loupe: ['Loupe de naufrageur', 'Une carte de plus au choix après chaque combat.', 'r_loupe', 1], bourse: ['Bourse percée', 'Les combats rapportent moitié plus de coquillages.', 'r_bourse', 1],
   secours: ['Bouteille de secours', 'Une seule fois : au lieu de perdre, revenez à 8 PV.', 'r_secours', 1], fil: ['Fil d’Ariane', 'Après chaque combat gagné, soignez 3 PV.', 'r_fil', 1],
-  prisme: ['Prisme étranger', 'Votre quatrième carte du tour double le Mult.', 'r_prisme', 1],
+  prisme: ['Prisme étranger', 'Votre quatrième carte du tour double le Élan.', 'r_prisme', 1],
 };
 
 /* ---------- cartes ----------
@@ -291,7 +291,7 @@ const C = {
   fossoyeur: { n: 'Fossoyeur des fonds', f: 'abysse', c: 4, a: 3, h: 4, x: 'Quand un autre allié meurt : +1/+1.', al: (S, p, m) => buff(S, m, 1, 1), art: 'hermit', v: 1.5 },
   choeur: { n: 'Les Cinq Chanteuses', f: 'abysse', c: 5, a: 4, h: 3, x: '<b>Entrée</b> : déclenche les <b>Épaves</b> de vos créatures.', i: (S, p, m) => { for (const o of S.P[p].board.slice()) if (C[o.id].d && !o.x) { emit(S, { t: 'wreck', p, id: o.id }); C[o.id].d(S, p, o); } }, art: 'choir' },
   gouffre: { n: 'Rappel du gouffre', f: 'abysse', c: 6, sp_: 1, t: 'c', x: 'Détruit une créature.', i: (S, p, m, t) => kill(S, find(S, t)), art: 'maw' },
-  kraken: { n: 'Krakône, l’encre vive', f: 'abysse', c: 8, a: 6, h: 7, l: 1, x: '<b>Entrée</b> et <b>Épave</b> : invoque deux Tentacules 2/3 avec <b>Rempart</b>.', i: (S, p) => { summon(S, p, 'tentacule'); summon(S, p, 'tentacule'); }, d: (S, p) => { summon(S, p, 'tentacule'); summon(S, p, 'tentacule'); }, art: 'kraken', v: 4 },
+  kraken: { n: 'Krakône, l’encre vive', f: 'abysse', c: 8, a: 6, h: 7, l: 1, x: '<b>Entrée</b> et <b>Épave</b> : invoque deux Bras du gouffre 2/3 avec <b>Rempart</b>.', i: (S, p) => { summon(S, p, 'tentacule'); summon(S, p, 'tentacule'); }, d: (S, p) => { summon(S, p, 'tentacule'); summon(S, p, 'tentacule'); }, art: 'kraken', v: 4 },
   // Orage
   etincelle: { n: 'Arc électrique', f: 'orage', c: 1, sp_: 1, t: 'c', x: '2 dégâts à une créature. <b>Flux</b> : piochez une carte.', i: (S, p, m, t) => { deal(S, t, spd(S, p, 2), { p }); if (hi(S)) draw(S, p); }, art: 'bolt' },
   apprentie: { n: 'Mirelle, vigie d’antenne', f: 'orage', c: 2, a: 2, h: 3, pw: 1, x: '<b>Puissance</b> +1.', art: 'antenna', v: 1.5 },
@@ -312,7 +312,7 @@ const C = {
   lueur: { n: 'Lueur', tok: 1, c: 1, a: 1, h: 1, k: K.siphon, art: 'c_lueur' },
   matelot: { n: 'Matelot fantôme', tok: 1, c: 2, a: 2, h: 2, art: 'ghost' }, sardine: { n: 'Sardine', tok: 1, f: 'recif', c: 1, a: 1, h: 2, k: K.rempart, art: 'fish' },
   alevin: { n: 'Alevin', tok: 1, f: 'abysse', c: 1, a: 1, h: 1, art: 'palefish' }, spectre: { n: 'Spectre du cortège', tok: 1, f: 'abysse', c: 3, a: 3, h: 2, k: K.abordage, art: 'ghost' },
-  tentacule: { n: 'Tentacule', tok: 1, f: 'abysse', c: 2, a: 2, h: 3, k: K.rempart, art: 'tentacle' }, vive: { n: 'Étincelle vive', tok: 1, f: 'orage', c: 2, a: 2, h: 2, k: K.abordage, art: 'spark' },
+  tentacule: { n: 'Bras du gouffre', tok: 1, f: 'abysse', c: 2, a: 2, h: 3, k: K.rempart, art: 'tentacle' }, vive: { n: 'Étincelle vive', tok: 1, f: 'orage', c: 2, a: 2, h: 2, k: K.abordage, art: 'spark' },
   '?': { n: '?', c: 99, sp_: 1, tok: 1 },
 };
 for (const id in C) C[id].id = id;
@@ -933,6 +933,8 @@ const list = [], line = (f, set, rar, s) => {
   if (rar === 'l') d.l = 1; if (set === 'k') { d.tok = 1; d.rar = 'c'; } list.push([d, spec || '', sp]); cards[id] = d;
 };
 let head = []; for (const s of SRC.join('\n').split('\n')) if (s[0] === '#') head = s.slice(2).split(' '); else if (s.includes('|')) line(...head, s);
+/* noms affichés ; l'identifiant, lui, garde l'ancien nom : collections, decks et images en dépendent */
+for (const [id, n] of Object.entries({ briseglace: 'Casse-banquise', meteorologue: 'Lit-les-nuages', oeilducyclone: 'Cœur de l’ouragan', razdemaree: 'Montagne d’eau', dragueurdefond: 'Racle-fond', secondsouffle: 'Grande goulée d’air', mechecourte: 'Boutefeu pressé', pechemiraculeuse: 'Filet aux âmes' })) cards[id].n = n;
 for (const [d, spec, sp] of list) if (spec) parse(spec, sp, d);
 /* cartes d'origine : ensemble de base, familles et raretés */
 const FAM0 = { b: 'mousse baleine cachalot narval dugong hippo', c: 'crabe tortue isopode vieuxdos mimique fossoyeur oursin chauffeuse homard', o: 'goeland carto petrel', p: 'raie ballon requin murene baudroie serpent blafard grandgousier verdos anguille gymnote requinlave sardine alevin', i: 'perliere ancre lanternier scaph jardinier flibuste apprentie repecheur', m: 'phare batterie cloche horloger submersible forge brulot bobine galion', t: 'pieuvre jongleur etoile anemone meduse kraken tentacule bouture posidonie merecorail nacriere', e: 'golem sirene astrelle salamandre braisillon cinabre choeur esprit tonnerre etrangere lueur matelot spectre vive' };
@@ -991,7 +993,7 @@ const Arch = (() => {
       rule: ['Chut', 'Si votre première carte du tour est une créature, elle est Tue.'], p1: ['Révérence', 'Une créature ennemie perd 1 Attaque.'], t1: 'ec', f1: (S, p, t) => { const m = X.find(S, t); if (m && m.a > 0) X.buff(S, m, -1, 0); }, rep: (S, p, d, m) => { if (m && S.P[oth(p)].pl === 1 && m.h > 0) { rule(S, p); X.silence(S, m); } },
       deck: two('sirene espritduponton veuvedesmarees anguillespectrale tisseusedelinceuls baudroielustre spectreducapitaine soif gouffre anemone isopoderoyal crabe moineanemone', 'coquillevidereinemuette gorgolafaimdenbas') },
     leviathan: { n: 'Léviathan', ti: 'Celui que les îles prennent pour le fond', col: '#ffd36a', hp: 20, lv: 1, tr: 'leviathanlenfantendormi', bio: 'Les marées ? C’est lui qui respire. Il dormait. Vous avez joué aux cartes sur son front pendant des mois.',
-      rule: ['Il respire', 'Quand la marée monte : 1 dégât à toutes vos créatures. Quand elle descend : il invoque un Tentacule 2/3.'], p1: ['Remous', '1 dégât à une créature ennemie.'], t1: 'ec', f1: (S, p, t) => X.deal(S, t, 1, { p }), mar: (S, p) => { rule(S, p); if (S.tide) X.aoe(S, p, 1); else X.summon(S, p, 'tentacule'); }, phase: (S, p) => { arm(S, p, 5); X.flip(S); },
+      rule: ['Il respire', 'Quand la marée monte : 1 dégât à toutes vos créatures. Quand elle descend : il invoque un Bras du gouffre 2/3.'], p1: ['Remous', '1 dégât à une créature ennemie.'], t1: 'ec', f1: (S, p, t) => X.deal(S, t, 1, { p }), mar: (S, p) => { rule(S, p); if (S.tide) X.aoe(S, p, 1); else X.summon(S, p, 'tentacule'); }, phase: (S, p) => { arm(S, p, 5); X.flip(S); },
       deck: two('barracudaaffame lamproiecollante requinblancbalafre murene grandgousier devoreuraveugle requinbaleine meduse gouffre maelstrom crabe harpon rorqualpaisible', 'leviathanlenfantendormi kraken') },
   };
   B.crapaudin.deck = B.crapaudin.deck.filter(i => i !== 'contrebandierebis').concat('crabe', 'crabe'); B.minuit.deck = B.minuit.deck.filter(i => i !== 'horlogerbis').concat('harpon', 'harpon');
@@ -2234,7 +2236,7 @@ const Dive = (() => {
   /* ---------- Phare : la lumière rapportée ouvre des lieux ---------- */
   const PLACES = [
     [6, 'La Brocante de Barnabé', 'Chaque plongée commence avec 40 coquillages.', 'barnabe'], [18, 'Le Bassin de Luz', '+6 PV au départ de chaque plongée.', 'luz'], [40, 'L’Atelier des plombs', 'Choisissez une relique avant de plonger.', 'oriane'],
-    [75, 'L’Observatoire', 'Une carte de plus au choix après chaque combat.', 'luz'], [120, 'La Grande Lentille', '+6 PV, et vos ondes commencent à 1 Mult de plus.', 'oriane'],
+    [75, 'L’Observatoire', 'Une carte de plus au choix après chaque combat.', 'luz'], [120, 'La Grande Lentille', '+6 PV, et vos ondes commencent à 1 Élan de plus.', 'oriane'],
   ];
   const lvl = ph => PLACES.filter(p => ph.ecl >= p[0]).length;
   const newPhare = () => ({ ecl: 0, n: 0, win: 0, best: 0, deep: 0, last: null, mur: 0, ok: 0, sec: 0, said: [], prs: 0, pr: 0, aide: 0, far: 0, cap: {}, fait: [], vu: [] });
@@ -3107,7 +3109,7 @@ const TIPS = [ // [clé, condition, élément montré, texte]
   ['pouvoir', s => s.cp && !s.hand, '#pow', 'Votre capitaine a un pouvoir, une fois par tour. Touchez-le pour l’utiliser.'],
   ['eveil', () => !V.P[0].up && V.P[0].q >= HEROES[V.P[0].hero].goal / 2, '#w0', 'La jauge dorée se remplit. Une fois pleine, votre capitaine s’éveille et son pouvoir change.'],
   ['pecher', s => s.cs && !s.hand && V.T > 4, '#swap', 'Une carte vous encombre ? Glissez-la ici : elle repart sous la pioche et vous en tirez une autre.'],
-  ['echo', () => V.P[0].pl > 0, '#combo', 'Chaque carte jouée ajoute son coût à l’Écho et 1 au Mult. En fin de tour, Écho × Mult part en onde. Plusieurs petites cartes valent souvent mieux qu’une grosse.', 1],
+  ['echo', () => V.P[0].pl > 0, '#combo', 'Chaque carte jouée ajoute son coût à l’Écho et 1 à l’Élan. En fin de tour, Écho × Élan part en onde. Plusieurs petites cartes valent souvent mieux qu’une grosse.', 1],
   ['accord', () => $('#hand .acc'), '#hand .acc', 'Accord : cette carte est plus forte parce que vous en avez déjà joué une ce tour-ci.', 1],
   ['proie', () => $('#b0 .proie'), '#b0 .proie', 'Le boss vise cette créature : la Dame de Varech gèle la plus forte, le Veilleur dévore la plus faible quand la marée change. À vous d’en tenir compte.', 1],
   ['regle', () => HEROES[V.P[1].hero].boss && V.T > 1, '#w1', 'Chaque boss a sa règle. Touchez son portrait pour la relire à tout moment.', 1],
@@ -3135,7 +3137,7 @@ function layHand() {
 }
 
 /* ---------- Résonance : le compteur s'emballe, puis l'onde part ---------- */
-const drawCombo = q => { const n = q.echo * q.mult, e = $('#combo'), o = V?.P[1], ko = o && Math.floor(n / WAVE) >= o.hp + o.armor; e.innerHTML = `<span class="ec">${q.echo}</span><i>×</i><span class="mu">${q.mult}</span><b>${n}</b><small>${ko ? 'Coup fatal à la fin du tour' : n >= WAVE ? Math.floor(n / WAVE) + (n >= WAVE * 2 ? ' dégâts' : ' dégât') + ' à la fin du tour' : 'Écho × Mult'}</small>`; e.style.setProperty('--h', Math.min(1, n / 120)); e.className = (n >= 100 ? 'hot max' : n >= 40 ? 'hot' : '') + (ko ? ' ko' : ''); return e; };
+const drawCombo = q => { const n = q.echo * q.mult, e = $('#combo'), o = V?.P[1], ko = o && Math.floor(n / WAVE) >= o.hp + o.armor; e.innerHTML = `<span class="ec">${q.echo}</span><i>×</i><span class="mu">${q.mult}</span><b>${n}</b><small>${ko ? 'Coup fatal à la fin du tour' : n >= WAVE ? Math.floor(n / WAVE) + (n >= WAVE * 2 ? ' dégâts' : ' dégât') + ' à la fin du tour' : 'Écho × Élan'}</small>`; e.style.setProperty('--h', Math.min(1, n / 120)); e.className = (n >= 100 ? 'hot max' : n >= 40 ? 'hot' : '') + (ko ? ' ko' : ''); return e; };
 async function comboEv(e) {
   if (e.p) { V = e.v; const c = ctr($('#h1')); ring(c.x, c.y, '#fff', 60); return; } // le Reflet résonne aussi
   const q = e.v.P[0], n = q.echo * q.mult, box = $('#combo'); box.hidden = false; drawCombo(q); sfx.combo(q.mult + (e.e ? 0 : 3), q.mult);
@@ -3368,7 +3370,7 @@ function deckBox(p) { const n = {}; V.P[p].deck.forEach(i => n[i] = (n[i] || 0) 
 function sondeBox() { const m = box('Sonder', `<p>Prenez une carte. Les autres passent sous la pioche.</p><div class="trio">${G.pend.opts.map((i, k) => `<button data-i="${k}">${card(i)}</button>`).join('')}</div>`, []); m.querySelectorAll('.trio button').forEach(b => b.onclick = () => { m.hidden = true; doAct({ t: 'pick', i: +b.dataset.i }); }); if (ctx.mode === 'guide') Guide.sonde(m); }
 async function credits(back) { // les auteurs des sons et des musiques enregistrés
   await Son.credits(); const L = window.ESTRAN_CREDITS || [], esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-  box('Crédits', `<p>Musiques, trouvées sur opengameart.org, mises au même volume :</p><div class="list"><div><b>« Pirate Tavern Loop »</b>, Emma Andersson (Emma_MA) (CC BY 4.0) : l’accueil, la première île</div><div><b>« Pirate’s Orchestra »</b>, Dizzy Crow (CC0) : les duels sur la plage</div><div><b>« A Sailor’s Chant »</b>, Thimras (CC0) : le Phare</div><div><b>« The Old Tower Inn »</b>, RandomMind (CC0) : la carte de plongée, la première île</div><div><b>« Rejoicing »</b>, RandomMind (CC0) : les combats sous l’eau</div><div><b>« Tiny Swords Duel »</b>, Alexandr Zhelanov (CC BY 4.0) : les gardiens</div><div><b>« Creepy ambient loop »</b>, epb9000 (CC0) : ailleurs</div></div>${L.length ? `<div class="list">${L.map(c => `<div>${esc(c.titre)}, ${esc(c.auteur)} (${esc(c.licence)})</div>`).join('')}</div>` : ''}<p>Licence CC BY 4.0 : creativecommons.org/licenses/by/4.0 ; CC BY 3.0 : creativecommons.org/licenses/by/3.0. Aucun son du jeu n’est fabriqué par le code.</p>${window.Compteur ? '<p>Ce site compte les appareils, les ouvertures et les parties, sans nom ni identifiant, grâce au service Abacus.</p>' : ''}`, [...(window.Compteur ? [[`Me compter : ${Compteur.actif ? 'oui' : 'non'}`, () => { Compteur.bascule(); credits(back); }]] : []), ['Retour', back, 'pri']]);
+  box('Crédits', `<p>Musiques, trouvées sur opengameart.org, mises au même volume :</p><div class="list"><div><b>« Pirate Tavern Loop »</b>, Emma Andersson (Emma_MA) (CC BY 4.0) : l’accueil, la première île</div><div><b>« Pirate’s Orchestra »</b>, Dizzy Crow (CC0) : les duels sur la plage</div><div><b>« A Sailor’s Chant »</b>, Thimras (CC0) : le Phare</div><div><b>« The Old Tower Inn »</b>, RandomMind (CC0) : la carte de plongée, la première île</div><div><b>« Rejoicing »</b>, RandomMind (CC0) : les combats sous l’eau</div><div><b>« Tiny Swords Duel »</b>, Alexandr Zhelanov (CC BY 4.0) : les gardiens</div><div><b>« Creepy ambient loop »</b>, epb9000 (CC0) : ailleurs</div></div>${L.length ? `<div class="list">${L.map(c => `<div>${esc(c.titre)}, ${esc(c.auteur)} (${esc(c.licence)})</div>`).join('')}</div>` : ''}<p>Licence CC BY 4.0 : creativecommons.org/licenses/by/4.0 ; CC BY 3.0 : creativecommons.org/licenses/by/3.0. Les sons et les musiques ont été coupés, mélangés et mis au même volume. Aucun son du jeu n’est fabriqué par le code.</p><p>Polices : Alegreya et Alegreya Sans, © The Alegreya Project Authors ; Almendra, © Ana Sanfelippo. Licence SIL Open Font 1.1 : openfontlicense.org.</p><p>Effets 3D : three.js, © three.js authors, licence MIT.</p>${window.Compteur ? '<p>Ce site compte les appareils, les ouvertures et les parties, sans nom ni identifiant, grâce au service Abacus.</p>' : ''}`, [...(window.Compteur ? [[`Me compter : ${Compteur.actif ? 'oui' : 'non'}`, () => { Compteur.bascule(); credits(back); }]] : []), ['Retour', back, 'pri']]);
 }
 function flotteurs(svg) { // les routes des cartes : une file de flotteurs posée le long de chaque tracé, qui garde sa classe (ouverte, fermée, faite…)
   const r = svg.getBoundingClientRect(), v = svg.viewBox.baseVal, kx = svg.clientWidth / v.width || r.width / v.width, ky = svg.clientHeight / v.height || r.height / v.height, d = document.createElement('div'); let h = '';
@@ -3443,7 +3445,7 @@ const on = (id, f) => { $('#' + id).onclick = () => { sfx.click(); f(); }; };
 function home() {
   if (typeof Quete === 'undefined') return void setTimeout(home, 30); // scripts séparés : la suite n'est pas encore chargée
   setTimeout(() => col.cas && !calm && !Allure.n && $('.home') && Coffre.prepare(), 5000); Scene.set(null); Son.play('accueil'); const st = store.get('stats', { w: 0, n: 0 }), run = store.get('run'), d = store.get('duel'), nw = !st.n && !d && !run && !store.get('phare')?.n;
-  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Estran">${[...'Estran'].map(c => `<span${c === 'a' ? ' class="compas"' : ''}></span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div>${CarnetUI.accueil()}${Quete.onglet()}<div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case large" id="mo"><i class="im"></i><i class="cdr"></i><span><b>Cap sur l’aventure</b><small>${run ? 'Traversée en cours' : store.get('dive') ? 'Plongée en cours' : 'Profondeurs, Archipel, Traversée, Défis'}</small></span></button><div class="reg"><button class="btn" id="vo"><i class="v3" style="--c:3;--r:1" aria-hidden="true"></i>Paramètres</button><button class="btn" id="rg"><i class="v3" style="--c:2;--r:4" aria-hidden="true"></i>Règles</button></div><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas || col.or ? `<em class="pas">${col.cas + (col.or || 0)}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button></div>${st.n ? `<div class="pied"><p>${CarnetUI.titre()}${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p></div>` : ''}</div>`);
+  show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Moonstrand">${[...'Moonstrand'].map((c, i) => `<span${i === 2 ? ' class="barre"' : ''}></span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.</p></div>${CarnetUI.accueil()}${Quete.onglet()}<div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? '<button class="btn pri" id="re">Reprendre la partie</button>' : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? 'Apprendre à jouer' : 'Première partie'}</button>` : '<b>Duel</b>'}<button class="btn ${d || nw ? '' : 'pri'}" id="du">Nouvelle partie</button></span></div><button class="case large" id="mo"><i class="im"></i><i class="cdr"></i><span><b>Cap sur l’aventure</b><small>${run ? 'Traversée en cours' : store.get('dive') ? 'Plongée en cours' : 'Profondeurs, Archipel, Traversée, Défis'}</small></span></button><div class="reg"><button class="btn" id="vo"><i class="v3" style="--c:3;--r:1" aria-hidden="true"></i>Paramètres</button><button class="btn" id="rg"><i class="v3" style="--c:2;--r:4" aria-hidden="true"></i>Règles</button></div><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>Collection${col.cas || col.or ? `<em class="pas">${col.cas + (col.or || 0)}</em>` : ''}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>Mes decks</span></button></div>${st.n ? `<div class="pied"><p>${CarnetUI.titre()}${st.w} victoire${st.w > 1 ? 's' : ''} en ${st.n} partie${st.n > 1 ? 's' : ''}</p></div>` : ''}</div>`);
   if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('mo', modes); on('vo', params); on('cb', () => Tuto.porte('carnet', () => CarnetUI.ecran())); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules()); Quete.cable();
 }
 /* Les quatre voyages, sous une seule case de l'accueil : chacun dit où vous en êtes. */
@@ -3475,7 +3477,7 @@ async function transfert() {
   e('tc').value = code;
   e('tcb').onclick = async () => { sfx.click(); let ok = false; const a = e('tc'); a.focus(); a.setSelectionRange(0, a.value.length); try { ok = document.execCommand('copy'); } catch {} if (!ok) try { await navigator.clipboard.writeText(code); ok = true; } catch {} dit(ok ? 'Code copié.' : 'La copie automatique est bloquée ici : le code est sélectionné, touchez-le puis choisissez Copier.'); };
   e('tvb').onclick = async () => {
-    sfx.click(); let o; try { o = await litProg(e('tv').value); } catch { return dit('Ce code est incomplet ou n’est pas un code d’Estran. Rien n’a changé.'); }
+    sfx.click(); let o; try { o = await litProg(e('tv').value); } catch { return dit('Ce code est incomplet ou n’est pas un code de Moonstrand. Rien n’a changé.'); }
     const n = o.stats?.n || 0; box('Remplacer la progression ?', `<p>Le code contient ${+n} partie${n > 1 ? 's' : ''} jouée${n > 1 ? 's' : ''}. Il remplacera la collection, les decks et les parties de cette version du jeu.</p>`, [['Annuler', null], ['Remplacer', () => {
       const vieux = Object.keys(localStorage).filter(k => k.startsWith('estran.') && CLES.test(k.slice(7))).map(k => [k, localStorage.getItem(k)]);
       try { vieux.forEach(([k]) => localStorage.removeItem(k)); for (const k in o) localStorage.setItem('estran.' + k, JSON.stringify(o[k])); }
@@ -3494,7 +3496,7 @@ function choose() { Son.prepare('plage');
   on('bk', home); on('go', () => { const o = Object.keys(HEROES); launch({ mode: 'duel', h0: pick.h, h1: pick.e || o[Math.random() * 4 | 0], d0: myDeck(pick.h), lvl: pick.l }); });
 }
 function rules(back) {
-  show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Règles</h2></div>${back ? '' : '<button class="btn pri" id="tu">Apprendre en jouant</button>'}<div class="rules"><section><h3>Le but</h3><p>Faites tomber le capitaine adverse à 0 PV. Vous gagnez une perle de plus à chaque tour, jusqu’à 10, pour jouer créatures et sorts.</p></section><section><h3>La marée</h3><p>Elle change toutes les 2 manches. <b>Reflux</b> agit à marée basse, <b>Flux</b> à marée haute. Une carte dorée profite de la marée du moment.</p></section><section><h3>La Réserve</h3><p>Vos perles non dépensées ne sont pas perdues : 2 au plus sont gardées, pour vos sorts seulement.</p></section><section><h3>Repêcher</h3><p>Une fois par tour, pour 1 perle, échangez une carte de votre main contre la prochaine de la pioche.</p></section><section><h3>L’éveil</h3><p>Chaque capitaine a un objectif, la jauge dorée. Une fois rempli, son pouvoir devient bien plus fort.</p></section><section><h3>Attaquer</h3><p>Une créature attend un tour avant d’attaquer. Les deux combattants s’infligent leur Attaque. Avant de lâcher, l’aperçu montre les pertes.</p></section><section><h3>La Plongée</h3><p>Descendez trois zones, étape par étape. Vos PV ne remontent pas entre deux combats. Chaque carte jouée ajoute son coût à l’<b>Écho</b> et 1 au <b>Mult</b>. À la fin du tour, Écho × Mult devient une onde : 1 dégât au capitaine adverse tous les ${WAVE} points.</p></section><section><h3>La Traversée</h3><p>Choisissez votre route sur la carte. Un <b>banc de sable</b> se passe à marée haute, un <b>raz</b> à marée basse, les autres routes sont toujours ouvertes. Touchez un passage pour savoir s’il est ouvert. La marée tourne après chaque escale, et le duel commence avec la marée de la carte.</p></section><section><h3>Limites</h3><p>6 créatures par camp, 9 cartes en main. Main pleine : la carte reste dans la pioche. Pioche vide : 1 dégât, puis 2, puis 3…</p></section><section><h3>Mots-clés</h3>${[...Object.values(KW), ...Object.entries(GLOSS)].map(([a, b]) => `<p><b>${a}</b> : ${b}</p>`).join('')}</section></div></div>`, 'shade');
+  show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Règles</h2></div>${back ? '' : '<button class="btn pri" id="tu">Apprendre en jouant</button>'}<div class="rules"><section><h3>Le but</h3><p>Faites tomber le capitaine adverse à 0 PV. Vous gagnez une perle de plus à chaque tour, jusqu’à 10, pour jouer créatures et sorts.</p></section><section><h3>La marée</h3><p>Elle change toutes les 2 manches. <b>Reflux</b> agit à marée basse, <b>Flux</b> à marée haute. Une carte dorée profite de la marée du moment.</p></section><section><h3>La Réserve</h3><p>Vos perles non dépensées ne sont pas perdues : 2 au plus sont gardées, pour vos sorts seulement.</p></section><section><h3>Repêcher</h3><p>Une fois par tour, pour 1 perle, échangez une carte de votre main contre la prochaine de la pioche.</p></section><section><h3>L’éveil</h3><p>Chaque capitaine a un objectif, la jauge dorée. Une fois rempli, son pouvoir devient bien plus fort.</p></section><section><h3>Attaquer</h3><p>Une créature attend un tour avant d’attaquer. Les deux combattants s’infligent leur Attaque. Avant de lâcher, l’aperçu montre les pertes.</p></section><section><h3>La Plongée</h3><p>Descendez trois zones, étape par étape. Vos PV ne remontent pas entre deux combats. Chaque carte jouée ajoute son coût à l’<b>Écho</b> et 1 à l’<b>Élan</b>. À la fin du tour, Écho × Élan devient une onde : 1 dégât au capitaine adverse tous les ${WAVE} points.</p></section><section><h3>La Traversée</h3><p>Choisissez votre route sur la carte. Un <b>banc de sable</b> se passe à marée haute, un <b>raz</b> à marée basse, les autres routes sont toujours ouvertes. Touchez un passage pour savoir s’il est ouvert. La marée tourne après chaque escale, et le duel commence avec la marée de la carte.</p></section><section><h3>Limites</h3><p>6 créatures par camp, 9 cartes en main. Main pleine : la carte reste dans la pioche. Pioche vide : 1 dégât, puis 2, puis 3…</p></section><section><h3>Mots-clés</h3>${[...Object.values(KW), ...Object.entries(GLOSS)].map(([a, b]) => `<p><b>${a}</b> : ${b}</p>`).join('')}</section></div></div>`, 'shade');
   if (!back) { Scene.set({ z: 1, f: 'kelp' }); on('tu', () => Tuto.ecran()); }
   const S = $$('.rules section'), T = [['Le duel', x => !/Plongée|Traversée|Mots/.test(x)], ['Les voyages', x => /Plongée|Traversée/.test(x)], ['Mots-clés', x => /Mots/.test(x)]], g = document.createElement('div'); g.className = 'seg'; $('.rules').before(g);
   const onglet = k => { g.innerHTML = T.map((t, i) => `<button class="${i === k ? 'on' : ''}">${t[0]}</button>`).join(''); [...g.children].forEach((b, i) => { b.onclick = () => { sfx.click(); onglet(i); }; }); S.forEach(x => { x.hidden = !T[k][1](x.querySelector('h3').textContent); }); $('.rules').classList.toggle('mots', k === 2); $('#screen').scrollTop = 0; }; onglet(0);
@@ -3904,15 +3906,15 @@ const CarnetUI = (() => {
 })();
 
 ;
-/* Logo de l'accueil : le compas de marine qui remplace le A tourne comme une toupie quand on le touche.
-   Il est identique devant et derrière : 36 images font un demi-tour, la lumière reste fixe.
+/* Logo de l'accueil : le gouvernail, deuxième « o » de Moonstrand, tourne quand on le touche, ralentit, dépasse un peu et se balance.
+   Ses huit rayons sont pareils : 12 images font un huitième de tour, la lumière reste fixe.
    Pendant la rotation, une toile fond chaque image dans la suivante : le mouvement reste continu même au ralenti. */
 window.Compas = (() => {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, N = 36, PAS = 180 / N, COL = 9, LIG = 4,
-    AMP = calm ? 0 : 38, OM = 5, AM = 1.4, T2 = calm ? .01 : 3.2;   // balancement final : amplitude en degrés, pulsation, amortissement, durée
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, N = 12, PAS = 45 / N, COL = 4, LIG = 3,
+    AMP = calm ? 0 : 16, OM = 4.2, AM = 1.15, T2 = calm ? .01 : 3.6;   // balancement final : amplitude en degrés, pulsation, amortissement, durée
   let a = 0, but = 0, dep = 0, sg = 1, v0 = 0, T = 1, t0 = 0, va = 0, el = null, cv = null, g = null, tour = 0, tourne = false, img = null;
   function charge() {   // la planche est dans le style : on la garde décodée, prête à dessiner (Safari rend l'adresse avec des barres obliques inverses, à retirer)
-    const u = getComputedStyle(document.documentElement).getPropertyValue('--lg_compas').replace(/\\/g, '').match(/url\(["']?([^"')]+)/)?.[1]; if (!u || img) return;
+    const u = getComputedStyle(document.documentElement).getPropertyValue('--lg_barre').replace(/\\/g, '').match(/url\(["']?([^"')]+)/)?.[1]; if (!u || img) return;
     const i = new Image(); i.onload = () => { img = i; self.createImageBitmap?.(i).then(b => { img = b; }, () => {}); }; i.src = u;
   }
   if (document.readyState === 'complete') charge(); else addEventListener('load', charge);
@@ -3925,24 +3927,24 @@ window.Compas = (() => {
   function pas(t) {
     if (!el?.isConnected) return fin();
     const s = Math.max(0, t - t0) / 1000, ve = AMP * OM, x = s - T, av = tour;
-    if (x < 0) { a = dep + sg * (v0 * s + (ve - v0) * s * s / (2 * T)); va = v0 + (ve - v0) * s / T; }   // freinage régulier, il arrive de face avec un reste d'élan
+    if (x < 0) { a = dep + sg * (v0 * s + (ve - v0) * s * s / (2 * T)); va = v0 + (ve - v0) * s / T; }   // freinage régulier, il lui reste un peu d'élan
     else if (x < T2) { const e = Math.exp(-AM * x) * (1 - (x / T2) ** 3); a = but + sg * AMP * e * Math.sin(OM * x); va = ve * e * Math.cos(OM * x); }   // l'élan l'emporte un peu trop loin, il revient et se balance
     else return fin();
-    tour = x < 0 ? Math.round(a / 90) : 'pose'; if (tour !== av) { const f = Math.min(1, va / 1200); if (av !== 'pose') UI.sfx.toupie(.28 + .5 * f, .88 + .2 * f); }   // un tintement par quart de tour, un dernier quand il passe de face
+    tour = x < 0 ? Math.round(a / 90) : 'pose'; if (tour !== av) { const f = Math.min(1, va / 800); if (av !== 'pose') UI.sfx.toupie(.28 + .5 * f, .88 + .2 * f); }   // un tintement par quart de tour, un dernier quand il s'arrête
     pose(); requestAnimationFrame(pas);
   }
   /* sens : 1 ou -1 ; plusieurs touches de suite le font tourner plus vite */
   function lance(e, sens = 1) {
     if (!img) { charge(); return; }
     if (el !== e) { fin(); el = e; }
-    const t = performance.now(), v = Math.min(2600, (tourne ? Math.max(0, va * sg * sens) : 0) + (calm ? 300 : 1150)), ve = AMP * OM;   // degrés par seconde
-    dep = a; sg = sens; v0 = v; but = Math.round((a + sens * v * (calm ? .62 : 1.05)) / 180) * 180; if ((but - a) * sens < 90) but += 180 * sens;
+    const t = performance.now(), v = Math.min(1100, (tourne ? Math.max(0, va * sg * sens) : 0) + (calm ? 200 : 620)), ve = AMP * OM;   // degrés par seconde
+    dep = a; sg = sens; v0 = v; but = Math.round((a + sens * v * (calm ? .5 : 1.35)) / 45) * 45; if ((but - a) * sens < 90) but += 45 * sens;
     T = 2 * Math.abs(but - a) / (v + ve); t0 = t; tour = Math.round(a / 90);   // la vitesse de départ est celle du doigt, la durée en découle
     if (tourne) return;
     tourne = true; cv = document.createElement('canvas'); el.append(cv); const b = cv.getBoundingClientRect(), z = Math.min(devicePixelRatio || 1, img.width / COL / b.width);
     cv.width = Math.round(b.width * z); cv.height = Math.round(b.height * z); g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; pose(); el.classList.add('va'); requestAnimationFrame(pas);
   }
-  addEventListener('pointerdown', e => { const r = e.target.closest?.('.home h1 .compas'); if (!r) return; const b = r.getBoundingClientRect(); lance(r, e.clientX < b.left + b.width / 2 ? -1 : 1); UI.sfx.toupie(.85, 1.08); }, { passive: true });
+  addEventListener('pointerdown', e => { const r = e.target.closest?.('.home h1 .barre'); if (!r) return; const b = r.getBoundingClientRect(); lance(r, e.clientX < b.left + b.width / 2 ? -1 : 1); UI.sfx.toupie(.85, 1.08); }, { passive: true });
   return { lance, etat: () => ({ a, but, T, va, tourne }) };
 })();
 
@@ -4107,13 +4109,13 @@ const Decks = (() => {
   const supprimer = () => { const d = D(), R = S.h[f.h]; if (R.L.length < 2) return box('Votre dernier deck', '<p>Un capitaine garde toujours un deck. Créez-en un autre avant de supprimer celui-ci.</p>', [['Compris', null, 'pri']]); box('Supprimer ce deck ?', `<p>« ${d.n} » sera effacé, avec son carnet. Vos cartes restent à vous.</p>`, [['Le garder', null, 'pri'], ['Supprimer', () => { R.L = R.L.filter(x => x !== d); if (R.a === d.id) R.a = (R.L.find(complet) || R.L[0]).id; garde(f.h); ecran(); }, 'rz']]); };
   async function copie(t, champ) { let ok = false; champ.focus(); champ.setSelectionRange(0, champ.value.length); try { ok = document.execCommand('copy'); } catch {} if (!ok) try { await navigator.clipboard.writeText(t); ok = true; } catch {} return ok; }
   function partager() {
-    const d = D(); if (!d.c.length) return box('Deck vide', '<p>Ajoutez des cartes avant de le partager.</p>', [['Compris', null, 'pri']]); const t = `${d.n} (${HEROES[f.h].n}), deck pour Estran\n${P.code(f.h, d.c)}`, partage = !!navigator.share;
+    const d = D(); if (!d.c.length) return box('Deck vide', '<p>Ajoutez des cartes avant de le partager.</p>', [['Compris', null, 'pri']]); const t = `${d.n} (${HEROES[f.h].n}), deck pour Moonstrand\n${P.code(f.h, d.c)}`, partage = !!navigator.share;
     const m = box('Partager ce deck', '<p>Envoyez ce texte à un ami. Chez lui : Mes decks, Nouveau deck, Coller un code.</p><textarea class="code" readonly rows="6" aria-label="Code du deck"></textarea><p role="status" class="dit"></p>', [['Fermer', null]]), a = m.querySelector('textarea'), B = m.querySelector('.btns'); a.value = t;
     const b = document.createElement('button'); b.className = 'btn pri'; b.textContent = partage ? 'Envoyer' : 'Copier'; b.onclick = async () => { sfx.click(); if (partage) try { return await navigator.share({ text: t }); } catch (e) { if (e.name === 'AbortError') return; } const ok = await copie(t, a), s = m.querySelector('.dit'); if (s) s.textContent = ok ? 'Code copié.' : 'La copie est bloquée ici : le texte est sélectionné, touchez-le puis choisissez Copier.'; }; B.prepend(b);
   }
   function coller() {
     const m = box('Coller un code', '<p>Collez le texte reçu, en entier.</p><textarea class="code" rows="4" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Code reçu"></textarea><p role="status" class="dit"></p>', [['Annuler', null]]), b = document.createElement('button'); b.className = 'btn pri'; b.textContent = 'Voir ce deck';
-    b.onclick = () => { sfx.click(); const r = P.decode(m.querySelector('textarea').value); if (!r) { m.querySelector('.dit').textContent = 'Ce code est incomplet ou n’est pas un deck d’Estran.'; return; } m.hidden = true; plan({ h: r.h, c: r.c, n: r.n || 'Deck reçu', x: `Un deck pour ${HEROES[r.h].n}.`, bk: () => ecran() }); }; m.querySelector('.btns').prepend(b);
+    b.onclick = () => { sfx.click(); const r = P.decode(m.querySelector('textarea').value); if (!r) { m.querySelector('.dit').textContent = 'Ce code est incomplet ou n’est pas un deck de Moonstrand.'; return; } m.hidden = true; plan({ h: r.h, c: r.c, n: r.n || 'Deck reçu', x: `Un deck pour ${HEROES[r.h].n}.`, bk: () => ecran() }); }; m.querySelector('.btns').prepend(b);
   }
 
   /* ---------- recettes des maîtres, et deck reçu ---------- */
@@ -5729,7 +5731,7 @@ const Tuto = (() => {
         { t: '5 fois 4 font <b>20</b>. Chaque tranche de 6 enlève 1 vie : votre onde en enlèvera 3. Tout juste ce qu’il me reste !', m: dom('#combo'), joie: 1 },
         { ...FIN, t: 'Touchez <b>Fin du tour</b> pour lancer l’onde.' },
       ] },
-    { id: 'monde', n: 'Le monde d’Estran', d: 'Où jouer, et comment gagner des cartes', i: 'island' },
+    { id: 'monde', n: 'Le monde de Moonstrand', d: 'Où jouer, et comment gagner des cartes', i: 'island' },
   ];
 
   /* ---------- une leçon par mode : Wynne guide sur les vrais écrans, avec une sauvegarde d'essai (UI.bac) ----------
@@ -6004,7 +6006,7 @@ const Tuto = (() => {
   }
   function monde() { // où jouer ensuite, et le premier casier offert
     sort(); const e = etat(), don = !e.don, V = [['0%', '0%', 'Duel', 'Une partie simple contre un capitaine. L’idéal pour commencer.'], ['0%', '100%', 'Collection', 'Chaque partie vous rapproche d’un casier, même perdue. Un casier contient de nouvelles cartes.'], ['100%', '100%', 'Mes decks', 'Votre deck, ce sont vos 30 cartes. Il est déjà prêt. Vous pourrez le changer plus tard.'], ['0%', '50%', 'L’Archipel', 'Douze maîtres à battre, un par un. Chacun a sa règle.'], ['100%', '50%', 'Traversée', 'Un voyage sur la carte. Votre deck grandit en route.'], ['100%', '0%', 'Les Grandes Profondeurs', 'Une plongée en plusieurs combats, avec l’onde.'], [0, 0, 'Carnet', 'Votre portrait, en haut de l’accueil. Trois quêtes par jour, des exploits et des récompenses.']];
-    show(`<div class="wrap lecs"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Le monde d’Estran</h2></div>${don ? '<p class="don">Merci d’avoir suivi mes leçons. Voici un <b>casier</b> en cadeau !</p>' : ''}<div class="mnd">${V.map(([x, y, n, t]) => `<div>${n === 'Carnet' ? `<span class="im cbm">${art('k_archivistedesabysses', 'n')}</span>` : `<i class="im" style="--x:${x};--y:${y}"></i>`}<div><h3>${n}</h3><p>${t}</p></div></div>`).join('')}</div><div class="act"><button class="btn pri" id="go">${don ? 'Ouvrir mon casier' : 'Jouer une partie'}</button></div></div>`, 'shade clair');
+    show(`<div class="wrap lecs"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Le monde de Moonstrand</h2></div>${don ? '<p class="don">Merci d’avoir suivi mes leçons. Voici un <b>casier</b> en cadeau !</p>' : ''}<div class="mnd">${V.map(([x, y, n, t]) => `<div>${n === 'Carnet' ? `<span class="im cbm">${art('k_archivistedesabysses', 'n')}</span>` : `<i class="im" style="--x:${x};--y:${y}"></i>`}<div><h3>${n}</h3><p>${t}</p></div></div>`).join('')}</div><div class="act"><button class="btn pri" id="go">${don ? 'Ouvrir mon casier' : 'Jouer une partie'}</button></div></div>`, 'shade clair');
     note('monde'); if (don) { e.don = 1; garde(); UI.col.cas++; UI.keepCol(); } on('bk', ecran); on('go', don ? () => Archipel.collection() : partie);
   }
   return { montre, marque, tourne, permet, adverse, suis, fin: finit, menu, ecran, lance, range, porte, modes, visite, get enVisite() { return v && { id: v.id, j, n: v.vis.length, p: v.vis[j] }; }, get bulle() { return !!bulle; }, get actif() { return !!l; }, get debut() { return finies() === 0; }, L, get pas() { return i; }, melange };
@@ -6473,8 +6475,8 @@ const Oeufs = (() => {
     const o = L.find(o => Math.hypot(o.x - x, o.y - y) < Math.max(34, o.h * .62)); if (o) { const mot = o.d.touche(o, x, y); trouve(o.k, mot); return; }
     if (l === 'plage') { const q = creuse; if (Math.hypot(q.x - x, q.y - y) > 46 || e.timeStamp - q.t > 1600) q.n = 0; Object.assign(q, { n: q.n + 1, x, y, t: e.timeStamp }); const mer = y < Scene.mer.front * innerHeight - 6; if (mer) { fx.splash(x, y, .35 + q.n * .12); Scene.goutte(x, y, .5); } else Faune.nuage(x, y, .35 + q.n * .1); son.tic(q.n); if (q.n >= 5) { q.n = 0; mer ? dessous(x, y) : trou(x, y); } }
   }, { passive: true });
-  function lettre(e) { const L = [...e.parentNode.children], i = L.indexOf(e), r = e.getBoundingClientRect(); if (i !== 4) e.animate([{ transform: 'none' }, { transform: 'perspective(400px) translateY(-16px) rotateY(180deg) scale(1.15)', offset: .4 }, { transform: 'perspective(400px) rotateY(360deg)' }], { duration: 900, easing: 'cubic-bezier(.3,1.3,.5,1)' }); if (i !== 4) { son.combo(i, 1); fx.splash(r.left + r.width / 2, r.bottom - 8, .5); } // le compas (i = 4) tourne, voir compas.js
-    gamme.push(i); if (gamme.length > 6) gamme.shift(); if (gamme.join('') === '012345') { gamme.length = 0; setTimeout(() => { son.win(); L.forEach((s, j) => s.animate([{ transform: 'none' }, { transform: 'translateY(-22px) scale(1.12)' }, { transform: 'none' }], { duration: 700, delay: j * 90, easing: 'ease-in-out' })); fx.surge?.(1); for (let j = 0; j < 3; j++) setTimeout(() => { if (ici() === 'menu') { const o = fais('meduse', innerWidth * (.2 + j * .3), innerHeight * .98); o.vy = -.09; } }, j * 500); trouve('titre'); }, 500); } }
+  function lettre(e) { const L = [...e.parentNode.children], i = L.indexOf(e), r = e.getBoundingClientRect(); if (i !== 2) e.animate([{ transform: 'none' }, { transform: 'perspective(400px) translateY(-16px) rotateY(180deg) scale(1.15)', offset: .4 }, { transform: 'perspective(400px) rotateY(360deg)' }], { duration: 900, easing: 'cubic-bezier(.3,1.3,.5,1)' }); if (i !== 2) { son.combo(i, 1); fx.splash(r.left + r.width / 2, r.bottom - 8, .5); } // le gouvernail (i = 2) tourne, voir compas.js
+    gamme.push(i); if (gamme.length > 10) gamme.shift(); if (gamme.join('') === '0123456789') { gamme.length = 0; setTimeout(() => { son.win(); L.forEach((s, j) => s.animate([{ transform: 'none' }, { transform: 'translateY(-22px) scale(1.12)' }, { transform: 'none' }], { duration: 700, delay: j * 90, easing: 'ease-in-out' })); fx.surge?.(1); for (let j = 0; j < 3; j++) setTimeout(() => { if (ici() === 'menu') { const o = fais('meduse', innerWidth * (.2 + j * .3), innerHeight * .98); o.vy = -.09; } }, j * 500); trouve('titre'); }, 500); } }
   function navire(x, y) { $('.nav svg, .nav img')?.animate([{ translate: '0 0', rotate: '0deg' }, { translate: '0 -14px', rotate: '-9deg', offset: .3 }, { translate: '0 3px', rotate: '6deg', offset: .65 }, { translate: '0 0', rotate: '0deg' }], { duration: 1100, easing: 'ease-in-out' }); fx.splash(x, y + 12, .8); son.creak(); trouve('navire', any(['« Terre ! » crie la vigie. C’était un crabe.', 'L’équipage salue. Quelqu’un salue trop longtemps.', 'Le mousse demande si on arrive bientôt.', 'La corne de brume enroue tout le monde.'])); }
   function dessous(x, y) { Faune.bras(x, y + 20, innerHeight * .3, 130); son.roar('varech'); setTimeout(() => { fx.splash(x, y, 1.5); fx.shake(9); }, 900); trouve('eau'); }
   function trou(x, y) { son.crack(); Faune.nuage(x, y, 1.3); fx.shake(4); const k = IMG.marmotte; if (k) { const b = document.createElement('div'), i = new Image(), h = Math.min(120, innerHeight * .15); b.className = 'oeuf trou'; i.src = k; i.style.height = h + 'px'; b.style.cssText = `left:${x}px;top:${y}px`; b.append(i); pl.append(b); i.animate([{ transform: 'translateY(105%)' }, { transform: 'translateY(0)', offset: .18 }, { transform: 'translateY(6%) rotate(-5deg)', offset: .4 }, { transform: 'translateY(3%) rotate(5deg)', offset: .65 }, { transform: 'translateY(0)', offset: .82 }, { transform: 'translateY(105%)' }], { duration: 3400, easing: 'ease-in-out' }).onfinish = () => { Faune.nuage(x, y, .8); b.remove(); }; trouve('sable', any(['« Occupé ! »', '« C’est ma plage, ça. »', '« Moins fort, je creuse. »'])); } else { const b = document.createElement('div'); b.className = 'oeuf perle'; b.style.cssText = `left:${x}px;top:${y}px`; pl.append(b); b.animate([{ transform: 'translate(-50%,-20%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,-190%) scale(1.2) rotate(200deg)', opacity: 1, offset: .35 }, { transform: 'translate(-50%,-60%) scale(1) rotate(330deg)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-60%) scale(1) rotate(360deg)', opacity: 0 }], { duration: 2600, easing: 'ease-in-out' }).onfinish = () => b.remove(); fx.petals(x, y - 30, ['#fff', '#ffe9d8'], 12); trouve('sable'); } }

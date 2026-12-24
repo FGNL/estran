@@ -80,7 +80,7 @@
   })();
   function bouton() {
     const b = q('.cg'), n = q('.cn'); clearInterval(tp); n.style.opacity = 0; b.hidden = false; let maj = ''; try { maj = sessionStorage.getItem('maj'); sessionStorage.removeItem('maj'); sessionStorage.removeItem('estran.saut'); } catch {}
-    if (maj === ICI && maj) dis('Estran est à jour. Bon vent !');
+    if (maj === ICI && maj) dis('Moonstrand est à jour. Bon vent !');
     const touche = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } }; addEventListener('keydown', touche);
     b.onclick = () => { b.onclick = null; removeEventListener('keydown', touche); navigator.vibrate?.(12); setTimeout(() => E.classList.add('part'), 90); setTimeout(() => { cancelAnimationFrame(boucle); E.remove(); suite(); }, 700); };
   }
