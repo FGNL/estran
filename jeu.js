@@ -3294,6 +3294,24 @@ if (inter) {
   const pose1 = () => { for (const b of $$('.btn,button.case,#end,#swap')) { const i = b.querySelector(':scope>.vib'), veut = !!opt.vib && !b.disabled; if (i) i.hidden = !veut; else if (veut) { const n = mkInter(); n.className = 'vib'; b.append(n); } } };
   let prevu = 0; new MutationObserver(() => { if (!prevu) prevu = requestAnimationFrame(() => { prevu = 0; pose1(); }); }).observe(document.body, { childList: true, subtree: true }); pose1();
 } else if (navigator.vibrate) addEventListener('click', ev => { if (ev.target.closest('.btn,.case,#end,#swap,#vo')) vibre(8); }, true);
+/* La page ne bouge jamais. Sur iPhone, clavier ouvert, un doigt posé là où rien ne défile fait glisser toute la page, même en overflow:hidden, et elle peut rester remontée (WebKit 332417). */
+const Cadre = (() => {
+  const V_ = window.visualViewport, texte = e => !!e?.matches?.('textarea,input:not([type=range],[type=checkbox],[type=button])'), ecrit = () => texte(document.activeElement);
+  const parti = () => Math.max(scrollY, scrollX, document.documentElement.scrollTop, document.body.scrollTop, V_ && V_.scale < 1.02 ? V_.offsetTop : 0) > .5;
+  const pose = () => { if (ecrit() || !parti()) return; const h = document.documentElement; scrollTo(0, 0); h.scrollTop = document.body.scrollTop = 0; if (parti()) { h.style.height = 'calc(100% + 1px)'; requestAnimationFrame(() => { scrollTo(0, 1); h.style.height = ''; scrollTo(0, 0); }); } };
+  let T = []; const bientot = () => { T.forEach(clearTimeout); T = [0, 90, 350, 800].map(d => setTimeout(pose, d)); }; // le clavier met du temps à descendre
+  const ferme = () => { if (ecrit()) { document.activeElement.blur(); bientot(); } };
+  for (const [o, e] of [[window, 'scroll'], [document, 'focusout'], [document, 'visibilitychange'], [window, 'pageshow'], [window, 'orientationchange'], [V_, 'resize'], [V_, 'scroll']]) o?.addEventListener(e, bientot, { passive: true });
+  document.addEventListener('pointerdown', ev => { if (ecrit() && !ev.target.closest('input,textarea,label')) ferme(); }, true); // toucher ailleurs referme le clavier
+  let x = 0, y = 0, libre = 0;
+  document.addEventListener('touchstart', ev => { const t = ev.touches[0]; x = t.clientX; y = t.clientY; libre = 0; }, { passive: true, capture: true });
+  document.addEventListener('touchmove', ev => { // un doigt : seules les listes qui ont encore de la place défilent
+    if (libre || !ev.cancelable || ev.touches.length > 1) return; const t = ev.touches[0], dx = x - t.clientX, dy = y - t.clientY, h = Math.abs(dx) > Math.abs(dy); if (!dx && !dy) return;
+    for (let e = ev.target; e && e !== document.body && e.nodeType === 1; e = e.parentElement) { if (e.matches('input[type=range]')) return void (libre = 1); const c = getComputedStyle(e), r = h ? e.scrollWidth - e.clientWidth : e.scrollHeight - e.clientHeight, p = h ? e.scrollLeft : e.scrollTop, d = h ? dx : dy; if (r > 1 && /auto|scroll/.test(h ? c.overflowX : c.overflowY) && (d > 0 ? p < r - 1 : p > 1)) return void (libre = 1); }
+    ev.preventDefault();
+  }, { passive: false });
+  return { ferme, pose };
+})();
 function up(ev) {
   if (!drag) return; const d = drag, s = d.s, x = ev.clientX, y = ev.clientY; drag = null; d.e.classList.remove('drag'); d.e.style.pointerEvents = d.e.style.opacity = '';
   if (ev.type === 'pointercancel') { clearAim(); zoom(); if (V) layHand(); return; }
@@ -3340,7 +3358,7 @@ addEventListener('keydown', ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey ||
 
 /* ---------- fenêtres ---------- */
 const insec = h => h.replace(/ ([?!»]|:(?=[ <]|$))/g, '\u00a0$1').replace(/« /g, '«\u00a0'); // la ponctuation double ne part jamais seule à la ligne
-function box(t, html, btns = [['Fermer', null]]) { const m = $('#modal'); m.hidden = false; m.scrollTop = 0; m.innerHTML = `<div class="box"><h2>${insec(t)}</h2>${insec(html)}<div class="btns" style="width:100%"></div></div>`; btns.forEach(([l, f, c]) => { const b = document.createElement('button'); b.className = 'btn ' + (c || ''); b.textContent = l; b.onclick = () => { sfx.click(); m.hidden = true; f?.(); }; m.querySelector('.btns').append(b); }); return m; }
+function box(t, html, btns = [['Fermer', null]]) { Cadre.ferme(); const m = $('#modal'); m.hidden = false; m.scrollTop = 0; m.innerHTML = `<div class="box"><h2>${insec(t)}</h2>${insec(html)}<div class="btns" style="width:100%"></div></div>`; btns.forEach(([l, f, c]) => { const b = document.createElement('button'); b.className = 'btn ' + (c || ''); b.textContent = l; b.onclick = () => { sfx.click(); m.hidden = true; f?.(); }; m.querySelector('.btns').append(b); }); return m; }
 function heroBox(p) { const q = V.P[p], h = HEROES[q.hero]; if (h.foe) return box(h.n, `<p>${h.ti}</p>${h.bio ? `<p class="bio">${h.bio}</p>` : ''}${h.rule ? `<p><b>${h.rule[0]}</b> : ${h.rule[1]}</p>` : ''}<p><b>${h.p1[0]}</b> (${pcost(V, p)} perles) : ${h.p1[1]}</p>${q.rel.length ? relHTML(q.rel) : ''}`); box(h.n, `<p>${h.ti}</p>${DefisUI.nomRegle(ctx.setup)}<p><b>${h.p1[0]}</b> (${pcost(V, p)} perles) : ${h.p1[1]}</p><p><b>Éveil</b>, ${h.qt[0].toLowerCase() + h.qt.slice(1)} (${q.up ? 'accompli' : q.q + '/' + h.goal}) : le pouvoir devient <b>${h.p2[0]}</b>. ${h.p2[1]}</p>${relHTML(q.rel)}<p class="bio">${Arch.V[q.hero]?.bio || ''}</p>${p ? '' : EMO()}`); emoWire(); }
 const EMO = () => `<div class="emo">${[['salut', 'Saluer'], ['bravo', 'Féliciter'], ['oups', 'S’excuser'], ['prov', 'Provoquer']].map(([k, l]) => `<button data-e="${k}">${l}</button>`).join('')}</div>`;
 const emoWire = () => $$('.emo button').forEach(b => { b.onclick = () => { $('#modal').hidden = true; sfx.click(); say(0, b.dataset.e); const g = G; setTimeout(() => { if (G === g && G && !$('#game').hidden && Math.random() < .75) say(1, b.dataset.e === 'salut' ? Arch.V[V.P[1].hero]?.bye ? 'bye' : 'salut' : b.dataset.e === 'prov' ? 'prov' : Math.random() < .5 ? 'bravo' : 'prov'); }, 1500); }; });
@@ -3420,7 +3438,7 @@ function finish() {
 
 /* ---------- écrans ---------- */
 const centre = s => s.querySelectorAll('.seg,.ser').forEach(g => { const o = g.querySelector('.on'); if (o && g.scrollWidth > g.clientWidth) g.scrollLeft = o.offsetLeft - (g.clientWidth - o.offsetWidth) / 2; });
-function show(html, cls = '') { if (html && window.UI && typeof Tuto === 'object') Tuto.range(); if (tipOn && html) { tipOn.e.remove(); tipOn = null; } const s = $('#screen'); s.className = cls; s.innerHTML = insec(html); s.scrollTop = 0; centre(s); $$('.say').forEach(e => e.remove()); if (html) { $('#game').hidden = true; zoom(); } }
+function show(html, cls = '') { Cadre.ferme(); if (html && window.UI && typeof Tuto === 'object') Tuto.range(); if (tipOn && html) { tipOn.e.remove(); tipOn = null; } const s = $('#screen'); s.className = cls; s.innerHTML = insec(html); s.scrollTop = 0; centre(s); $$('.say').forEach(e => e.remove()); if (html) { $('#game').hidden = true; zoom(); } }
 const on = (id, f) => { $('#' + id).onclick = () => { sfx.click(); f(); }; };
 function home() {
   if (typeof Quete === 'undefined') return void setTimeout(home, 30); // scripts séparés : la suite n'est pas encore chargée

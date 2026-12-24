@@ -1189,4 +1189,5 @@ h2 small,h3 small{text-shadow:none}
 @media(min-width:701px) and (max-width:900px) and (min-height:501px){.mst .pan .txt>.btns:has(>:nth-child(3)){grid-template-columns:1fr 1.1fr 1.15fr;gap:4px}.mst .pan .txt>.btns:has(>:nth-child(3))>.btn{font-size:15px}}
 @media(min-width:900px){.act{background:none}.act::before{content:"";position:absolute;inset:0 -50vw;z-index:-1;pointer-events:none;background:linear-gradient(#06141800,#061418e6 18px,#061418 34px)}}
 h3+.lcs{margin-top:7px}
+html,body,#screen,#modal{touch-action:manipulation}
 /*fin passe*/
