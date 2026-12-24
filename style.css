@@ -1134,3 +1134,17 @@ h2 small,h3 small{text-shadow:none}
 @media(min-height:561px){.bar.me :is(#pow,#swap){top:-11px}.bar.me :is(#pow,#swap) small{bottom:-21px}}
 @media(min-height:561px) and (max-height:700px){.bar.me :is(#pow,#swap){width:52px;height:52px}.bar.me :is(#pow,#swap) .v3{--iv:42px}}
 /*fin relief*/
+/*vivant : images animées glissées sous le texte des boutons, panneaux et peintures (vivant.js) ; une ombre posée une fois remplace le filtre, qui serait recalculé à chaque image*/
+.vvc{position:absolute!important;z-index:-1!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;display:block!important;pointer-events:none!important;border:0!important;background:none!important;box-shadow:none!important;filter:none!important;opacity:1!important;animation:none!important}
+:where(.vv){position:relative}.vv{isolation:isolate}
+.btn.vv,#end.vv,#banner div.vv{overflow:visible;filter:none;box-shadow:0 5px 7px #0008;border-radius:20px}.btn.vv::after,#end.vv::after{display:none}.btn.vv:active,#end.vv:active{filter:brightness(1.12);box-shadow:0 1px 2px #000a}
+:is(#tide,.stat,.dosk,.rgr,.qpd summary,.seg button,.tits button,.chx button,.fins button).vv{filter:none;border-radius:12px;box-shadow:0 3px 5px #0007}
+:is(.qp,.pan,.rk,.pn,.rcm,.talk).vv{filter:none;border-radius:5px;box-shadow:0 6px 10px #0008}:is(#hint,.lec,.tip,.say).vv{filter:none}
+.case:has(>.im.vv){filter:none;border-radius:14px;box-shadow:0 8px 12px #0009}.case>.im>.vvc{inset:0;width:100%;height:100%}
+.ser button>.vvc{inset:0;width:100%;height:100%;z-index:-2!important;border-radius:inherit}
+#pow.on.vv,#swap.on.vv{overflow:visible}
+/* les icônes des boutons bougent par moments : la barre tourne, les autres se balancent */
+:is(.btn,.rgr,.qpt,#menuB) .v3{animation:vv-bal 7s var(--vd,0s) ease-in-out infinite}:is(.btn,.rgr,.qpt,#menuB) .v3[style*="--c:3;--r:1"]{animation:vv-roue 9s ease-in-out infinite}
+.btn:nth-child(2n) .v3{--vd:-2.4s}.btn:nth-child(3n) .v3{--vd:-4.6s}@keyframes vv-bal{0%,62%,to{rotate:0deg;translate:0 0}70%{rotate:-9deg;translate:0 -2px}78%{rotate:7deg}86%{rotate:-4deg}93%{rotate:2deg}}@keyframes vv-roue{0%,45%{rotate:0deg}72%{rotate:-226deg}78%{rotate:-210deg}84%,to{rotate:-216deg}}
+@media(prefers-reduced-motion:reduce){:is(.btn,.rgr,.qpt,#menuB) .v3{animation:none!important}}.leger2 :is(.btn,.rgr,.qpt,#menuB) .v3{animation:none!important}
+/*fin vivant*/
