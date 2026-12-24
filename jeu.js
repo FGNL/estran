@@ -2881,11 +2881,11 @@ function drawP(p, dt) {
 }
 let slow = 16, eased = 4000, defile = -1e9, voile = 0;
 addEventListener('scroll', e => { if (e.target.id === 'screen') defile = performance.now(); }, { capture: true, passive: true });
-// Le décor se fige sous une fenêtre presque opaque et pendant un défilement de menu ; sous l'eau, dans les menus, 20 images par seconde suffisent.
-function fige(t) { if ($('#modal').hidden && !$('#fin,#lgd')) voile = 0; else voile ||= t; return voile && t - voile > 400 || $('#game').hidden && t - defile < 130; }
+// Le décor se fige sous une fenêtre presque opaque et, sur un appareil modeste, pendant un défilement de menu ; sous l'eau, dans les menus, 20 images par seconde suffisent.
+function fige(t) { if ($('#modal').hidden && !$('#fin,#lgd')) voile = 0; else voile ||= t; return voile && t - voile > 400 || $('#game').hidden && (Allure.n > 0 || slow > 24) && t - defile < 130; }
 Allure.quand(() => size()); // la finesse vient de changer
 function frame(t) {
-  if (t - seaT > Allure.v('pasMer') && !calm && !document.hidden) { seaT = t; const f = fige(t); if (!f && (t - merT > 45 || !$('#game').hidden || !Scene.spot?.z)) { merT = t; drawSea(t); } if (t - defile > 130) Relief.tick(t, voile && f); if (t - ambT > 170) { ambT = t; ambient(); } }
+  if (t - seaT > Allure.v('pasMer') && !calm && !document.hidden) { seaT = t; const f = fige(t); if (!f && (t - merT > 45 || !$('#game').hidden || !Scene.spot?.z)) { merT = t; drawSea(t); } if (t - defile > 130 || !Allure.n) Relief.tick(t, voile && f); if (t - ambT > 170) { ambT = t; ambient(); } }
   if (t - last < 200) { slow += (t - last - slow) * .02; if (t > 4000 && Allure.image(t - last)) { slow = 16; eased = t; } if (slow > 27 && !Allure.bride && t - eased > 5000 && glOn && Scene.ease()) { eased = t; size(); } } const dt = Math.min(40, t - last) / 16.7; last = t;
   if (P.length || fx.dirty) {
     fc.setTransform(dpr, 0, 0, dpr, 0, 0); fc.globalCompositeOperation = 'source-over'; fc.clearRect(0, 0, W, H); fx.dirty = P.length; const L = P; P = [];
@@ -6688,6 +6688,7 @@ void main(){
   const HOTES = '.btn,#end,.pan,.qp,.cof,.talk,.mer-b,.mtr button,.trouv,.regle,.engs button,.cbo section,.xcs,.arcp,.nvb,.lcs button,.mnd>div,.rk,.pn,.rcm,.gl1,#tide,.stat,.dosk,.seg button,.qpd summary,.rgr,.tits button,.chx button,.fins button,.cbh b,.exl section,.cdg button,.plc>div,.fts .on,.hist section,.dial div,.gl,.tip,.say,#hint,.lec,.page,.code,#banner div', RONDS = '#pow,#swap,.nd,.esc,.esk span', CASES = '.case>.im,.ser button';
   const arret = matchMedia('(prefers-reduced-motion: reduce)').matches, N = 1024, imgs = new Map(), liste = new Map(), betes = {};
   let gl = null, cv, U = {}, pret = 0, sale = true, scanT = 0, der = 0, fig = 0, tour = 0, lent = 1, soin = 0, px = 0, py = 0, rang = 0, copies = [], pertes = 0, blanc, masque, rafT = 0;
+  let heure = performance.now(), elan = 1, vuT = 0, cadre = 16; // cadre : durée d'une image du jeu
   const FPS = [24, 14, 9], NET = [2, 1.75, 1.5], NETP = [2.5, 2, 1], BUDGET = [1200000, 520000, 220000], niv = () => Math.min(2, Allure.n + soin);
   const charge = u => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = non; i.src = u; });
 
@@ -6743,19 +6744,22 @@ void main(){
   }
   function scan() {
     for (const [e, o] of liste) if (!e.isConnected) liste.delete(e);
-    [HOTES, RONDS, CASES].forEach((q, quoi) => { for (const e of document.querySelectorAll(q)) { if (liste.has(e) || e.closest('.hc,.tok,.card') || quoi === 2 && !e.closest('.home,.voy,.ser')) continue; const c = document.createElement('canvas'); c.className = 'vvc'; c.setAttribute('aria-hidden', 'true'); liste.set(e, { quoi, c, x: c.getContext('2d'), seed: (liste.size * 7.31 + tour * 1.7) % 60, w: 0, h: 0, n: 0 }); } });
+    [HOTES, RONDS, CASES].forEach((q, quoi) => { for (const e of document.querySelectorAll(q)) { if (liste.has(e) || e.closest('.hc,.tok,.card') || quoi === 2 && !e.closest('.home,.voy,.ser')) continue; const c = document.createElement('canvas'); c.className = 'vvc'; c.setAttribute('aria-hidden', 'true'); liste.set(e, { quoi, c, x: c.getContext('2d'), seed: (liste.size * 7.31 + tour * 1.7) % 60, w: 0, h: 0, n: 0, t: heure, v: heure }); } });
     for (const [e, o] of liste) { if (o.cle !== e.className + e.disabled + document.documentElement.className || !o.ok || Math.abs((o.quoi === 2 ? e.clientWidth : e.offsetWidth + 2 * o.ox) - o.w) > .6 || Math.abs((o.quoi === 2 ? e.clientHeight : e.offsetHeight + 2 * o.oy) - o.h) > .6) lis(e, o); if (niv() > 1 && (o.g === 9 || o.g === 7)) o.ok = false; /* appareil modeste : une peinture nette et fixe plutôt que floue et animée */ if (!o.ok && o.n) { o.c.remove(); e.classList.remove('vv', 'vv-l'); o.n = 0; o.cle = 0; } }
-    const v = document.querySelector('.boss-in,.veil,.cine'), m = document.querySelector('#modal'), z = document.querySelector('#zoom'), top = v || (z && !z.hidden ? z : m && !m.hidden ? m : null); // sous une fenêtre, rien ne bouge
-    const H = innerHeight, W = innerWidth; for (const [e, o] of liste) { o.vu = false; if (!o.ok || top && !top.contains(e)) continue; const r = e.getBoundingClientRect(); o.z = r.width / (o.quoi === 2 ? o.w : Math.max(1, o.w - 2 * o.ox)) || 1; o.vu = r.bottom > 0 && r.top < H && r.right > 0 && r.left < W && r.width > 20 && e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false; }
+    vues(0);
   }
-  const verse = t => { for (const [e, o, x, y, w, h] of copies) { const c = o.x; c.globalCompositeOperation = 'copy'; c.drawImage(cv, x, N - y - h, w, h, 0, 0, w, h); c.globalCompositeOperation = 'source-over'; bestiole(o, t, w / o.w); if (!o.n++ || o.c.parentNode !== e) { e.append(o.c); e.classList.add('vv'); } } copies = []; px = py = rang = 0; };
+  function vues(M) { // ce qui se voit ; M : marge autour de l'écran, pour que les pièces bougent déjà en y entrant
+    const v = document.querySelector('.boss-in,.veil,.cine'), m = document.querySelector('#modal'), z = document.querySelector('#zoom'), top = v || (z && !z.hidden ? z : m && !m.hidden ? m : null); // sous une fenêtre, rien ne bouge
+    const H = innerHeight, W = innerWidth; for (const [e, o] of liste) { o.vu = false; if (!o.ok || top && !top.contains(e)) continue; const r = e.getBoundingClientRect(); o.z = r.width / (o.quoi === 2 ? o.w : Math.max(1, o.w - 2 * o.ox)) || 1; o.vu = r.bottom > -M && r.top < H + M && r.right > -M && r.left < W + M && r.width > 20 && e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false; }
+  }
+  const verse = () => { for (const [e, o, x, y, w, h, t] of copies) { const c = o.x; c.globalCompositeOperation = 'copy'; c.drawImage(cv, x, N - y - h, w, h, 0, 0, w, h); c.globalCompositeOperation = 'source-over'; bestiole(o, t, w / o.w); if (!o.n++ || o.c.parentNode !== e) { e.append(o.c); e.classList.add('vv'); } } copies = []; px = py = rang = 0; };
   function un(e, o, t) {
     const lim = N / Math.max(o.w, o.h), R = Math.min(Math.min(devicePixelRatio || 1, (o.g === 9 ? NETP : NET)[niv()]) * o.z, lim, Math.sqrt((o.g === 7 ? 260000 : 520000) / (o.w * o.h))), w = Math.max(1, Math.round(o.w * R)), h = Math.max(1, Math.round(o.h * R)); if (o.c.width !== w || o.c.height !== h) { o.c.width = w; o.c.height = h; }
-    if (px + w > N) { px = 0; py += rang; rang = 0; } if (py + h > N) verse(t); if (!o.i.t) o.i.t = tex(o.i, 1); gl.bindTexture(gl.TEXTURE_2D, o.i.t); gl.viewport(px, py, w, h);
+    if (px + w > N) { px = 0; py += rang; rang = 0; } if (py + h > N) verse(); if (!o.i.t) o.i.t = tex(o.i, 1); gl.bindTexture(gl.TEXTURE_2D, o.i.t); gl.viewport(px, py, w, h);
     gl.uniform2f(U.O, px, py); gl.uniform2f(U.D, o.w, o.h); gl.uniform1f(U.R, w / o.w); gl.uniform1f(U.T, t / 1000 % 3600 + o.seed); gl.uniform1f(U.G, o.seed); gl.uniform1f(U.K, o.g);
     if (o.g === 9) { gl.uniform4f(U.C, ...o.C); gl.uniform2f(U.P, o.P > 7 ? 9 : o.P % 4, o.P >> 2); gl.uniform2f(U.TS, o.P === 6 || o.P > 7 ? 1 : 0, o.P === 4 || o.P === 5 ? 1 : 0); gl.uniform1f(U.amp, o.P === 4 || o.P === 5 ? .4 : 1); }
     else { gl.uniform2f(U.B, o.bx, o.by); gl.uniform2f(U.SL, o.sx, o.sy); gl.uniform2f(U.TS, o.i.w, o.i.h); gl.uniform2f(U.P, o.mat, 0); gl.uniform4f(U.C, document.documentElement.classList.contains('noel') ? 0 : 1, o.gris, o.gris < 1 ? .84 : 1, 0); }
-    gl.drawArrays(gl.TRIANGLES, 0, 3); copies.push([e, o, px, py, w, h]); px += w; rang = Math.max(rang, h); return w * h;
+    gl.drawArrays(gl.TRIANGLES, 0, 3); copies.push([e, o, px, py, w, h, t]); px += w; rang = Math.max(rang, h); return w * h;
   }
   /* ---------- petites bêtes : dessinées à leur vraie taille par-dessus l'eau ou l'argile, sous le texte ---------- */
   const pose = (c, q, i, x, y, h, a, sens = 1, rot = 0) => { const b = betes[q]; if (!b) return; const f = ((i % b.n) + b.n) % b.n | 0, w = h * b.w / b.h; c.save(); c.globalAlpha = a; c.translate(x, y); if (rot) c.rotate(rot); if (sens < 0) c.scale(-1, 1); c.drawImage(b.i, f % b.c * b.w, (f / b.c | 0) * b.h, b.w, b.h, -w / 2, -h / 2, w, h); c.restore(); };
@@ -6839,13 +6843,15 @@ void main(){
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.setTransform(1, 0, 0, 1, 0, 0);
   }
   function image_(t) {
-    rafT = requestAnimationFrame(image_); if (!gl || document.hidden || typeof Fin !== 'undefined' && Fin.pris) { der = t; return; }
-    const dt = t - der, pas = 1000 / FPS[niv()]; der = t; if (t < fig) return; // pendant un défilement, tout reste figé
-    if (sale || t - scanT > 420) { scanT = t; sale = false; scan(); }
+    rafT = requestAnimationFrame(image_); if (!gl || document.hidden || typeof Fin !== 'undefined' && Fin.pris) { der = t; elan = 0; return; }
+    const dt = t - der, glisse = t < fig, pas = 1000 / FPS[niv()] * (glisse ? 1.4 : 1); der = t; cadre += (Math.min(dt, 80) - cadre) * .12; // sous le doigt : un peu moins souvent, jamais figé
+    // chaque pièce a sa propre horloge, qui s'arrête avec elle : après une pause (scène plein écran, jeu en arrière-plan), elles repartent d'où elles étaient, en douceur, sans saut
+    elan = Math.min(1, elan + dt / 350); heure += Math.min(dt, 60) * elan;
+    if (glisse) { if (t - vuT > 100) { vuT = t; vues(140); } } else if (sale || t - scanT > 420) { scanT = t; sale = false; scan(); }
     // chaque pièce a sa cadence, et le travail s'étale : environ 5 ms par image, en commençant par la plus en retard
-    const L = []; for (const [e, o] of liste) if (o.vu && o.ok && o.i) { const r = o.d ? (t - o.d) / pas : 1.5; if (r > .5) L.push([r, e, o]); } L.sort((a, b) => b[0] - a[0]); if (!L.length || L[0][0] < .92 || t - envoi < 24) return; envoi = t; tour++; // les pièces proches de leur tour partent ensemble
+    const L = []; for (const [e, o] of liste) if (o.vu && o.ok && o.i) { const r = o.d ? (t - o.d) / pas : 1.5; if (r > .5) L.push([r, e, o]); } L.sort((a, b) => b[0] - a[0]); if (!L.length || L[0][0] < .92 || t - envoi < (glisse && cadre > 26 ? 130 : 24)) return; envoi = t; tour++; // les pièces proches de leur tour partent ensemble
     if (dt < 250 && L[0][2].d) lent += (Math.min(L[0][0], 6) - lent) * .04; if ((lent > 1.7 && tour > 60 || lot > 9 && tour > 14) && soin < 2 && !Allure.fort) { soin++; lent = 1; lot = 0; tour = 0; } // l'appareil peine, ou un seul envoi lui prend plus de 9 ms : moins souvent, moins fin
-    try { gl.disable(gl.BLEND); const h0 = performance.now(), B = Math.max(300000, Math.min(BUDGET[niv()], 5 / cout)); let b = 0; for (const [, e, o] of L) { if (b && b + (o.pix || 0) > B) continue; o.d = t; b += o.pix = un(e, o, t); } verse(t); const d = performance.now() - h0; lot += (Math.min(d, 20) - lot) * .12; cout += (d / b - cout) * .15; } catch (x) { console.warn('vivant', x.message); gl = null; for (const [e, o] of [...liste]) lache(e, o); }
+    try { gl.disable(gl.BLEND); const h0 = performance.now(), B = Math.max(300000, Math.min(BUDGET[niv()], 5 / cout)) * (glisse ? .6 : 1); let b = 0; for (const [, e, o] of L) { if (b && b + (o.pix || 0) > B) continue; o.d = t; o.t += Math.min(heure - o.v, 160); o.v = heure; b += o.pix = un(e, o, o.t); } verse(); const d = performance.now() - h0; lot += (Math.min(d, 20) - lot) * .12; cout += (d / b - cout) * .15; } catch (x) { console.warn('vivant', x.message); gl = null; for (const [e, o] of [...liste]) lache(e, o); }
   }
   let envoi = 0, lot = 0, cout = 5 / 400000; // ms par point dessiné, mesuré en continu
   function debut() {
@@ -6855,5 +6861,5 @@ void main(){
       addEventListener('scroll', () => { fig = performance.now() + 140; sale = true; }, { capture: true, passive: true }); addEventListener('resize', () => { sale = true; }); rafT = requestAnimationFrame(image_); });
     Promise.all(Object.entries(VIVANT_IMG).filter(([k]) => k !== 'masques').map(([k, b]) => charge(b.u).then(i => { betes[k] = { ...b, i }; delete betes[k].u; }))).then(() => { pret = 1; });
   }
-  debut(); return { get n() { return [...liste.values()].filter(o => o.vu && o.n).length; }, get liste() { return liste; }, get soin() { return soin; }, pas: t => { sale = true; scan(); for (const [e, o] of liste) if (o.vu && o.ok && o.i) un(e, o, t); verse(t); }, stop: () => cancelAnimationFrame(rafT) };
+  debut(); return { get n() { return [...liste.values()].filter(o => o.vu && o.n).length; }, get liste() { return liste; }, get soin() { return soin; }, pas: t => { sale = true; scan(); for (const [e, o] of liste) if (o.vu && o.ok && o.i) un(e, o, t); verse(); }, stop: () => cancelAnimationFrame(rafT) };
 })();
