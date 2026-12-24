@@ -3146,7 +3146,7 @@ function punch(c, k) { // coup de caméra : le plateau se resserre un instant su
 function shake(n) { if (!calm) $('#game').animate([0, 1, -1, .6, -.4, 0].map(k => ({ transform: `translate(${k * n}px,${-k * n * .7}px)` })), { duration: 260 }); }
 async function banner(t, c, ms = 750) { const b = $('#banner'), d = document.createElement('div'); d.textContent = t; if (c) d.style.setProperty('--b', c); b.replaceChildren(d); d.animate([{ transform: 'scaleX(0) rotate(-3deg)' }, { transform: 'scaleX(1.06) rotate(-2deg)', offset: .22 }, { transform: 'scaleX(1) rotate(-2deg)', offset: .8 }, { transform: 'scaleX(1) rotate(-2deg)', opacity: 0 }], { duration: ms + 250, fill: 'forwards' }); await sleep(ms); }
 const LINES0 = { ...Dive.LINES, recif: [Lg("Tout repousse, même après moi."), Lg("Regardez-le fleurir !")], braise: [Lg("J’ai apporté le feu. Vous, l’eau, j’espère ?"), Lg("Toutes les pièces, FEU !")], abysse: [Lg("Le fond vous a gardé une place."), Lg("Le cortège se met en marche.")], orage: [Lg("Trois secondes entre l’éclair et le bruit. Comptez."), Lg("Le ciel est à moi.")] };
-const POIDS = [['.tok,.hero', 6], ['#histo', 3], ['#pow,#swap,#end,#menuB,.deck,.bar.me .who', 5], ['.bar.foe .who,.backs', 2], ['#hand', 7], ['#tide,#combo:not([hidden])', 4], ['.say,.tip.on', 9], ['#zoom:not([hidden])>*', 8], ['#hint', .15]];
+const POIDS = [['.tok,.hero', 6], ['#histo', 3], ['#pow,#swap,#end,#menuB,.deck,.bar.me .who', 5], ['.bar.foe .who,.backs', 2], ['#hand', 7], ['#tide', 4], ['#combo:not([hidden])', 9], ['.say,.tip.on', 9], ['#zoom:not([hidden])>*', 8], ['#hint', .15]];
 function pose(d, ancre, larg, Z = []) { // d est déjà dans la page ; ancre = élément concerné ; larg = largeurs possibles
   const haut = Math.max(0, parseFloat(getComputedStyle($('#game')).paddingTop) - 6); // jamais sous l'heure du téléphone
   const jeu = $('#game').getBoundingClientRect(), M = POIDS.flatMap(([q, k]) => $$(q).filter(e => e !== d).map(e => { if (e.matches('.tok')) { const x = jeu.left + e.offsetLeft, y = jeu.top + e.offsetTop; return [x - 3, y - 3, x + e.offsetWidth + 3, y + e.offsetHeight + 4, k]; } // la place finale, même si la créature tombe encore
@@ -3177,6 +3177,10 @@ function gloss(id, m, duel) { // en duel, ni famille ni rareté : la carte les m
   if (m?.z) L.push([Lg("Gelée"), GLOSS['Gèle']]); if (m?.x) L.push([Lg("Muette"), Lg("Ses effets ont été retirés.")]);
   return `<div class="gl">${L.map(([a, b]) => `<div>${Lg('<b>{0}</b> : {1}', Lg(a), Lg(b))}</div>`).join('')}</div>`;
 }
+function infoPerles() { // les deux réserves de perles : ce qui les remplit, ce qu'elles paient
+  const S = G || V, large = RULES[S.rule]?.res;
+  return `<div class="gl per"><div><i class="pb" aria-hidden="true"></i><div><h4>${Lg("Perles")}</h4><p>${Lg("Elles reviennent à chaque tour, une de plus à chaque fois, jusqu’à 10. Elles paient tout : créatures, sorts et pouvoir.")}</p></div></div><div><i class="pr" aria-hidden="true"></i><div><h4>${Lg("Réserve")}</h4><p>${large ? Lg("La Réserve garde jusqu’à 6 perles et paie aussi les créatures.") : Lg("Vos perles non dépensées, {0} au plus. Elles paient seulement vos sorts et Repêcher.",resMax(S, 0))}</p></div></div></div>`;
+}
 function infoBouton(k) { // carte de sort dessinée à partir du bouton : ce qu'il fait, ce qu'il coûte, pourquoi il attend
   const q = V.P[0], S = G || V, h = HEROES[q.hero], pow = k === 'pow', c = pow ? pcost(V, 0) : q.rel.includes('boussole') ? 0 : 1, [n, t] = pow ? q.up ? h.p2 : h.p1 : [Lg("Repêcher"), Lg("Glissez ici une carte de votre main : elle va sous la pioche et vous en piochez une autre.")], a = S.P[0], per = n => Lg("{0} perle{0:|s}",n);
   const etat = V.act !== 0 ? Lg("Attendez votre tour.") : (pow ? a.used : a.sw) ? Lg("Déjà utilisé ce tour-ci.") : (pow ? a.mana : a.mana + a.res) < c ? Lg("Il vous faut {0}.",per(c)) : (pow ? canPow(S, 0) : canSwap(S, 0)) ? Lg("Prêt, pour {0}.",c ? per(c) : Lg("0 perle")) : pow ? Lg("Pas de cible, ou plage pleine.") : Lg("Votre pioche est vide.");
@@ -3188,8 +3192,8 @@ function infoBouton(k) { // carte de sort dessinée à partir du bouton : ce qu'
 let zoomP = null, lu = null; // lu : la carte que le joueur lit, null pendant une carte adverse
 const finLu = () => { if (lu) zoom(); }; // ferme sa lecture, jamais la carte que l'adversaire montre
 function zoom(id, e, m) {
-  const z = $('#zoom'); if (!id) { z.hidden = true; zoomP = lu = null; return; } lu = e; const btn = id === 'pow' || id === 'swap', duel = G && ctx && !$('#game').hidden;
-  z.innerHTML = btn ? infoBouton(id) : card(id) + (duel ? Combat.glose(V, ctx, id, m) : '') + gloss(id, m, duel) + `<div class="zm-t"><b>${C[id].n}</b>${cardText(C[id]) ? '<i>·</i>' + cardText(C[id]) : ''}</div>`;
+  const z = $('#zoom'); if (!id) { z.hidden = true; zoomP = lu = null; return; } lu = e; const btn = id === 'pow' || id === 'swap' || id === 'per', duel = G && ctx && !$('#game').hidden;
+  z.innerHTML = id === 'per' ? infoPerles() : btn ? infoBouton(id) : card(id) + (duel ? Combat.glose(V, ctx, id, m) : '') + gloss(id, m, duel) + `<div class="zm-t"><b>${C[id].n}</b>${cardText(C[id]) ? '<i>·</i>' + cardText(C[id]) : ''}</div>`;
   z.hidden = false; placeZoom(e, !btn && $('.tgt') ? 1 : 0); Relief.scan();
 }
 function placeZoom(e, vise, but) { // vise : une cible est à choisir ; but : la cible d'une carte adverse
@@ -3220,7 +3224,7 @@ const face = (h, p) => ctx?.mode === 'dive' && (!p || h === 'reflet') ? art('sui
 function hero(p) {
   const q = V.P[p], h = HEROES[q.hero], e = $('#h' + p); if (!p) CarnetUI.pose(q.hero); if (e.dataset.k !== q.hero + ctx.mode) { e.dataset.k = q.hero + ctx.mode; e.dataset.f = q.hero; e.dataset.rig = ctx.mode === 'dive' && (!p || q.hero === 'reflet') ? 'suit_' + ctx.setup.h0 : q.hero; e.innerHTML = `<div class="pic">${face(q.hero, p)}</div>${p ? '' : CarnetUI.LUX}<span class="arm"></span><span class="hp"></span><i class="lu"></i>`; e.setAttribute('aria-label', h.n); }
   e.querySelector('.hp').textContent = Math.max(0, q.hp); const a = e.querySelector('.arm'); a.textContent = q.armor; a.hidden = !q.armor; e.classList.toggle('up', !!q.up && !h.foe); e.classList.toggle('boss', !!h.boss); e.classList.toggle('inv', q.hero === 'reflet'); e.classList.toggle('vivant', Anime.a(e.dataset.rig));
-  const cap = resMax(V, p), nb = `<span class="np"><i class="on"></i><b>${q.mana}</b>/${Math.max(q.mx, q.mana)}</span><span class="np or"><i class="res on"></i><b>${q.res}</b>/${cap}</span>`, pr = p && ctx.mode === 'enigme' ? '' : `<div class="pearls" title="${Lg("Perles et Réserve")}">${nb}${p ? '' : Array.from({ length: Math.max(q.mx, q.mana) }, (_, i) => `<i class="${i < q.mana ? 'on' : ''}"></i>`).join('') + Array.from({ length: cap }, (_, i) => `<i class="res ${i < q.res ? 'on' : ''}"></i>`).join('')}</div>`; e.classList.toggle('bas', q.hp > 0 && q.hp <= Math.max(7, q.max * .3) && V.win == null);
+  const cap = resMax(V, p), nb = `<span class="np"><i class="on"></i><b>${q.mana}</b>/${Math.max(q.mx, q.mana)}</span><span class="np or"><i class="res on"></i><b>${q.res}</b>/${cap}</span>`, pr = p && ctx.mode === 'enigme' ? '' : `<div class="pearls" role="img" aria-label="${Lg("Perles et Réserve")}">${nb}${p ? '' : Array.from({ length: Math.max(q.mx, q.mana) }, (_, i) => `<i class="${i < q.mana ? 'on' : ''}"></i>`).join('') + Array.from({ length: cap }, (_, i) => `<i class="res ${i < q.res ? 'on' : ''}"></i>`).join('')}</div>`; e.classList.toggle('bas', q.hp > 0 && q.hp <= Math.max(7, q.max * .3) && V.win == null);
   $('#w' + p).innerHTML = `<b>${p && ctx.foeName || h.n}</b>${!p && /^(duel|run|boss|dive)$/.test(ctx.mode) && Carnet.HS.includes(q.hero) ? Niveaux.med(Carnet.nivH(CarnetUI.e, q.hero)) : ''}${pr}${h.foe ? h.rule ? `<div class="rl1">${h.rule[0]}${h.cd ? ` : ${h.cd(V)}` : ''}</div>` : '' : `<div class="quest" title="${q.up ? Lg("Éveil accompli") : Lg("Éveil : {0}",h.qt)}"><i style="width:${q.up ? 100 : q.q / h.goal * 100}%"></i></div>`}`;
   $('#k' + p).textContent = q.deck.length;
 }
@@ -3501,6 +3505,10 @@ function up(ev) {
   if (!lire) tap(d.e, s); if (doigt) finLu(); layHand();
 }
 addEventListener('blur', finLu); document.addEventListener('visibilitychange', () => { if (document.hidden) finLu(); });
+/* Perles : toucher la plaque d'un capitaine explique les deux compteurs ; la bulle reste 9 secondes, ou jusqu'au toucher suivant. */
+let perT = 0, perF = 0; const perlesDe = t => { const e = t.closest?.('#game .who'); return e && V && !drag && !sel && $('#modal').hidden && !/^(lecon|enigme)$/.test(ctx?.mode) && e.querySelector('.pearls') ? e : null; };
+addEventListener('pointerdown', ev => { perF = 0; if (lu?.matches?.('.who')) { perF = ev.target.closest?.('.who') === lu; clearTimeout(perT); zoom(); } }, true);
+$('#game').addEventListener('click', ev => { const e = perlesDe(ev.target); if (!e || perF || ev.pointerType === 'mouse' && lu === e) return; ev.stopImmediatePropagation(); zoom('per', e); vibre(8); clearTimeout(perT); perT = setTimeout(() => { if (lu === e) zoom(); }, 9000); });
 /* Appui long sur les deux boutons ronds : leur descriptif reste tant que le doigt est posé, et le relâcher ne déclenche rien. */
 const aide = e => e.id !== 'swap' || ctx?.mode !== 'enigme'; // dans une énigme, ce bouton annule le dernier coup
 let appui = null, muet = 0;
@@ -3524,7 +3532,7 @@ function tap(e, s) {
   if (e.classList.contains('hero')) return heroBox(+e.id[1]); if (t != null) { const m = find(V, t); m && zoom(m.id, e, m); }
 }
 $('#game').addEventListener('click', ev => { if (ev.target.closest('.tok,.hc,.hero,button') || presCarte(ev)) return; if (sel && !sel.need && sel.u != null && ready()) return void doAct(toA(sel)); sel = null; clearAim(); zoom(); if (V && !busy) render(V); });
-$('#game').addEventListener('pointerover', ev => { if (ev.pointerType !== 'mouse' || drag) return; const e = ev.target.closest('.hc,.tok,#pow,#swap'); if (!e || e !== lu) finLu(); if (!e || e === lu || !V || busy && !libre()) return; if (e.id) return void (aide(e) && zoom(e.id, e)); const u = +e.dataset.u; if (e.classList.contains('hc')) zoom(V.P[0].hand.find(c => c.u === u)?.id, e); else { const m = find(V, u); m && zoom(m.id, e, m); } });
+$('#game').addEventListener('pointerover', ev => { if (ev.pointerType !== 'mouse' || drag) return; const e = ev.target.closest('.hc,.tok,#pow,#swap,.who'); if (!e || e !== lu) finLu(); if (!e || e === lu || !V || busy && !libre()) return; if (e.matches('.who')) return void (e.querySelector('.pearls') && !/^(lecon|enigme)$/.test(ctx?.mode) && zoom('per', e)); if (e.id) return void (aide(e) && zoom(e.id, e)); const u = +e.dataset.u; if (e.classList.contains('hc')) zoom(V.P[0].hand.find(c => c.u === u)?.id, e); else { const m = find(V, u); m && zoom(m.id, e, m); } });
 $('#game').addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !drag) finLu(); });
 $('#end').onclick = () => { if (ready()) { sfx.click(); doAct({ t: 'end' }); } };
 $('#swap').onclick = () => { if (ctx.mode === 'enigme') return DefisUI.annule(); if (!ready() || !canSwap(G, 0)) return swapBox(); sel = sel?.swap ? null : { swap: 1 }; clearAim(); render(V); };
