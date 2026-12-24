@@ -5,12 +5,17 @@
   const E = $('#charge'), q = s => E.querySelector(s), calme = matchMedia('(prefers-reduced-motion:reduce)').matches, POSSIBLE = 'serviceWorker' in navigator && 'caches' in window, ICONE = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
   const JOUR = new Date(), NOEL = JOUR > new Date(2026, 11, 24, 20) && JOUR < new Date(2027, 0, 1, 6);
 
+  // ---------- langue : le dictionnaire (langues/<code>.js) est chargé juste avant ce fichier ----------
+  const LG = window.ESTRAN_DICO ? window.ESTRAN_LG : 'fr', T = (k, ...a) => (window.ESTRAN_DICO?.t[k] ?? k).replace(/\{(\d)\}/g, (m, i) => a[i] ?? m), NB = o => o.toLocaleString({ pt: 'pt-BR', zh: 'zh-CN', tw: 'zh-TW' }[LG] || LG, { minimumFractionDigits: o < 10 ? 1 : 0, maximumFractionDigits: o < 10 ? 1 : 0 });
+  if (LG !== 'fr') { document.documentElement.lang = { zh: 'zh-Hans', tw: 'zh-Hant', pt: 'pt-BR' }[LG] || LG; document.documentElement.classList.add('lg-' + LG); [E, ...E.querySelectorAll('[aria-label]')].forEach(e => e.setAttribute('aria-label', T(e.getAttribute('aria-label')))); }
+  const COMPLET = T('Jeu complet gardé sur cet appareil, jouable sans réseau.');
+
   // ---------- phrases ----------
-  const PHRASES = ['On gonfle les vagues à la bouche…', 'On réveille les marmottes. Doucement.', 'On compte les grains de sable. On en était à combien ?', 'On demande à la marée de patienter…', 'On apprend aux crabes à marcher droit…', 'On repasse les voiles, pli par pli…', 'On cherche la clé du casier. Elle est dans le casier.', 'On cire la moustache du capitaine…', 'On négocie avec un goéland pour récupérer les frites…', 'On mélange les cartes. Une mouette surveille.', 'On remonte le phare. Il était en kit.', 'On sale la mer à la main…', 'On fait goûter la soupe au kraken. Il en reprend.', 'On accorde les cornes de brume…', 'On peigne les algues dans le bon sens…', 'On démêle huit tentacules et un lacet…', 'On explique les règles à un bigorneau. C’est long.', 'On vérifie que l’eau est bien mouillée…', 'On rebouche la barque. Encore.', 'On polit les perles, on n’en croque aucune…', 'On apprend le mot « babord » aux moussaillons. L’autre droite !', 'On souffle dans un coquillage. Personne ne répond.', 'On range la tempête dans son tiroir…', 'On retrouve la jambe de bois. Elle flottait.', 'On paie la sirène en heures supplémentaires…', 'On chatouille une huître pour voir sa perle…', 'On met la lune en place pour la marée haute…', 'On demande son chemin à une étoile de mer. Cinq réponses.', 'On sèche les poissons. Ils ne comprennent pas pourquoi.', 'On enlève le sable des chaussettes. De toutes.', 'On cherche l’horizon. Il recule.', 'On fait croire au leviathan que c’est complet…'].map(t => t.replace('babord', 'bâbord').replace('leviathan', 'léviathan'));
+  const PHRASES = ['On gonfle les vagues à la bouche…', 'On réveille les marmottes. Doucement.', 'On compte les grains de sable. On en était à combien ?', 'On demande à la marée de patienter…', 'On apprend aux crabes à marcher droit…', 'On repasse les voiles, pli par pli…', 'On cherche la clé du casier. Elle est dans le casier.', 'On cire la moustache du capitaine…', 'On négocie avec un goéland pour récupérer les frites…', 'On mélange les cartes. Une mouette surveille.', 'On remonte le phare. Il était en kit.', 'On sale la mer à la main…', 'On fait goûter la soupe au kraken. Il en reprend.', 'On accorde les cornes de brume…', 'On peigne les algues dans le bon sens…', 'On démêle huit tentacules et un lacet…', 'On explique les règles à un bigorneau. C’est long.', 'On vérifie que l’eau est bien mouillée…', 'On rebouche la barque. Encore.', 'On polit les perles, on n’en croque aucune…', 'On apprend le mot « bâbord » aux moussaillons. L’autre droite !', 'On souffle dans un coquillage. Personne ne répond.', 'On range la tempête dans son tiroir…', 'On retrouve la jambe de bois. Elle flottait.', 'On paie la sirène en heures supplémentaires…', 'On chatouille une huître pour voir sa perle…', 'On met la lune en place pour la marée haute…', 'On demande son chemin à une étoile de mer. Cinq réponses.', 'On sèche les poissons. Ils ne comprennent pas pourquoi.', 'On enlève le sable des chaussettes. De toutes.', 'On cherche l’horizon. Il recule.', 'On fait croire au léviathan que c’est complet…'].map(t => t.replace('babord', 'bâbord').replace('leviathan', 'léviathan'));
   if (NOEL) PHRASES.unshift('On décroche les guirlandes du mât. Non, on les raccroche.', 'On met un bonnet au phare…', 'On emballe un crabe. Il refuse le ruban.', 'On laisse une carotte pour les hippocampes…', 'On cherche la cheminée du bateau pour le Père Noël…');
   let vues = [], fixe = 0, tp = 0;
   const texte = t => { const p = q('.ct'); if (p.textContent === t) return; if (!p.textContent) { p.textContent = t; return; } p.classList.add('f'); setTimeout(() => { p.textContent = t; p.classList.remove('f'); }, 250); };
-  const phrase = () => { if (fixe) return; if (!vues.length) vues = PHRASES.map(t => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]); texte(vues.pop()); };
+  const phrase = () => { if (fixe) return; if (!vues.length) vues = PHRASES.map(t => T(t)).map(t => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]); texte(vues.pop()); };
   const dis = (t, note = '') => { fixe = t ? 1 : 0; if (t) texte(t); else phrase(); petit = note; };
 
   // ---------- jauge : la mer remplit le tube, la barque la suit ----------
@@ -36,7 +41,7 @@
   // ---------- copie sur l'appareil ----------
   const json = (x, o) => new Response(JSON.stringify(x), { headers: { 'Content-Type': 'application/json' }, ...o }), MEMO = './gardes.json', lis = async (c, k) => { try { const r = await c.match(k); return r ? await r.json() : null; } catch { return null; } };
   const attends = (p, ms) => ms ? Promise.race([p, W(ms).then(() => { throw Error('délai'); })]) : p, prendre = async (u, ms) => { const r = await attends(fetch(u + '?' + Date.now(), NEUF), ms); if (!r.ok) throw Error(r.status); return attends(r.json(), ms); };
-  const ORDRE = k => /^charge\//.test(k) ? 0 : /^(\.\/|jeu\.js|style\.css|site\.js)$|^polices/.test(k) ? 1 : 2; // de quoi jouer d'abord, le reste ensuite
+  const ORDRE = k => /^charge\//.test(k) ? 0 : /^(\.\/|jeu\.js|style\.css|site\.js)$|^polices/.test(k) || k === `langues/${LG}.js` ? 1 : 2; // de quoi jouer d'abord, le reste ensuite
   async function recois(k, [hash, poids], c, note) { // un fichier, vérifié avant d'être rangé
     for (let e = 0; ; e++) { let lu = 0; try {
       const r = await attends(fetch(k + '?h=' + hash, NEUF), 30000); if (!r.ok) throw Error(r.status); const T = r.headers.get('Content-Type') || '', P = [], L = r.body?.getReader?.();
@@ -75,42 +80,42 @@
   let lance = null; const ajoute = (t, o) => new Promise((ok, no) => { const e = Object.assign(document.createElement(t), o); e.onload = ok; e.onerror = () => { e.remove(); no(Error(o.src || o.href)); }; (t === 'link' ? document.head : document.body).append(e); });
   const jeu = depart => lance ||= (async () => {
     lien(); dis('', ''); const p = v => avance(depart + (100 - depart) * v); p(.1); await W(60); try { if (localStorage.getItem(NOTE) !== '2') localStorage.removeItem('estran.allure'); } catch {} p(.25);
-    try { await ajoute('link', { rel: 'stylesheet', href: 'style.css?' + ICI }); p(.55); await ajoute('script', { src: 'jeu.js?' + ICI }); } catch { lance = null; dis('La mer est coupée. Le jeu n’a pas pu se charger.', 'Vérifiez le réseau'); lien('Réessayer', () => { lien(); jeu(depart); }); return; }
+    try { await ajoute('link', { rel: 'stylesheet', href: 'style.css?' + ICI }); p(.55); await ajoute('script', { src: 'jeu.js?' + ICI }); } catch { lance = null; dis(T('La mer est coupée. Le jeu n’a pas pu se charger.'), T('Vérifiez le réseau')); lien(T('Réessayer'), () => { lien(); jeu(depart); }); return; }
     new MutationObserver(affiche).observe($('#screen'), { childList: true }); affiche(); p(.8); await stable(1800); p(.9); await jauger(); pret = bouton; p(1);
   })();
   function bouton() {
     const b = q('.cg'), n = q('.cn'); clearInterval(tp); n.style.opacity = 0; b.hidden = false; let maj = ''; try { maj = sessionStorage.getItem('maj'); sessionStorage.removeItem('maj'); sessionStorage.removeItem('estran.saut'); } catch {}
-    if (maj === ICI && maj) dis('Moonstrand est à jour. Bon vent !');
+    if (maj === ICI && maj) dis(T('Moonstrand est à jour. Bon vent !'));
     const touche = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } }; addEventListener('keydown', touche);
     b.onclick = () => { b.onclick = null; removeEventListener('keydown', touche); navigator.vibrate?.(12); setTimeout(() => E.classList.add('part'), 90); setTimeout(() => { cancelAnimationFrame(boucle); E.remove(); suite(); }, 700); };
   }
 
   // ---------- pendant le jeu : la suite arrive en fond, jamais appliquée au milieu d'une partie ----------
-  let neuve = '', etat = '', mot = 'Mettre à\u00a0jour', prise = false, vuA = 0;
+  let neuve = '', etat = '', mot = LG === 'fr' ? 'Mettre à\u00a0jour' : T('Mettre à jour'), prise = false, vuA = 0;
   const st = document.createElement('style'); st.textContent = '#maj{position:absolute;z-index:5;top:calc(14px + var(--st));right:var(--mg);width:104px;min-height:54px;padding:0;font-size:16px;line-height:1.05;white-space:normal;animation:maj .6s cubic-bezier(.2,1.3,.4,1)}@media(max-height:760px){#maj{top:calc(4px + var(--st))}}@media(min-width:600px){#maj{right:calc(var(--mg) + 142px)}}@keyframes maj{from{opacity:0;transform:translateY(-20px)}}'; document.head.append(st);
   function affiche() {
     const h = $('#screen .home'); let b = $('#maj'); if (!neuve || !h) b?.remove(); else { if (!b) { b = document.createElement('button'); b.id = 'maj'; b.className = 'btn sm pri'; b.onclick = installe; h.style.position = 'relative'; h.append(b); } if (b.textContent !== mot) b.textContent = mot; b.disabled = prise; }
     const g = $('.garde'); if (g && etat) g.textContent = etat; // l'état de la copie se lit dans Paramètres
   }
   const dit = t => { etat = t; affiche(); };
-  async function installe() { if (prise) return; prise = true; mot = 'Préparation…'; affiche(); try { if (POSSIBLE) await pose(); sessionStorage.setItem('maj', neuve); } catch {} location.reload(); }
+  async function installe() { if (prise) return; prise = true; mot = T('Préparation…'); affiche(); try { if (POSSIBLE) await pose(); sessionStorage.setItem('maj', neuve); } catch {} location.reload(); }
   async function cherche() {
     if (!ICI || prise || neuve || document.hidden || enCours || Date.now() - vuA < 20000) return; vuA = Date.now();
-    try { const { v } = await prendre('version.json', 15000), m = POSSIBLE ? await lis(await caches.open('estran'), MEMO) || {} : {}; if (POSSIBLE && navigator.serviceWorker.controller && (v !== ICI || !m['*'])) { const P = await prendre('paquet.json', 20000); await recoit(P, (f, t) => dit(`${m['*'] ? 'Mise à jour' : 'Jeu'} en cours de copie : ${Math.floor(f / t * 100)} %`)); dit('Jeu complet gardé sur cet appareil, jouable sans réseau.'); if (P.v !== ICI) neuve = P.v; } else if (v !== ICI) neuve = v; affiche(); } catch { if (etat && !/complet/.test(etat)) dit('Copie en attente du réseau.'); }
+    try { const { v } = await prendre('version.json', 15000), m = POSSIBLE ? await lis(await caches.open('estran'), MEMO) || {} : {}; if (POSSIBLE && navigator.serviceWorker.controller && (v !== ICI || !m['*'])) { const P = await prendre('paquet.json', 20000); await recoit(P, (f, t) => dit(T(m['*'] ? 'Mise à jour en cours de copie : {0} %' : 'Jeu en cours de copie : {0} %', Math.floor(f / t * 100)))); dit(COMPLET); if (P.v !== ICI) neuve = P.v; } else if (v !== ICI) neuve = v; affiche(); } catch { if (etat && etat !== COMPLET) dit(T('Copie en attente du réseau.')); }
   }
   function suite() { setTimeout(cherche, 2500); setInterval(cherche, 300000); addEventListener('online', cherche); document.addEventListener('visibilitychange', cherche); }
 
   async function depart() {
     if (!POSSIBLE) return jeu(0); const NS = navigator.serviceWorker;
     try { await NS.register('sw.js'); await attends(NS.ready, 6000); if (!NS.controller) await attends(new Promise(r => NS.addEventListener('controllerchange', r, { once: true })), 3000).catch(() => {}); } catch { if (!NS.controller) return jeu(0); }
-    if (ICONE) navigator.storage?.persist?.(); avance(4); const c = await caches.open('estran'); if (recharge(await pose())) return; let m = await lis(c, MEMO) || {}; const complet = !!m['*'], fin = () => { if (complet || m['*']) etat = 'Jeu complet gardé sur cet appareil, jouable sans réseau.'; };
+    if (ICONE) navigator.storage?.persist?.(); avance(4); const c = await caches.open('estran'); if (recharge(await pose())) return; let m = await lis(c, MEMO) || {}; const complet = !!m['*'], fin = () => { if (complet || m['*']) etat = COMPLET; };
     let P; try { if (complet && m['@']) { const { v } = await prendre('version.json', navigator.onLine ? 2500 : 1); if (v === m['@']) { fin(); return recharge(v) || jeu(12); } } P = await prendre('paquet.json', complet ? 5000 : 20000); } catch { P = null; }
-    if (!P) { if (complet) { fin(); return jeu(12); } if (navigator.onLine && ICI) return jeu(12); dis('Pas de réseau à l’horizon. La première fois, il en faut un peu.', 'Le chargement reprendra tout seul'); lien('Réessayer', () => location.reload()); addEventListener('online', () => location.reload(), { once: true }); return; }
-    const D = performance.now(), Mo = o => (o / 1e6).toFixed(o < 1e7 ? 1 : 0).replace('.', ','), gros = () => complet ? 'Mise à jour' : 'Première installation'; let assez = false, coupe = false;
-    const suivi = (f, t, base) => { if (lance) return; assez = complet || base; if (!coupe) petit = t ? `${gros()} : ${Mo(t)} Mo` : ''; avance(6 + 82 * (t ? f / t : 1)); if (assez && performance.now() - D > 5000 && t - f > 3e6 && q('.cr').hidden) lien(complet ? 'Jouer sans attendre la mise à jour' : 'Jouer sans attendre la fin', () => jeu(but)); };
+    if (!P) { if (complet) { fin(); return jeu(12); } if (navigator.onLine && ICI) return jeu(12); dis(T('Pas de réseau à l’horizon. La première fois, il en faut un peu.'), T('Le chargement reprendra tout seul')); lien(T('Réessayer'), () => location.reload()); addEventListener('online', () => location.reload(), { once: true }); return; }
+    const D = performance.now(), Mo = o => NB(o / 1e6), gros = o => T(complet ? 'Mise à jour : {0} Mo' : 'Première installation : {0} Mo', o); let assez = false, coupe = false;
+    const suivi = (f, t, base) => { if (lance) return; assez = complet || base; if (!coupe) petit = t ? gros(Mo(t)) : ''; avance(6 + 82 * (t ? f / t : 1)); if (assez && performance.now() - D > 5000 && t - f > 3e6 && q('.cr').hidden) lien(complet ? T('Jouer sans attendre la mise à jour') : T('Jouer sans attendre la fin'), () => jeu(but)); };
     for (let essai = 0; ; essai++) {
-      try { await recoit(P, suivi); if (lance) { if (P.v !== ICI) { neuve = P.v; affiche(); } dit('Jeu complet gardé sur cet appareil, jouable sans réseau.'); return; } break; }
-      catch { if (lance) return; if (complet && !navigator.onLine) { fin(); return jeu(but); } coupe = true; dis('Le vent est tombé. On attend que le réseau revienne…', 'Rien n’est perdu, ça reprend tout seul'); if (assez) lien('Jouer quand même', () => jeu(but)); await Promise.race([W(Math.min(30000, 3000 * 2 ** essai)), new Promise(r => addEventListener('online', r, { once: true }))]); if (lance) return; coupe = false; dis(''); try { P = await prendre('paquet.json', 15000); } catch {} }
+      try { await recoit(P, suivi); if (lance) { if (P.v !== ICI) { neuve = P.v; affiche(); } dit(COMPLET); return; } break; }
+      catch { if (lance) return; if (complet && !navigator.onLine) { fin(); return jeu(but); } coupe = true; dis(T('Le vent est tombé. On attend que le réseau revienne…'), T('Rien n’est perdu, ça reprend tout seul')); if (assez) lien(T('Jouer quand même'), () => jeu(but)); await Promise.race([W(Math.min(30000, 3000 * 2 ** essai)), new Promise(r => addEventListener('online', r, { once: true }))]); if (lance) return; coupe = false; dis(''); try { P = await prendre('paquet.json', 15000); } catch {} }
     }
     lien(); petit = ''; m['*'] = 1; if (complet) try { sessionStorage.setItem('maj', P.v); } catch {} await pose(); if (recharge(P.v)) return; fin(); return jeu(88);
   }
