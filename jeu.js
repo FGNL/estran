@@ -3587,7 +3587,7 @@ async function launch(o) {
 }
 function resume(s = store.get('duel')) { if (!s) return home(); G = s.G; ctx = s.ctx; Combat.charge(s.hist); busy = true; file = []; depart = true; sel = null; const g = G, cam = /dive|boss/.test(ctx.mode) ? null : Entree.prise(); stage(); show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); Entree.va(cam, opt.fast).then(() => { if (G === g) { depart = false; busy = false; render(clone(G)); next(); } }); } else { depart = false; busy = false; render(clone(G)); next(); } }
 // Décor et musique du combat en cours
-function stage() { Coffre.libere(); Dos.prete(Decks.dosDe(ctx.setup)); { const g = G; setTimeout(() => G === g && Fin.chauffe([G.P[0].hero, G.P[1].hero]), 500); setTimeout(() => G === g && (Legendes.chauffe(G.P.flatMap(q => [...q.hand.map(c => c.id), ...q.deck]))), 6000); } const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
+function stage() { Coffre.libere(); Dos.prete(Decks.dosDe(ctx.setup)); { const g = G; setTimeout(() => G === g && Fin.chauffe([G.P[0].hero, G.P[1].hero]), 500); setTimeout(() => G === g && (Legendes.chauffe(G.P.flatMap(q => [...q.hand.map(c => c.id), ...q.deck])), !calm && [...G.P[0].hand.map(c => c.id), ...G.P[0].deck].some(i => C[i]?.l && col.ir?.[i]) && Mue.prepare()), 6000); } const g = $('#game'); g.className = ''; Dos.adverse(G.P[1].hero); if (ctx.mode === 'dive') { Plongee.stage(ctx.setup); g.className = 'dive z' + ((Scene.spot?.z) || 1); } else if (ctx.mode === 'boss') { const i = Arch.ISLES.findIndex(x => x[2].includes(ctx.setup.h1)); Scene.set({ isle: i + 1 }); g.className = 'isle is' + (i + 1); Son.play(['auberge', 'z2', 'b1', 'b3'][i], 1); } else { Scene.set(ctx.setup?.scene || (ctx.setup?.eau ? { z: 1, f: 'kelp' } : null)); Son.play('plage'); } }
 function finish() {
   $('#game').classList.add(...(G.win === 2 ? ['coule0', 'coule1'] : ['coule' + (1 - G.win)])); // le vaincu ne revient pas derrière le résultat, même après un abandon
   if (ctx.mode === 'lecon') { const w = G.win === 0; G = null; busy = false; zoom(); clearAim(); return Tuto.fin(w); }
@@ -4581,24 +4581,30 @@ const Legendes = (() => {
     }
   }
 
-  async function entre(id, place, { hors = false, z: plan = 0 } = {}) { // hors du duel (casier, collection) : place() rend une carte déjà affichée, contenant .pic > img ; elle est cachée jusqu'au choc ; z : plan de la scène
+  // légendaire nacrée : elle sort d'une perle, l'illustration prend le reflet d'une vraie plaque de nacre, et son cadre est celui des cartes nacrées
+  let pieces = null; const nacre = () => pieces ??= Promise.all([image(variable('--legn')), image(MUE_IMG.liquide)]);
+  function nacrer(im, fond) { const c = document.createElement('canvas'), n = c.width = c.height = im.naturalWidth || 512, x = c.getContext('2d'), w = fond.width, h = fond.height * .66; x.drawImage(im, 0, 0, n, n); for (const [m, a] of [['soft-light', .70], ['screen', .10]]) { x.globalCompositeOperation = m; x.globalAlpha = a; x.drawImage(fond, 0, fond.height - h, w, h, 0, 0, n, n); } return c; }
+  const sonPerle = k => ({ perle: () => UI.sfx.bub(), fend: () => { UI.sfx.fele(1); UI.vibre(12); }, eclat: () => { UI.sfx.eclate(); UI.vibre(35); } })[k]?.();
+
+  async function entre(id, place, { hors = false, z: plan = 0, attend = null } = {}) { // attend() : appelée quand tout est prêt ; l'arrivée part quand sa promesse aboutit, false l'annule ; // hors du duel (casier, collection) : place() rend une carte déjà affichée, contenant .pic > img ; elle est cachée jusqu'au choc ; z : plan de la scène
     id = nu(id); if (calme()) return false; if (etat < 2) await Promise.race([charge(), new Promise(r => setTimeout(r, 900))]); if (etat !== 2 || !Fin.pret) return false;
     Fin.presse = 1; await queue; await Fin.occupe; Fin.presse = 0; if (Fin.pris || calme()) return false; const d = carteDe(id), L = Fin3.Leg, T = L.TPS, g = UI.prise.G; if (vues.g !== g) vues = { g, L: new Set() };
-    const e = place(); if (!e) return true; const im = e.querySelector('.pic img'); if (!im) return false; for (const o of e.parentElement.children) o.getAnimations().forEach(a => { if (a.constructor === Animation) a.finish(); }); // chacun à sa place définitive
+    const e = place(); if (!e) return true; const im = e.querySelector('.pic img'); if (!im) return false; e.style.visibility = 'hidden'; const nac = e.classList.contains('ir') ? await nacre() : null, bis = !hors && vues.L.has(id); let cadre = null; for (const o of e.parentElement.children) o.getAnimations().forEach(a => { if (a.constructor === Animation) a.finish(); }); // chacun à sa place définitive
     const W = innerWidth, H = innerHeight, B = Math.min(W * .78, H * .46, 560), X0 = W / 2, Y0 = H * .45, r = im.parentElement.getBoundingClientRect(), f = parseFloat(getComputedStyle(im).getPropertyValue('--f')) || .4, z = 1.17, cote = Math.max(r.width, r.height) * z, cy = r.top + r.height / 2 + (.5 - f) * (z - 1) * r.height, tk = r.width; // l'illustration, carrée, déborde de la case : on arrive exactement sur elle
     const cible = { x: (r.left + r.width / 2 - X0) / B, y: (Y0 - cy) / B, s: cote / B }, fen = [r.width / cote, r.height / cote, 0, (cy - r.top - r.height / 2) / cote, tk * 1.15 / cote, (r.height + tk * .17) / cote]; const bas = Allure.v('legMin'); let dpr = Math.min(Allure.v('leg'), devicePixelRatio || 1);
     Fin.pris = 1; let q; e.style.visibility = 'hidden'; const lache = () => { e.style.visibility = ''; Fin.pris = 0; };
-    try { await im.decode?.().catch(() => { }); q = L.prepare(id, { cle: d.art, img: im, fen }); Fin3.taille(W, H, dpr, B, Y0); } catch (x) { console.warn('legendes', x); lache(); return false; }
+    try { await im.decode?.().catch(() => { }); q = L.prepare(id, { cle: d.art, img: nac?.[1] ? nacrer(im, nac[1]) : im, fen }); const c = q.ca?.children[2]?.material.U; if (nac?.[0] && c?.uP) { const v = c.uP.value; q.on.visible = q.fl.visible = false; cadre = new v.constructor(nac[0]); cadre.generateMipmaps = false; cadre.minFilter = v.minFilter; cadre.anisotropy = 4; cadre.needsUpdate = true; c.uP.value = cadre; q.cr.material.U.uR?.value.set(.50, .40, .50); } Fin3.taille(W, H, dpr, B, Y0); } catch (x) { console.warn('legendes', x); lache(); return false; }
+    if (attend) { if (!await attend()) { try { L.libere(); Fin3.taille(8, 8, 1, 8, 4); } catch { } cadre?.dispose(); lache(); return false; } } else if (nac && !bis) await Mue.perle(sonPerle); if (!Fin.pret || UI.prise.G !== g) { cadre?.dispose(); lache(); return true; }
     const nomEl = L.RECETTES[id]?.[0] || 'or', [monte, choc] = SONS[nomEl] || SONS.or, box = document.createElement('div'), mots = Arch.L[id]; box.id = 'lgd'; if (plan) box.style.zIndex = plan; box.style.setProperty('--v', VOILE[nomEl] || VOILE.or); box.style.setProperty('--b', L.EL[nomEl].b); box.innerHTML = '<i></i><b></b><p></p>'; const [voile, flash, dit] = box.children, h = document.createElement('strong'); h.textContent = d.n; dit.append(h); if (mots) { const s = document.createElement('span'); s.textContent = `« ${mots} »`; dit.append(s); }
     dit.style.top = Math.min(H - 110, Y0 + B * .66) + 'px'; const cv = Fin.toile; box.insertBefore(cv, flash); cv.style.opacity = 1; document.body.append(box); UI.$$('.say').forEach(x => x.remove());
     q.son = k => joueSon({ im_metal: 'lg_encl', petard: 'im_meche' }[k] || k, .7, 1, 0, .3); q.eclair = () => { joueSon('im_foudre', .6, 1.2, 0, .3); }; q.impact = () => { joueSon('m_gros', .8, .8, 0, .3); UI.vibre(20); };
-    let ms = 0, sec = 0, tape = 1, abattu; const vite = (UI.opt.fast ? 1.6 : 1) * (!hors && vues.L.has(id) ? 1.6 : 1); if (!hors) vues.L.add(id); const impact = new Promise(ok => { abattu = ok; }), BOUT = T.d + 760;
-    const quand = [[0, () => { UI.sfx.legende(id); voile.style.opacity = 1; }], [T.a - 40, () => { sonsDe(monte); UI.vibre(14); }], [T.e - 120, () => dit.classList.add('on')], [T.c[0], () => joueSon('metal', .35, .9, 0, .4)], [T.p - 90, () => { dit.classList.remove('on'); joueSon('souffle', .6, .8, 0, .2); }], [T.p + 40, () => { voile.style.opacity = 0; }],
-      [T.d, () => { sonsDe(choc); joueSon('coupfort', 1, .75, 0, .4); joueSon('m_gros', .8, .8, .02, .3); UI.vibre(45); sec = 1; e.style.visibility = ''; box.style.pointerEvents = 'none'; flash.animate([{ opacity: .42 }, { opacity: 0 }], { duration: 240, easing: 'ease-out' });
+    let ms = 0, sec = 0, tape = 1, abattu; const vite = (UI.opt.fast ? 1.6 : 1) * (attend ? .88 : nac ? 1.2 : 1) * (!hors && vues.L.has(id) ? 1.6 : 1); if (!hors) vues.L.add(id); const impact = new Promise(ok => { abattu = ok; }), BOUT = T.d + 760;
+    const quand = [[0, () => { UI.sfx.legende(id); if (nac) voile.style.transition = 'none'; voile.style.opacity = 1; }], [T.a - 40, () => { sonsDe(monte); UI.vibre(14); }], [T.e - 120, () => dit.classList.add('on')], [T.c[0], () => joueSon('metal', .35, .9, 0, .4)], [T.p - 90, () => { dit.classList.remove('on'); joueSon('souffle', .6, .8, 0, .2); }], [T.p + 40, () => { voile.style.transition = ''; voile.style.opacity = 0; }],
+      [T.d, () => { if (nac) Mue.choc(r); sonsDe(choc); joueSon('coupfort', 1, .75, 0, .4); joueSon('m_gros', .8, .8, .02, .3); UI.vibre(45); sec = 1; e.style.visibility = ''; box.style.pointerEvents = 'none'; flash.animate([{ opacity: .42 }, { opacity: 0 }], { duration: 240, easing: 'ease-out' });
         e.animate([{ transform: 'scale(1.10,.90)' }, { transform: 'scale(.96,1.05)', offset: .45 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); for (const o of UI.$$('.tok')) if (o !== e) { const b = o.getBoundingClientRect(), x = b.left + b.width / 2 - r.left - r.width / 2, y = b.top + b.height / 2 - r.top - r.height / 2, l = Math.hypot(x, y) || 1, k = 13 * lim(1.5 - l / Math.max(W, H) * 1.6, .25); o.animate([{ transform: 'none' }, { transform: `translate(${x / l * k}px,${y / l * k}px) rotate(${x > 0 ? 3 : -3}deg)`, offset: .25 }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.3,1)' }); } // les voisines encaissent
         abattu(true); }]];
     let bout; queue = new Promise(r => { bout = r; }); Fin.occupe = queue;
-    let fait = 0; const stop = () => { if (fait) return; fait = 1; document.removeEventListener('visibilitychange', cache); clearTimeout(garde); box.remove(); try { L.libere(); Fin3.taille(8, 8, 1, 8, 4); } catch { } lache(); abattu(true); bout(); }, cache = () => document.hidden && stop(), garde = setTimeout(stop, BOUT / vite * 2.5 + 3000);
+    let fait = 0; const stop = () => { if (fait) return; fait = 1; document.removeEventListener('visibilitychange', cache); clearTimeout(garde); box.remove(); cadre?.dispose(); try { L.libere(); Fin3.taille(8, 8, 1, 8, 4); } catch { } lache(); abattu(true); bout(); }, cache = () => document.hidden && stop(), garde = setTimeout(stop, BOUT / vite * 2.5 + 3000);
     document.addEventListener('visibilitychange', cache); box.addEventListener('pointerdown', () => { if (ms > 250) tape = 2.6; }); // toucher l'écran presse l'entrée
     let t0 = 0, lent = 0; const pas = t => {
       if (fait) return; if (!Fin.pret || UI.prise.G !== g) return stop(); const reel = t0 ? t - t0 : 16, dt = Math.min(90, reel) * (ms < T.d ? vite * tape : 1); t0 = t; ms += dt; if (ms > T.d && quand.length && quand[0][0] <= T.d) ms = Math.min(ms, T.d + 20); // l'instant du choc est toujours montré
@@ -5164,6 +5170,7 @@ const MUE_IMG = {"liquide": "data:image/webp;base64,UklGRjZiAABXRUJQVlA4WAoAAAAQ
 ;
 // La mue, en scène plein écran (WebGL 2) : la carte se lève, des éclats de coquille tournent autour d'elle, la nacre liquide monte et la couvre, elle se referme en perle, la perle se fend, éclate, et la carte nacrée en sort.
 // Tout ce qui se voit vient des images 3D de mue-img.js (nacre liquide, perle, perle fendue, éclats, lumières) : le code les place dans l'espace, les plie et les anime, il ne dessine rien.
+// Légendaire : quand la perle éclate, son arrivée en 3D (legendes.js) prend la suite et les éclats volent par-dessus. Mue.perle() : la perle seule, brève, avant l'arrivée d'une légendaire nacrée en duel.
 // Mue.joue(hôte, { avant, apres, change, son }) : hôte = élément de la taille de la carte ; avant et apres = la carte en HTML ; change() pose la nouvelle carte dans l'hôte, cachée par la scène ; son(étape). Rend false si WebGL 2 manque (l'appelant garde alors son animation simple). Un toucher accélère.
 const Mue = (() => {
   // unités : largeur de carte = 1, carte centrée en 0, haute de 1.44, œil à DIST. Les mêmes angles servent à la carte en HTML (perspective CSS) et aux volumes : ils restent collés.
@@ -5249,12 +5256,12 @@ void main(){vec2 z=mat2(cos(Q),sin(Q),-sin(Q),cos(Q))*p*W.x;vec3 o=vec3(O+z,Y);i
   const lim = v => Math.max(0, Math.min(1, v)), dx = v => (v = lim(v)) * v * (3 - 2 * v), entre = (t, a, b) => lim((t - a) / (b - a)), GROS = 26;
   function tire(i, U) { const { p, u } = P[i], m = M[i]; gl.useProgram(p); for (const k in u) { if (k[0] === 'I') { gl.uniform1i(u[k], +k[1]); continue; } const v = U[k]; v.length ? gl.uniform2fv(u[k], v) : gl.uniform1f(u[k], v); } gl.bindVertexArray(m.a); m.inst ? gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, m.inst) : m.ix ? gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0) : gl.drawArrays(gl.TRIANGLES, 0, m.n); }
   const hz = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-  function rend(t, V, g) { // t en secondes, V : place, angles et taille de la carte, g : tirage du motif
+  function rend(t, V, g, leg = 0) { // t en secondes, V : place, angles et taille de la carte, g : tirage du motif
     gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const X = Math.max(0, t - D.eclat), n = entre(t, .6, D.couvre), sort = 1 - dx(entre(t, D.pose - .1, D.fin)), f3 = entre(t, D.fend, D.eclat) * 3, f = Math.min(1, (Math.floor(f3) + 1 - Math.pow(1 - f3 % 1, 4)) / 3) * (f3 > 0 ? 1 : 0); // les fentes avancent en trois coups
     const U = { E: V.e, C: V.c, A: V.a, S: V.s, T: t, G: g, M: dx(entre(t, D.couvre, D.perle)), N: n, F: f, X, Z: t - .1, B: GROS, L: dx(entre(t, D.perle - .12, D.perle + .06)) };
-    const lum = (K, W, L, { O = [0, 0], Y = -.8, Q = 0, colle = 0 } = {}) => L * sort > .004 && tire(3, { ...U, K, W: [W, colle], L: L * sort, O, Y, Q });
-    if (t < D.couvre || X) { gl.colorMask(false, false, false, false); tire(0, { ...U, M: 0, N: 1, S: V.s * .985 }); gl.colorMask(true, true, true, true); } // la carte en HTML est sous l'image : elle n'écrit que sa profondeur, ce qui passe derrière est caché
+    const lum = (K, W, L, { O = [0, 0], Y = -.8, Q = 0, colle = 0 } = {}) => (L *= sort * (X && leg ? .5 : 1)) > .004 && tire(3, { ...U, K, W: [W, colle], L, O, Y, Q });
+    if (t < D.couvre || X && !leg) { gl.colorMask(false, false, false, false); tire(0, { ...U, M: 0, N: 1, S: V.s * .985 }); gl.colorMask(true, true, true, true); } // la carte en HTML est sous l'image : elle n'écrit que sa profondeur, ce qui passe derrière est caché
     gl.depthMask(false);
     lum(3, 1.9, .55 * dx(entre(t, .3, 1.5)) * (1 - f * .6) * (X ? 0 : 1), { Q: t * .12 });                                                                                                     // poussière en suspension derrière la carte
     if (f && !X) { const v = .85 + .15 * Math.sin(t * 19); lum(0, 1.15 + .55 * f, f * .75 * v, { Q: t * .22 }); lum(0, .95 + .75 * f, f * .55 * v, { Q: 2.2 - t * .31 }); }                               // la lumière sort de la perle
@@ -5262,7 +5269,7 @@ void main(){vec2 z=mat2(cos(Q),sin(Q),-sin(Q),cos(Q))*p*W.x;vec3 o=vec3(O+z,Y);i
     gl.depthMask(true);
     if (n > 0 && t < D.perle + .08) tire(0, U); if (t > D.perle - .12 && !X) { gl.depthFunc(gl.ALWAYS); tire(1, U); gl.depthFunc(gl.LESS); } if (t < D.perle || X && X < 2.1) tire(2, U);
     gl.depthMask(false);
-    if (n > .1) for (let i = 0; i < 6; i++) { const z = t * 1.1 + hz(i, g), j = Math.floor(z), v = Math.pow(Math.sin((z - j) * Math.PI), 3), a = hz(i + 9, j) * 6.283, r = Math.sqrt(hz(i + 3, j)), c = t > D.couvre + .4 && !X; lum(2, (.13 + .20 * hz(i + 6, j)) * (.5 + .5 * v), v * .95, { O: c ? [Math.cos(a) * r * RP * .8, Math.sin(a) * r * RP * .8] : [(hz(i + 1, j) - .5) * .96, (hz(i + 2, j) - .5) * 1.38 * (X ? 1 : n) - (X ? 0 : .72 * (1 - n))], Y: c ? .62 : .09, colle: c ? 0 : 1, Q: hz(i, j) }); }
+    if (n > .1 && !(X && leg)) for (let i = 0; i < 6; i++) { const z = t * 1.1 + hz(i, g), j = Math.floor(z), v = Math.pow(Math.sin((z - j) * Math.PI), 3), a = hz(i + 9, j) * 6.283, r = Math.sqrt(hz(i + 3, j)), c = t > D.couvre + .4 && !X; lum(2, (.13 + .20 * hz(i + 6, j)) * (.5 + .5 * v), v * .95, { O: c ? [Math.cos(a) * r * RP * .8, Math.sin(a) * r * RP * .8] : [(hz(i + 1, j) - .5) * .96, (hz(i + 2, j) - .5) * 1.38 * (X ? 1 : n) - (X ? 0 : .72 * (1 - n))], Y: c ? .62 : .09, colle: c ? 0 : 1, Q: hz(i, j) }); }
     gl.depthMask(true); gl.bindVertexArray(null);
   }
   const depasse = (t, k) => { t -= 1; return 1 + (k + 1) * t * t * t + k * t * t; }; // arrive en dépassant un peu
@@ -5276,19 +5283,37 @@ void main(){vec2 z=mat2(cos(Q),sin(Q),-sin(Q),cos(Q))*p*W.x;vec3 o=vec3(O+z,Y);i
   function image(t, r, g, ca) {
     const V = pose(t, r); ca.style.opacity = t < D.couvre ? 1 - entre(t, D.couvre - .22, D.couvre) : 1; ca.style.visibility = t < D.couvre || t >= D.eclat ? '' : 'hidden'; ca.style.fontSize = V.W / 10 + 'px'; ca.style.transform = `translate(${V.x}px,${V.y}px) translate(-50%,-50%) perspective(${V.W * DIST}px) rotateX(${V.a[0]}rad) rotateY(${V.a[1]}rad) scale(${V.s})`; rend(t, V, g);
   }
-  async function joue(h, { avant, apres, change, son = () => {} }) {
+  const finesse = () => Math.min(devicePixelRatio || 1, 2) * (Allure.n > 1 ? .6 : Allure.n ? .8 : 1);
+  async function perle(son = () => {}) { // en duel : la perle se forme, se fend et éclate en une demi-seconde. La promesse aboutit à l'éclatement ; les éclats finissent de voler par-dessus la suite
+    if (prise || !prete || !await Promise.race([prete, new Promise(r => setTimeout(r, 60))]) || gl.isContextLost()) return; prise = 1;
+    const sc = document.createElement('div'); sc.className = 'mue3'; sc.innerHTML = '<i></i>'; sc.append(cv); const q = finesse() * .85, r = { x: innerWidth / 2, y: innerHeight * .46, w: innerWidth * .3 }, g = Math.random() * 9 + 1, T0 = D.perle + .1; cv.width = Math.round(innerWidth * q); cv.height = Math.round(innerHeight * q); document.body.append(sc);
+    return new Promise(ok => { let av = 0, t = T0, vite = 2.1, ouvert = 0; const E = [[T0, 'perle'], [D.fend + .1, 'fend'], [D.eclat - .4, 'fend'], [D.eclat, 'eclat']]; sc.onpointerdown = () => { if (!ouvert) vite = 5; };
+      const un = n => { t += av ? Math.min(.05, (n - av) / 1000) * vite : 0; av = n; if (t >= D.eclat && !ouvert) { ouvert = 1; vite = 1.35; t = D.eclat + .001; sc.style.pointerEvents = 'none'; ok(); } while (E.length && t >= E[0][0]) son(E.shift()[1]);
+        if (t >= FIN || mort) { sc.remove(); prise = 0; return ok(); } const V = pose(Math.min(t, D.pose), r); if (!ouvert) V.s *= Math.max(.02, depasse(entre(t, T0, T0 + .55), 1.4)); rend(t, V, g, 1); sc.firstChild.style.opacity = ouvert ? 0 : dx((t - T0) / .5); requestAnimationFrame(un); };
+      requestAnimationFrame(un); });
+  }
+  async function choc(b) { // la légendaire nacrée touche sa case (b : son rectangle) : petite gerbe d'éclats, onde et étincelles
+    if (prise || cv?.isConnected || !prete || gl.isContextLost()) return; prise = 1; const sc = document.createElement('div'); sc.className = 'mue3'; sc.style.pointerEvents = 'none'; sc.append(cv); const q = finesse() * .85, vw = innerWidth, vh = innerHeight, W = b.width * .62, g = Math.random() * 9 + 1; cv.width = Math.round(vw * q); cv.height = Math.round(vh * q); document.body.append(sc);
+    const V = { W, s: 1, a: [0, 0], e: [2 * W / vw, 2 * W / vh], c: [(b.left + b.width / 2) / vw * 2 - 1, 1 - (b.top + b.height / 2) / vh * 2] }; let av = 0, t = D.eclat + .03;
+    const un = n => { t += av ? Math.min(.05, (n - av) / 1000) * 1.7 : 0; av = n; if (t >= D.pose + .2 || mort) { sc.remove(); prise = 0; return; } sc.style.opacity = 1 - dx(entre(t, D.pose - .4, D.pose + .2)); rend(t, V, g, 1); requestAnimationFrame(un); }; requestAnimationFrame(un);
+  }
+  async function joue(h, { avant, apres, change, son = () => {}, leg = null }) { // leg(attend) : arrivée de la légendaire ; elle se prépare, appelle attend() et part quand la perle éclate ; rend false si elle ne peut pas jouer
     if (prise) return false; prise = 1; if (!await prepare() || gl.isContextLost() || !h.isConnected) { prise = 0; return false; } const g = Math.random() * 9 + 1, b = h.getBoundingClientRect(), r = { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width };
     const sc = document.createElement('div'); sc.className = 'mue3'; sc.innerHTML = '<i></i><div class="mca"></div>'; const [voile, ca] = sc.children; ca.innerHTML = avant; sc.append(cv); document.body.append(sc); h.style.visibility = 'hidden';
-    let q = Math.min(devicePixelRatio || 1, 2) * (Allure.n > 1 ? .6 : Allure.n ? .8 : 1), vite = 1; const taille = () => { cv.width = Math.round(innerWidth * q); cv.height = Math.round(innerHeight * q); }; taille(); addEventListener('resize', taille); sc.onpointerdown = () => { vite = 3.5; };
+    let q = finesse(), vite = 1, relais = 0, go = null, venue = null, patience = .9; const taille = () => { cv.width = Math.round(innerWidth * q); cv.height = Math.round(innerHeight * q); }; taille(); addEventListener('resize', taille); sc.onpointerdown = () => { vite = 3.5; };
     return new Promise(ok => { let av = 0, t = 0, nb = 0, som = 0, bas = 0, fait = 0; const E = [[.05, 'leve'], [.7, 'couvre'], [D.couvre, 'perle'], [D.fend, 'fend'], [D.fend + .42, 'fend'], [D.fend + .8, 'fend'], [D.eclat, 'eclat'], [D.pose + .4, 'pose']];
-      const pret = () => { if (!fait) { fait = 1; ca.innerHTML = apres; change(); } }, ferme = () => { pret(); sc.remove(); h.style.visibility = ''; prise = 0; removeEventListener('resize', taille); ok(true); };
+      const pret = () => { if (!fait) { fait = 1; ca.innerHTML = apres; change(); } }, ferme = async () => { pret(); sc.remove(); prise = 0; if (relais === 2) await venue; h.style.visibility = ''; removeEventListener('resize', taille); ok(true); };
       const un = n => {
         if (av && bas < 3) { som += n - av; if (++nb === 10) { if (som / nb > 28) { bas++; q *= .72; taille(); } nb = som = 0; } } // l'appareil peine : image moins fine, mouvement gardé
-        t += av ? Math.min(.05, (n - av) / 1000) * vite : 0; av = n; if (t >= FIN || !h.isConnected || mort) return ferme(); while (E.length && t >= E[0][0]) son(E.shift()[1]); if (t >= D.couvre + .1) pret(); if (t > D.pose) { const b = h.getBoundingClientRect(); r.x = b.left + b.width / 2; r.y = b.top + b.height / 2; r.w = b.width; } // la page a pu bouger dessous
+        t += av ? Math.min(.05, (n - av) / 1000) * vite : 0; av = n; if (t >= FIN || !h.isConnected || mort) { go?.(false); return ferme(); }
+        if (leg && !go && t >= D.fend) { const top = new Promise(r => { go = r; }); pret(); venue = leg(() => { relais ||= 1; return top; }).catch(() => false).then(v => { if (!v && relais < 2) relais = 3; h.style.visibility = relais === 2 ? '' : 'hidden'; }); }
+        if (go && relais < 2 && t >= D.eclat) { if (relais === 1) { relais = 2; go(true); sc.style.pointerEvents = 'none'; vite = 1; ca.remove(); } else if ((patience -= .016) > 0) t = D.eclat - .002; else { relais = 3; go(false); } } // elle n'est pas prête : la perle attend un peu, puis la carte sort seule
+        while (E.length && t >= E[0][0]) son(E.shift()[1]); if (t >= D.couvre + .1) pret(); if (t > D.pose) { const b = h.getBoundingClientRect(); r.x = b.left + b.width / 2; r.y = b.top + b.height / 2; r.w = b.width; } // la page a pu bouger dessous
+        if (relais === 2) { rend(t, pose(Math.min(t, D.pose), r), g, 1); voile.style.opacity = 0; return requestAnimationFrame(un); }
         image(t, r, g, ca); voile.style.opacity = dx(entre(t, 0, .7)) * (1 - dx(entre(t, D.pose, FIN))); sc.classList.toggle('sort', t > D.eclat); requestAnimationFrame(un);
       }; requestAnimationFrame(un); });
   }
-  return { prepare, joue, D, FIN, image, get cv() { return cv; } };
+  return { prepare, joue, perle, choc, D, FIN, image, get cv() { return cv; } };
 })();
 
 ;
@@ -5674,6 +5699,7 @@ const Archipel = (() => {
     };
   }
   function deal(R, malle) {
+    { const m = R.find(r => r.mue); if (m && !calm) { Mue.prepare(); if (C[m.id].l) Legendes.chauffe([m.id]); } } // tout est prêt avant que la nacre monte
     show(`<div class="ouvre donne"><div class="main5">${R.map((r, i) => `<button class="flip r-${C[r.id].rar}" data-i="${i}" aria-label="${Lg("Retourner la carte {0}",i + 1)}"><span class="in"><span class="dos"></span><span class="av">${card(r.id, r.mue ? { ir: 0 } : {})}${r.ir ? `<span class="nw irn">${Lg("Nacrée")}</span>` : r.n ? `<span class="nw">${Lg("Nouvelle")}</span>` : r.x ? `<span class="nw d">${Lg("Double")}</span>` : ''}</span></span></button>`).join('')}</div><div class="btns" id="ob"><button class="btn" id="tt">${Lg("Tout retourner")}</button></div></div>`, 'shade'); let left = R.length, mues = 0;
     const F = $$('.flip'); F.forEach((e, i) => { e.onclick = () => flip(e, R[i]); }); const deja = malle.range ? malle.fus : []; Coffre.jaillit(malle, F.filter((_, i) => !deja.includes(i)), () => sfx.card()); if (deja.length) { deja.forEach(i => { F[i].style.opacity = 0; flip(F[i], R[i], 1); }); malle.range(F, e => { e.style.opacity = ''; malle.fete?.(e, 'r'); }); } if (R.or) $$('.malle').forEach(e => e.classList.add('dore')); // une légendaire déjà révélée rejoint sa place, face visible
     async function flip(e, r, deja) {
@@ -5684,23 +5710,24 @@ const Archipel = (() => {
     async function mue(e, id) {
       mues++; await wait(calm ? 300 : 900); const av = e.querySelector('.av'), finit = () => { av.innerHTML = `${card(id, { ir: 1 })}<span class="nw irn">${Lg("Nacrée")}</span>`; e.setAttribute('aria-label', Lg("{0}, devient nacrée",C[id].n)); };
       if (!e.isConnected) return; const eclat = () => { const c = ctr(e); sfx.relic(); fx.rays(c.x, c.y, '#d9f6ff', 260, 80); fx.burst(c.x, c.y, ['#ffd9f2', '#c9f5ff', '#fff6c9'], 30, 8); };
-      if (calm) finit(); else { e.style.zIndex = 5; if (!await Mue.joue(av, { avant: card(id, { ir: 0 }), apres: card(id, { ir: 1 }), change: finit, son: sonMue })) { sfx.tide?.(); await nappe(av, () => { finit(); eclat(); }); } e.style.zIndex = ''; }
+      if (calm) finit(); else { e.style.zIndex = 5; if (!await Mue.joue(av, { avant: card(id, { ir: 0 }), apres: card(id, { ir: 1 }), change: finit, son: sonMue, leg: venue(av, id) })) { sfx.tide?.(); await nappe(av, () => { finit(); eclat(); }); } e.style.zIndex = ''; }
       if (e.isConnected && !$('.mut')) $('#ob')?.insertAdjacentHTML('beforebegin', `<p class="cit mut">${(col.sans || 0) < 4 ? Lg("Plus rien de neuf dans ce casier ? La nacre a choisi un de vos doubles.") : Lg("{0} a pris la nacre.",C[id].n)}</p>`); mues--;
     }
     on('tt', async () => { for (const [i, e] of $$('.flip').entries()) if (!e.classList.contains('vu')) { flip(e, R[i]); await wait(C[R[i].id].l ? 900 : 240); } });
   }
+  const venue = (h, id) => C[id].l ? attend => Legendes.entre(id, () => { h.style.visibility = ''; return h.querySelector('.card'); }, { hors: true, z: 8990, attend }) : null; // légendaire : son arrivée en 3D sort de la perle
   const sonMue = k => ({ leve: () => sfx.card(), couvre: () => sfx.tide(), perle: () => sfx.bub(), fend: () => { sfx.fele(1); vibre(12); }, eclat: () => { sfx.eclate(); sfx.relic(); vibre(35); }, pose: () => sfx.play() })[k]?.();
   async function nappe(h, change) { // sans WebGL : la nappe en image monte puis s'efface
     const f = document.createElement('i'); f.className = 'mue'; f.innerHTML = '<b></b>'; h.append(f); await f.firstChild.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 1150, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' }).finished;
     if (!h.isConnected) return; change(); h.append(f); await f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }).finished; f.remove();
   }
   function choix() { // gardé dans la sauvegarde tant que le joueur n'a pas choisi
-    const L = col.choix; if (!L?.length) return collection(); preload(L); Scene.set({ z: 2, f: 'cristal' }); let pris = 0;
+    const L = col.choix; if (!L?.length) return collection(); preload(L); if (!calm) { Mue.prepare(); Legendes.chauffe(L); } Scene.set({ z: 2, f: 'cristal' }); let pris = 0;
     show(`<div class="ouvre choix"><h2>${Lg("La marée vous laisse choisir")}</h2><p>${Lg("Dix casiers sans carte nouvelle, et la mer se rattrape. Laquelle de vos cartes prendra la nacre ?")}</p><div class="trio">${L.map(id => `<button data-i="${id}" aria-label="${Lg("Nacrer {0}",C[id].n)}">${card(id, { ir: 0 })}</button>`).join('')}</div><div class="btns" id="ob"></div></div>`, 'shade');
     $$('.choix .trio button').forEach(b => { b.onclick = async () => {
       if (pris) return; pris = 1; const id = b.dataset.i; if (!Arch.choisit(col, id)) return collection(); keepCol(); sfx.awake(); b.classList.add('elue'); $$('.choix .trio button').forEach(x => { if (x !== b) { x.disabled = true; x.animate([{ opacity: 1 }, { opacity: .25 }], { duration: calm ? 1 : 500, fill: 'forwards' }); } });
       const nacre = () => { b.innerHTML = card(id, { ir: 1 }); }, montre = () => { if (!b.isConnected) return; nacre(); const c = ctr(b); sfx.relic(); if (!calm) { fx.rays(c.x, c.y, '#d9f6ff', 380, 110); fx.burst(c.x, c.y, ['#ffd9f2', '#c9f5ff', '#fff6c9'], 60, 11); if (C[id].l) FX2.reveal(c, 'l'); } };
-      if (calm) montre(); else { await wait(320); if (!await Mue.joue(b, { avant: card(id, { ir: 0 }), apres: card(id, { ir: 1 }), change: nacre, son: sonMue })) { sfx.tide?.(); await nappe(b, montre); } } if (!b.isConnected) return;
+      if (calm) montre(); else { await wait(320); if (!await Mue.joue(b, { avant: card(id, { ir: 0 }), apres: card(id, { ir: 1 }), change: nacre, son: sonMue, leg: venue(b, id) })) { sfx.tide?.(); await nappe(b, montre); } } if (!b.isConnected) return;
       $('.choix p').innerHTML = Arch.L[id] ? `<span class="cit">« ${Arch.L[id]} »</span>` : Lg("{0} est nacrée.",C[id].n); await wait(700); const o = $('#ob'); if (!o) return; const rs = col.cas + (col.or || 0); o.innerHTML = `${rs ? `<button class="btn pri" id="nx">${Lg("Casier suivant ({0})",rs)}</button>` : ''}<button class="btn" id="al">${Lg("Album")}</button>`; if (rs) on('nx', open); on('al', collection);
     }; });
   }
