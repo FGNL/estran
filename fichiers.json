@@ -1,5 +1,5 @@
 {
-"./": "7bb19aca93be9a95",
+"./": "df587fd3cff24923",
 "art/anemone.jpg": "86d341014c2cb3f0",
 "art/angler.jpg": "d801fcba80ff870b",
 "art/antenna.jpg": "894cec51c9a8501a",
@@ -499,6 +499,7 @@
 "art/z3_p.jpg": "a69de82366738df4",
 "charge/barque.webp": "3d525b66245e5cda",
 "charge/bouton.webp": "5a7cc303069bd942",
+"charge/eau.webp": "dcdf5979b4216c6b",
 "charge/fond_l.webp": "852008bc114134d8",
 "charge/fond_p.webp": "c83bf4340e6f76f4",
 "charge/logo.webp": "80f68b9b7465bc89",
@@ -509,11 +510,13 @@
 "charge/noel/logo.webp": "6bfe2267dd6a7a70",
 "charge/noel/panneau.webp": "58f45c2d866e48e9",
 "charge/panneau.webp": "64dfea3babc2f7ff",
+"charge/reflet.webp": "c1d33874ea41aa92",
+"charge/verre.webp": "c3a31bd093822e95",
 "compteur.js": "87e7f6984ad97a13",
 "fin3.js": "30dc34acd949b96b",
 "icone-180.png": "2500d9d98a89a3b4",
 "icone-512.png": "a9937eb36c9910c7",
-"jeu.js": "d7437fab763ce362",
+"jeu.js": "bd2cd175b54f94c0",
 "langues/de.js": "d042d4f60bcae294",
 "langues/en.js": "a0356150285f9ff1",
 "langues/es.js": "18de89d0a5073355",
@@ -555,9 +558,9 @@
 "polices/OFL-alegreyasans.txt": "0677891e6a143f29",
 "polices/OFL-almendra.txt": "b7eae5e3c3447f70",
 "polices/polices.css": "369e2c0ab9943c70",
-"site.js": "cf0de9f15c843f75",
+"site.js": "33563f4d5a02525d",
 "sons-credits.json": "b8852c79ba0a1d01",
 "sons.js": "336cb60203372b9c",
 "style.css": "de90d7c9f00091f3",
-"theme-noel.js": "3c4d441c74ac3d2c"
+"theme-noel.js": "778135f383fe9e03"
 }

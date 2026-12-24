@@ -13,7 +13,7 @@ return{L,tous,actif,id:actif(),bientot:(jours,t=Date.now())=>[...new Set(tous(t)
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Moonstrand">
-<meta name="estran-version" content="04192942738b">
+<meta name="estran-version" content="e5ef5009e698">
 <meta name="theme-color" content="#0b1b1e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
@@ -34,16 +34,16 @@ body{margin:0;background:#0b1b1e}
 #charge.la .cl{animation:cl .7s cubic-bezier(.2,1.2,.4,1) both}#charge.la .cp{animation:cp 1.5s cubic-bezier(.3,1,.5,1) both}#charge:not(.la) :is(.cl,.cp){opacity:0}
 @keyframes cl{from{opacity:0;transform:translateY(-30px)}}@keyframes cp{0%{opacity:0;transform:translateY(-16%) rotate(-2.4deg)}35%{opacity:1;transform:rotate(1.5deg)}62%{transform:rotate(-.8deg)}82%{transform:rotate(.35deg)}to{transform:none}}
 #charge .cj{position:absolute;left:18.6%;top:40.4%;width:62.8%;height:9.7%;border-radius:99px;overflow:hidden}#charge .cj canvas{position:absolute;inset:0;width:100%;height:100%}
-#charge .cj::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 .22em .4em #000b,inset 0 -.1em .3em #0008;background:linear-gradient(#fff0 9%,#ffffff5c 17%,#fff1 30%,#fff0 45%,#fff0 84%,#bfeaff2e 91%,#fff0)}
+#charge .cj::after{content:"";position:absolute;inset:0;border-radius:inherit;background:url(charge/verre.webp) center/100% 100% no-repeat;opacity:.6}
 #charge .cb{position:absolute;left:18.6%;top:33.2%;width:16%;aspect-ratio:1;margin-left:-8%;background:url(charge/barque.webp) center/contain no-repeat;transform-origin:50% 82%;will-change:transform}
 #charge .ct{position:absolute;left:19%;right:19%;top:53%;height:16%;display:grid;place-items:center;margin:0;font-size:clamp(14px,calc(var(--W)*.0475),22px);line-height:1.15;text-wrap:balance;text-shadow:0 1px 0 #000,0 2px 5px #000,0 0 14px #000;transition:opacity .25s}#charge .ct.f{opacity:0}
 #charge .cn{position:absolute;left:19%;right:19%;top:72%;height:18%;display:grid;place-items:center;align-content:center;font:800 calc(var(--W)*.105)/1 Alegreya,serif;font-variant-numeric:lining-nums tabular-nums;color:#ffe3a3;text-shadow:0 1px 0 #7d5226,0 2px 0 #2a1204,0 4px 8px #000;transition:opacity .2s}
 #charge .cn small{display:block;font:700 max(13px,calc(var(--W)*.036))/1.3 "Alegreya Sans",system-ui,sans-serif;color:#f3e3c2;text-shadow:0 1px 4px #000,0 0 8px #000}
 #charge button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}#charge button[hidden]{display:none}
 #charge .cg{position:absolute;left:20%;top:69%;width:60%;aspect-ratio:672/298;background:url(charge/bouton.webp) center/100% 100% no-repeat;border-radius:22%/45%;animation:cg .6s cubic-bezier(.2,1.5,.4,1) both;transition:transform .1s,filter .1s}
-#charge .cg::after{content:"";position:absolute;inset:14% 7% 17%;border-radius:18%/42%;background:linear-gradient(105deg,#fff0 42%,#ffffff70 50%,#fff0 58%) 160% 0/250% 100% no-repeat;animation:cs 3.2s .7s infinite}
+#charge .cg::after{content:"";position:absolute;inset:14% 7% 17%;border-radius:18%/42%;overflow:hidden;background:url(charge/reflet.webp) -90% 50%/62% 150% no-repeat;animation:cs 3.2s .7s infinite}
 #charge .cg:active{transform:translateY(3%) scale(.965);filter:brightness(.86)}@media(hover:hover){#charge .cg:hover{filter:brightness(1.1)}#charge .cg:active{filter:brightness(.86)}}#charge .cg:focus-visible{outline:3px solid #ffe3a3;outline-offset:-4px}
-@keyframes cg{from{opacity:0;transform:translateY(-22%) scale(1.25)}}@keyframes cs{0%{background-position:160% 0}45%,to{background-position:-60% 0}}
+@keyframes cg{from{opacity:0;transform:translateY(-22%) scale(1.25)}}@keyframes cs{0%{background-position:-170% 50%}45%,to{background-position:270% 50%}}
 #charge .cr{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));min-height:44px;margin:auto;width:max-content;max-width:92vw;padding:0 18px;font-size:17px;text-decoration:underline;text-underline-offset:4px;text-shadow:0 1px 5px #000,0 0 12px #000}
 @media(orientation:landscape){#charge{background-image:url(charge/fond_l.webp)}}
 @media(orientation:landscape) and (max-height:560px){#charge{--W:min(50vw,calc(100dvh*1.05));flex-direction:row;gap:3vw;padding:0 env(safe-area-inset-right,0) 0 env(safe-area-inset-left,0)}#charge .cl{width:38vw;margin:0}#charge .cr{left:auto;right:auto;left:4vw;margin:0}}
@@ -55,7 +55,25 @@ body{margin:0;background:#0b1b1e}
 @media(orientation:landscape){#charge.noel{background-image:url(charge/noel/fond_l.webp)}}
 </style>
 </head><body>
-<div id="charge" role="dialog" aria-label="Chargement de Moonstrand"><div class="cl" role="img" aria-label="Moonstrand"></div><div class="cp"><div class="cj" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"><canvas aria-hidden="true"></canvas></div><i class="cb" aria-hidden="true"></i><p class="ct"></p><div class="cn"></div><button class="cg" aria-label="Jouer" hidden></button></div><button class="cr" hidden></button></div><!--THEMES--><script>(()=>{const E=document.getElementById('charge'),T=window.Themes&&Themes.id;if(!T)return;E.classList.add(T);if(T!=='noel'||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const v=document.createElement('canvas'),c=v.getContext('2d'),R=(a,b)=>a+Math.random()*(b-a);v.className='cneige';v.setAttribute('aria-hidden','true');E.append(v);let W=0,H=0,F=[],a=0;const K=[],I=new Image();I.onload=()=>{for(let i=0;i<12;i++){const n=i<8?64:40,k=document.createElement('canvas'),x=k.getContext('2d');k.width=k.height=n;x.imageSmoothingQuality='high';x.drawImage(I,i%4*128,(i>>2)*128,128,128,0,0,n,n);K.push(k)}requestAnimationFrame(P)};I.src='charge/noel/flocons.webp';const P=t=>{if(!E.isConnected)return;requestAnimationFrame(P);if(t-a<32)return;const d=Math.min(.06,(t-a)/1000);a=t;if(W!==innerWidth||H!==innerHeight){W=innerWidth;H=innerHeight;const D=Math.min(2,devicePixelRatio||1);v.width=W*D;v.height=H*D;c.setTransform(D,0,0,D,0,0);F=Array.from({length:Math.min(110,34+W*H/14000|0)},(_,i)=>{const z=i%9?i%3?.25:.55:1;return{k:i%9&&i%4===1?i%8:8+i%4,a:R(0,6),x:R(0,W),y:R(0,H),z,r:R(2.2,3.4)+z*R(2,6),v:18+z*R(34,60),p:R(0,6),b:R(.5,1.3)}})}c.clearRect(0,0,W,H);const s=t/1000,w=Math.sin(s*.13)*14;for(const f of F){f.y+=f.v*d;f.x+=(w*(.4+f.z)+Math.sin(s*f.b+f.p)*9)*d;if(f.y>H+12){f.y=-12;f.x=R(0,W)}if(f.x>W+8)f.x=-8;else if(f.x<-8)f.x=W+8;c.globalAlpha=f.z===1?.6:.9;c.save();c.translate(f.x,f.y);c.rotate(f.a+s*f.b*.5);c.drawImage(K[f.k],-f.r,-f.r,f.r*2,f.r*2);c.restore()}}})()</script>
+<div id="charge" role="dialog" aria-label="Chargement de Moonstrand"><div class="cl" role="img" aria-label="Moonstrand"></div><div class="cp"><div class="cj" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"><canvas aria-hidden="true"></canvas></div><i class="cb" aria-hidden="true"></i><p class="ct"></p><div class="cn"></div><button class="cg" aria-label="Jouer" hidden></button></div><button class="cr" hidden></button></div><!--THEMES--><script>(()=>{const E=document.getElementById('charge'),T=window.Themes&&Themes.id;if(!T)return;E.classList.add(T);if(T!=='noel'||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const v=document.createElement('div');v.className='cneige';v.setAttribute('aria-hidden','true');E.append(v);
+const Neige = (boite, source) => {
+const rn = (a, b) => a + Math.random() * (b - a), V = [], im = new Image(); let W = 0, H = 0, tm = 0, t1 = 0;
+const sprite = i => { const n = i < 8 ? 64 : 40, k = document.createElement('canvas'), x = k.getContext('2d'); k.width = k.height = n; x.imageSmoothingQuality = 'high'; x.drawImage(im, i % 4 * 128, (i >> 2) * 128, 128, 128, 0, 0, n, n); return k; };
+const met = (p, i, t, o, x, y, a, c = '') => { const k = sprite(i); k.className = c; k.style.cssText = `position:absolute;left:0;top:0;width:${t}px;height:${t}px;opacity:${o};will-change:transform;transform:translate3d(${x}px,${y}px,0) rotate(${a}deg)`; p.append(k); return k; };
+const va = (e, K, T, d = 0) => V.push(e.animate(K, { duration: T, delay: -d, iterations: Infinity, easing: 'linear' }));
+function pose() {
+W = innerWidth; H = innerHeight; for (const a of V.splice(0)) a.cancel(); boite.textContent = ''; const n = Math.min(44, 14 + W * H / 26000), h = H + 40;
+[[.5, 25, 5, 8, .95, 14], [.33, 42, 7.5, 12, .95, 20], [.17, 70, 12, 17, .75, 28]].forEach(([part, v, t0, t1, o, s], r) => {
+const R = document.createElement('div'); R.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;will-change:transform'; boite.append(R);
+for (let i = Math.round(n * part); i--;) { const t = rn(t0, t1), x = rn(-10, W), y = rn(-20, h - 20), a = rn(0, 360), q = 8 + (i + r) % 4; for (const Y of [y, y - h]) met(R, q, t, o, x, Y, a, i % 2 ? 'loin' : ''); }
+va(R, [0, 1, 2, 3, 4].map(j => ({ transform: `translate3d(${[0, s, 0, -s, 0][j]}px,${h * j / 4}px,0)` })), h / v * 1000);
+});
+for (let i = 0, m = W > 900 ? 12 : 8; i < m; i++) { const x = rn(0, W), d = rn(-50, 50), z = i % 2 ? 1 : -1, T = h / rn(34, 62) * 1000, k = met(boite, i % 8, rn(11, 21), .92, x, -30, 0, i % 2 ? 'loin' : ''); va(k, [{ transform: `translate3d(${x}px,-30px,0) rotate(0deg) rotateY(0deg)` }, { transform: `translate3d(${x + d}px,${H + 30}px,0) rotate(${z * 200}deg) rotateY(${z * 1080}deg)` }], T, rn(0, T)); }
+}
+im.onload = () => { pose(); addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(() => { if (boite.isConnected && (W !== innerWidth || H !== innerHeight)) pose(); }, 250); }); }; im.src = source;
+return { sprite, rafale() { clearTimeout(t1); const R = [3.4, 2.4, 1.6, 1], pas = i => { for (const a of V) a.updatePlaybackRate(R[i]); if (i < 3) t1 = setTimeout(pas, 750, i + 1); }; pas(0); } };
+};
+Neige(v,'charge/noel/flocons.webp');})()</script>
 <canvas id="sea" aria-hidden="true"></canvas>
 <div id="gulls" aria-hidden="true"></div>
 <main id="game" hidden>
@@ -75,7 +93,7 @@ body{margin:0;background:#0b1b1e}
 <script id="langue">(()=>{let l='';const C=['en','fr','de','es','it','pt','pl','ru','ja','ko','zh','tw'];try{l=JSON.parse(localStorage.getItem('estran.lang')||'""')}catch{}
 if(!C.includes(l)&&l!=='qq'){l='';try{if(Object.keys(localStorage).some(k=>/^estran\.(stats|opt|coll|carnet|decks|tuto)/.test(k)))l='fr'}catch{}
 if(!l)for(const x of navigator.languages||[navigator.language||'']){const m=String(x).toLowerCase(),c=/^zh/.test(m)?/hant|tw|hk|mo/.test(m)?'tw':'zh':m.slice(0,2);if(C.includes(c)){l=c;break}}
-l||='en';try{localStorage.setItem('estran.lang',JSON.stringify(l))}catch{}}window.ESTRAN_LG=l})();if(ESTRAN_LG!=='fr')document.write('<script src="langues/'+ESTRAN_LG+'.js?04192942738b"><\/script>')</script>
-<script src="site.js?04192942738b"></script>
+l||='en';try{localStorage.setItem('estran.lang',JSON.stringify(l))}catch{}}window.ESTRAN_LG=l})();if(ESTRAN_LG!=='fr')document.write('<script src="langues/'+ESTRAN_LG+'.js?e5ef5009e698"><\/script>')</script>
+<script src="site.js?e5ef5009e698"></script>
 
 </body></html>

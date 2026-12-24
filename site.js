@@ -19,17 +19,18 @@
   const dis = (t, note = '') => { fixe = t ? 1 : 0; if (t) texte(t); else phrase(); petit = note; };
 
   // ---------- jauge : la mer remplit le tube, la barque la suit ----------
-  let but = 0, vu = 0, petit = '', fini = false, boucle = 0, dt0 = 0; const J = q('.cj canvas'), g = J.getContext('2d'), B = q('.cb'), bulles = Array.from({ length: 16 }, () => ({ x: Math.random(), y: Math.random(), r: .4 + Math.random(), v: .15 + Math.random() * .3 }));
+  let but = 0, vu = 0, petit = '', fini = false, boucle = 0, dt0 = 0; const J = q('.cj canvas'), g = J.getContext('2d'), B = q('.cb'), EAU = Object.assign(new Image(), { src: 'charge/eau.webp' }), bulles = Array.from({ length: 14 }, (_, i) => ({ i: i % 3, x: Math.random(), y: Math.random(), r: .4 + Math.random(), v: .15 + Math.random() * .3 }));
   const avance = v => { but = Math.max(but, Math.min(100, v)); };
   function dessine(t) {
     boucle = requestAnimationFrame(dessine); const dt = Math.min(60, t - dt0) / 1000; dt0 = t; vu += Math.max(Math.min(but - vu, dt * 14), (but - vu) * Math.min(1, dt * 5)); if (but - vu < .15) vu = but;
     const b = J.getBoundingClientRect(), z = Math.min(2, devicePixelRatio || 1), w = Math.round(b.width * z), h = Math.round(b.height * z); if (!w) return; if (J.width !== w || J.height !== h) { J.width = w; J.height = h; }
-    const T = calme ? 0 : t / 1000, X = w * (.02 + .98 * vu / 100), y0 = h * .2, onde = (x, k) => y0 + h * (.055 * Math.sin(x / h * 1.7 - T * 2.6 + k) + .03 * Math.sin(x / h * 3.9 + T * 1.7 + k * 2)); g.clearRect(0, 0, w, h);
-    const corps = (k, d, f) => { g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= X + 3; x += 4) { const u = Math.max(0, (x - X + h * .55) / (h * .55)); g.lineTo(Math.min(x, X), onde(x, k) + d + (h - y0) * (vu > 99.5 ? 0 : u ** 3)); } g.lineTo(X, h); g.closePath(); g.fillStyle = f; g.fill(); };
-    const eau = g.createLinearGradient(0, y0, 0, h); eau.addColorStop(0, '#5fd6c6'); eau.addColorStop(.3, '#1f9a9c'); eau.addColorStop(1, '#0a4a5c'); corps(1.6, -h * .05, '#2a8f94aa'); corps(0, 0, eau);
-    g.save(); g.clip(); for (const p of bulles) { p.y -= p.v * dt * (calme ? 0 : 1); if (p.y < .22) { p.y = 1.05; p.x = Math.random(); } g.beginPath(); g.arc(p.x * X, p.y * h, p.r * h * .035, 0, 7); g.fillStyle = '#d8fff766'; g.fill(); } for (let i = 0; i < 5; i++) { const x = ((i / 5 + T * .035) % 1) * X; g.fillStyle = '#c9fff018'; g.beginPath(); g.moveTo(x, y0); g.lineTo(x + h * .5, y0); g.lineTo(x + h * .1, h); g.lineTo(x - h * .3, h); g.fill(); } g.restore();
-    g.beginPath(); for (let x = 0; x <= X - h * .2; x += 4) g[x ? 'lineTo' : 'moveTo'](x, onde(x, 0)); g.strokeStyle = '#eafff6d0'; g.lineWidth = h * .055; g.lineCap = 'round'; g.stroke();
-    if (vu < 99.5) for (let i = 0; i < 9; i++) { const u = (i * .37 + T * .9) % 1; g.beginPath(); g.arc(X - h * (.1 + u * .9), y0 + h * (.05 + .16 * Math.sin(i * 5 + T * 3) + .1), h * (.09 * (1 - u) + .015), 0, 7); g.fillStyle = `rgba(240,255,250,${.75 * (1 - u)})`; g.fill(); } // écume du sillage
+    const T = calme ? 0 : t / 1000, X = w * vu / 100; g.clearRect(0, 0, w, h);
+    if (EAU.naturalWidth) { // eau.webp : nappe de devant (640 × 150), nappe du fond, vague de tête (410 × 152), trois bulles de 72
+      const fin = Math.max(0, (vu - 90) / 10), tete = X + h * (.85 + 2.1 * fin * fin), lv = h * 2.1, dos = tete - lv * .8, L = h * 4.6, nappe = (y, v, k, haut) => { let x = -(((T * v * h + k * L) % L + L) % L); for (; x < dos; x += L) g.drawImage(EAU, 0, y, 640, 150, x, haut, L + 1, h * 1.02 - haut); };
+      g.save(); g.beginPath(); g.rect(0, 0, Math.max(0, dos), h); g.clip(); nappe(152, -.16, .37, h * (.10 + .025 * Math.sin(T * 1.3 + 1))); nappe(0, .3, 0, h * (.13 + .03 * Math.sin(T * 1.9)));
+      for (const p of bulles) { p.y -= p.v * dt * (calme ? 0 : 1); if (p.y < .3) { p.y = 1.1; p.x = Math.random(); } const r = p.r * h * .055; g.globalAlpha = Math.min(1, (p.y - .3) * 5) * .9; g.drawImage(EAU, 420 + p.i * 73, 306, 72, 72, p.x * dos - r + Math.sin(T * 3 + p.x * 40) * h * .03, p.y * h - r, r * 2, r * 2); } g.restore();
+      const m = h * (.10 + .03 * Math.sin(T * 1.9)); g.drawImage(EAU, 0, 304, 410, 152, dos - lv * .2, m, lv * 1.2, h * 1.02 - m);
+    }
     const pas = b.width * (.05 + .82 * vu / 100); B.style.transform = `translate(${pas.toFixed(1)}px,${(calme ? 0 : Math.sin(T * 2.4) * b.height * .05).toFixed(1)}px) rotate(${(calme ? 0 : Math.sin(T * 1.9) * 4 - (but > vu + 1 ? 3 : 0)).toFixed(2)}deg)`;
     const n = q('.cn'), v = Math.floor(vu); if (n.dataset.v !== v + petit) { n.dataset.v = v + petit; n.textContent = `${v} %`; if (petit) { const s = document.createElement('small'); s.textContent = petit; n.append(s); } q('.cj').setAttribute('aria-valuenow', v); }
     if (!fini && vu >= 100 && pret) { fini = true; pret(); }
@@ -129,7 +130,7 @@
 
   // ---------- à l'écran dès que le panneau est là ----------
   phrase(); tp = setInterval(phrase, 3400); requestAnimationFrame(dessine);
-  const images = ['panneau', 'logo', 'bouton', 'barque', innerWidth > innerHeight ? 'fond_l' : 'fond_p'].map(n => { const i = new Image(), t = TH && n !== 'barque'; i.src = `charge/${t ? TH + '/' : ''}${n}.webp`; return i.decode().catch(() => { if (t) E.classList.remove(TH); }); }); // une image du thème manque : tout le panneau reprend son aspect d'origine
+  const images = ['panneau', 'logo', 'bouton', 'barque', 'eau', 'verre', innerWidth > innerHeight ? 'fond_l' : 'fond_p'].map(n => { const i = new Image(), t = TH && !/^(barque|eau|verre)$/.test(n); i.src = `charge/${t ? TH + '/' : ''}${n}.webp`; return i.decode().catch(() => { if (t) E.classList.remove(TH); }); }); // une image du thème manque : tout le panneau reprend son aspect d'origine
   Promise.race([Promise.all(images), W(4000)]).then(() => { E.classList.add('la'); return depart(); }).catch(e => { console.error(e); jeu(but); });
   window.Chargement = { get garde() { return etat; }, get etat() { return { but, vu, fini, neuve, lance: !!lance }; } };
 })();

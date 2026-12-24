@@ -1,5 +1,14 @@
 // Moonstrand, thèmes : le calendrier est dans index.html (window.Themes), le paquet du thème en cours (theme-<nom>.js) est déjà chargé ici, ou absent. Sans paquet, le jeu garde son aspect d'origine.
 if (window.THEME) { document.documentElement.classList.add('theme', THEME.id); const s = document.createElement('style'); s.id = 'theme-css'; s.textContent = THEME.css; document.head.append(s); }
+// Fluidité : une image rangée dans une variable de style (--bois, --pan…) y est écrite en entier, des dizaines de milliers de lettres relues à chaque calcul de style. On la remplace par une adresse courte (blob:). Si la page les refuse, tout revient comme avant.
+(() => {
+  const vues = new Map(), retour = []; let refus = false;
+  const court = u => { let b = vues.get(u); if (!b) { const [t, d] = u.slice(5).split(';base64,'), s = atob(d), o = new Uint8Array(s.length); for (let i = s.length; i--;) o[i] = s.charCodeAt(i); vues.set(u, b = URL.createObjectURL(new Blob([o], { type: t }))); } return b; };
+  const regles = L => { for (const r of L) { if (r.cssRules?.length) regles(r.cssRules); const s = r.style; if (s) for (let i = s.length; i--;) { const k = s[i]; if (!k.startsWith('--')) continue; const v = s.getPropertyValue(k); if (v.length < 2000 || !v.includes('data:image')) continue; const n = v.replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g, court); retour.push([s, k, v, s.getPropertyPriority(k)]); s.setProperty(k, n, s.getPropertyPriority(k)); } } };
+  document.addEventListener('securitypolicyviolation', e => { if (refus || !/^blob/.test(e.blockedURI) || !/^img/.test(e.effectiveDirective || e.violatedDirective)) return; refus = true; for (const [s, k, v, p] of retour) s.setProperty(k, v, p); });
+  for (const f of document.styleSheets) try { regles(f.cssRules); } catch {}
+  window.Themes && (Themes.courts = vues.size);
+})();
 
 ;
 // MOONSTRAND, langues. Les textes sont écrits en français dans tout le code ; à la construction, langues-code.js entoure chacun de Lg(…).
@@ -1488,18 +1497,22 @@ void main(){float k=float(gl_VertexID),L=mix(.8,2.1,h1(k+.5)),c=floor(T/L+h1(k))
   const vers = (c, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, c ? c.f : null); gl.viewport(0, 0, c ? c.w : w, c ? c.h : h); }, lie = (P, n, t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(P.u[n], i); }, trace = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
   const motif = cible(512, 512, 0, 1, 1); gl.useProgram(pm.p); gl.bindVertexArray(tri); vers(motif); trace(); gl.bindTexture(gl.TEXTURE_2D, motif.t); gl.generateMipmap(gl.TEXTURE_2D); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+  let aNapper = false;
   // matière du thème posée sur le sable (neige de Noël…) : une image répétable de 512 points
-  const nappe = window.THEME?.sol && (() => { const t = gl.createTexture(), m = new Image(), pose = s => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); s ? gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s) : gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([224, 232, 244, 255])); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }; pose(); m.onload = () => { if (!gl.isContextLost()) pose(m); }; m.src = THEME.sol; return t; })();
+  const nappe = window.THEME?.sol && (() => { const t = gl.createTexture(), m = new Image(), pose = s => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); s ? gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s) : gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([224, 232, 244, 255])); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }; pose(); m.onload = () => { if (!gl.isContextLost()) { pose(m); aNapper = true; } }; m.src = THEME.sol; return t; })();
+  // la nappe est étalée une seule fois sur tout l'écran (NP), puis relue telle quelle à chaque image
+  const pn = nappe && prog(PLEIN, BRUIT + 'in vec2 uv;out vec4 o;uniform sampler2D Th;uniform float as;void main(){' + THEME.glsl.nappe + '}'); let NP = null;
+  const nappeSol = () => { NP?.del(); NP = cible(sol.w, sol.h); gl.useProgram(pn.p); lie(pn, 'Th', nappe, 0); gl.uniform1f(pn.u.as, asE); vers(NP); trace(); aNapper = false; };
   let sol, E, S, cle = '', asE = 0, reste = 0, vu = 0, tp = 0, depart = null, crue = false, niv = null, marche = 0, D = []; const box = new Float32Array(48), dr = new Float32Array(24), PAS = 1 / 30;
   function prepare(W, H, img, kA) { // le sol est repeint et l'eau repart de zéro si la forme de l'écran change, pas si l'image devient seulement plus ou moins fine
     const as = W / H, port = as < 1 ? 1 : 0; if (cle === img.r + '/' + port && Math.abs(as - asE) < .02) return false;
     cle = img.r + '/' + port; asE = as; for (const c of [sol, S, ...(E || [])]) c?.del(); const k = 1.5, gh = port ? 300 : 230, gw = Math.max(80, Math.round(gh * as)); sol = cible(Math.min(2048, W * k | 0), Math.min(2048, H * k | 0)); S = cible(gw, gh, 1); E = [cible(gw, gh, 1), cible(gw, gh, 1)]; tp = 0; reste = 80;
-    gl.useProgram(ps.p); lie(ps, 'A', img.t, 0); gl.uniform2fv(ps.u.sA, kA); gl.uniform1f(ps.u.as, as); gl.uniform1f(ps.u.port, port); vers(sol); trace(); return true;
+    gl.useProgram(ps.p); lie(ps, 'A', img.t, 0); gl.uniform2fv(ps.u.sA, kA); gl.uniform1f(ps.u.as, as); gl.uniform1f(ps.u.port, port); vers(sol); trace(); if (nappe) nappeSol(); return true;
   }
   // image : peinture de marée basse { t, r } ; rects : créatures ; q : onde de choc
   function draw(W, H, img, kA, t, tide, rects, HH, q, seul) { // rend la main avec le tampon d'écran lié, sans mélange
     const as = W / H, port = as < 1 ? 1 : 0; gl.disable(gl.BLEND); gl.bindVertexArray(tri);
-    prepare(W, H, img, kA);
+    prepare(W, H, img, kA); if (aNapper) nappeSol();
     const T = (t / 1000) % 3600, BAS = port ? .185 : .19, HAUT = port ? .86 : .90, but = BAS + (HAUT - BAS) * tide; let n = Math.min(12, rects.length);
     for (let i = 0; i < n; i++) { const r = rects[i]; box[i * 4] = (r.left + r.width / 2) / HH; box[i * 4 + 1] = 1 - (r.top + r.height / 2) / HH; box[i * 4 + 2] = r.width / 2 / HH; box[i * 4 + 3] = r.height / 2 / HH; }
     if (niv === null || Math.abs(t - tp) > 1500) { if (niv === null || Math.abs(niv - but) > .04) reste = Math.max(reste, 24); niv = but; marche = 0; tp = 0; crue = false; } const vrais = tp ? Math.max(0, Math.min(3, Math.round((t - tp) / 1000 / PAS))) : 1, plus = Math.min(reste, seul ? 5 : 6); let pas = vrais + plus; reste -= plus; if (pas) tp = t; // mise en eau : quelques étapes par image, jamais toutes à la fois
@@ -1513,7 +1526,7 @@ void main(){float k=float(gl_VertexID),L=mix(.8,2.1,h1(k+.5)),c=floor(T/L+h1(k))
     if (seul && (reste || vu)) { gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); return; } if (seul) vu = 1; // dernier tour de préparation : l'image est dessinée une fois, pour que la puce graphique la connaisse
     const lum = Math.max(0, Math.min(1, (niv - BAS) / (HAUT - BAS))); // la lumière suit l'eau
     commun(pf, T); lie(pf, 'E', E[0].t, 0); lie(pf, 'G', sol.t, 1); vers(S); trace();
-    gl.useProgram(pi.p); vers(null, W, H); lie(pi, 'E', E[0].t, 0); lie(pi, 'S', S.t, 1); lie(pi, 'G', sol.t, 2); lie(pi, 'M', motif.t, 3); if (nappe) lie(pi, 'Th', nappe, 4); gl.uniform2f(pi.u.px, 1 / S.w, 1 / S.h); gl.uniform1f(pi.u.as, as); gl.uniform1f(pi.u.T, T); gl.uniform1f(pi.u.maree, lum); gl.uniform1f(pi.u.nK, n); gl.uniform4fv(pi.u.K, box); gl.uniform4f(pi.u.Q, ...q); trace();
+    gl.useProgram(pi.p); vers(null, W, H); lie(pi, 'E', E[0].t, 0); lie(pi, 'S', S.t, 1); lie(pi, 'G', sol.t, 2); lie(pi, 'M', motif.t, 3); if (nappe) lie(pi, 'Th', NP.t, 4); gl.uniform2f(pi.u.px, 1 / S.w, 1 / S.h); gl.uniform1f(pi.u.as, as); gl.uniform1f(pi.u.T, T); gl.uniform1f(pi.u.maree, lum); gl.uniform1f(pi.u.nK, n); gl.uniform4fv(pi.u.K, box); gl.uniform4f(pi.u.Q, ...q); trace();
     commun(pg, T); gl.uniform1f(pg.u.hpx, H); gl.uniform1f(pg.u.maree, lum); gl.bindVertexArray(vide); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.POINTS, 0, 900); gl.disable(gl.BLEND); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
   }
   // Dans les menus : prépare la plage du prochain duel, un peu à chaque image. Vrai quand tout est prêt.
