@@ -122,7 +122,7 @@
 
   // ---------- à l'écran dès que le panneau est là ----------
   phrase(); tp = setInterval(phrase, 3400); requestAnimationFrame(dessine);
-  const images = ['panneau', 'logo', 'bouton', 'barque', innerWidth > innerHeight ? 'fond_l' : 'fond_p'].map(n => { const i = new Image(); i.src = `charge/${n}.webp`; return i.decode().catch(() => {}); });
+  const images = ['panneau', 'logo', 'bouton', 'barque', innerWidth > innerHeight ? 'fond_l' : 'fond_p'].map(n => E.classList.contains('noel') && n !== 'barque' ? 'noel_' + n : n)/*noel*/.map(n => { const i = new Image(); i.src = `charge/${n}.webp`; return i.decode().catch(() => {}); });
   Promise.race([Promise.all(images), W(4000)]).then(() => { E.classList.add('la'); return depart(); }).catch(e => { console.error(e); jeu(but); });
   window.Chargement = { get garde() { return etat; }, get etat() { return { but, vu, fini, neuve, lance: !!lance }; } };
 })();

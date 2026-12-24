@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Moonstrand">
-<meta name="estran-version" content="a093bf41af59">
+<meta name="estran-version" content="cef3c3af6b95">
 <meta name="theme-color" content="#0b1b1e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
@@ -43,9 +43,14 @@ body{margin:0;background:#0b1b1e}
 @media(orientation:landscape){#charge{background-image:url(charge/fond_l.webp)}}
 @media(orientation:landscape) and (max-height:560px){#charge{--W:min(50vw,calc(100dvh*1.05));flex-direction:row;gap:3vw;padding:0 env(safe-area-inset-right,0) 0 env(safe-area-inset-left,0)}#charge .cl{width:38vw;margin:0}#charge .cr{left:auto;right:auto;left:4vw;margin:0}}
 @media(prefers-reduced-motion:reduce){#charge *,#charge ::after{animation:none!important}}
+/*NOEL-DEBUT*/
+#charge.noel{background-image:url(charge/noel_fond_p.webp)}#charge.noel .cl{background-image:url(charge/noel_logo.webp)}#charge.noel .cp{background-image:url(charge/noel_panneau.webp)}#charge.noel .cg{background-image:url(charge/noel_bouton.webp)}
+#charge .cneige{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none}
+@media(orientation:landscape){#charge.noel{background-image:url(charge/noel_fond_l.webp)}}
+/*NOEL-FIN*/
 </style>
 </head><body>
-<div id="charge" role="dialog" aria-label="Chargement de Moonstrand"><canvas class="cf" hidden aria-hidden="true"></canvas><div class="cl" role="img" aria-label="Moonstrand"></div><div class="cp"><div class="cj" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"><canvas aria-hidden="true"></canvas></div><i class="cb" aria-hidden="true"></i><p class="ct"></p><div class="cn"></div><button class="cg" aria-label="Jouer" hidden></button></div><button class="cr" hidden></button></div>
+<div id="charge" role="dialog" aria-label="Chargement de Moonstrand"><canvas class="cf" hidden aria-hidden="true"></canvas><div class="cl" role="img" aria-label="Moonstrand"></div><div class="cp"><div class="cj" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"><canvas aria-hidden="true"></canvas></div><i class="cb" aria-hidden="true"></i><p class="ct"></p><div class="cn"></div><button class="cg" aria-label="Jouer" hidden></button></div><button class="cr" hidden></button></div><!--NOEL-DEBUT--><script>(()=>{const E=document.getElementById('charge'),t=Date.now();if(t<Date.parse('2026-12-24T20:00+01:00')||t>=Date.parse('2027-01-01T06:00+01:00'))return;E.classList.add('noel');if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const v=document.createElement('canvas'),c=v.getContext('2d'),R=(a,b)=>a+Math.random()*(b-a);v.className='cneige';v.setAttribute('aria-hidden','true');E.append(v);let W=0,H=0,F=[],a=0;const G=document.createElement('canvas');G.width=G.height=32;const g=G.getContext('2d'),q=g.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'#fff');q.addColorStop(.3,'#f4faffd8');q.addColorStop(1,'#eaf4ff00');g.fillStyle=q;g.fillRect(0,0,32,32);const P=t=>{if(!E.isConnected)return;requestAnimationFrame(P);if(t-a<32)return;const d=Math.min(.06,(t-a)/1000);a=t;if(W!==innerWidth||H!==innerHeight){W=innerWidth;H=innerHeight;const D=Math.min(2,devicePixelRatio||1);v.width=W*D;v.height=H*D;c.setTransform(D,0,0,D,0,0);F=Array.from({length:Math.min(110,34+W*H/14000|0)},(_,i)=>{const z=i%9?i%3?.25:.55:1;return{x:R(0,W),y:R(0,H),z,r:R(1.4,2.6)+z*R(1.5,5),v:18+z*R(34,60),p:R(0,6),b:R(.5,1.3)}})}c.clearRect(0,0,W,H);const s=t/1000,w=Math.sin(s*.13)*14;for(const f of F){f.y+=f.v*d;f.x+=(w*(.4+f.z)+Math.sin(s*f.b+f.p)*9)*d;if(f.y>H+12){f.y=-12;f.x=R(0,W)}if(f.x>W+8)f.x=-8;else if(f.x<-8)f.x=W+8;c.globalAlpha=f.z===1?.6:.9;c.drawImage(G,f.x-f.r,f.y-f.r,f.r*2,f.r*2)}};requestAnimationFrame(P)})()</script><!--NOEL-FIN-->
 <canvas id="sea" aria-hidden="true"></canvas>
 <div id="gulls" aria-hidden="true"></div>
 <main id="game" hidden>
@@ -65,7 +70,7 @@ body{margin:0;background:#0b1b1e}
 <script id="langue">(()=>{let l='';const C=['en','fr','de','es','it','pt','pl','ru','ja','ko','zh','tw'];try{l=JSON.parse(localStorage.getItem('estran.lang')||'""')}catch{}
 if(!C.includes(l)&&l!=='qq'){l='';try{if(Object.keys(localStorage).some(k=>/^estran\.(stats|opt|coll|carnet|decks|tuto)/.test(k)))l='fr'}catch{}
 if(!l)for(const x of navigator.languages||[navigator.language||'']){const m=String(x).toLowerCase(),c=/^zh/.test(m)?/hant|tw|hk|mo/.test(m)?'tw':'zh':m.slice(0,2);if(C.includes(c)){l=c;break}}
-l||='en';try{localStorage.setItem('estran.lang',JSON.stringify(l))}catch{}}window.ESTRAN_LG=l})();if(ESTRAN_LG!=='fr')document.write('<script src="langues/'+ESTRAN_LG+'.js?a093bf41af59"><\/script>')</script>
-<script src="site.js?a093bf41af59"></script>
+l||='en';try{localStorage.setItem('estran.lang',JSON.stringify(l))}catch{}}window.ESTRAN_LG=l})();if(ESTRAN_LG!=='fr')document.write('<script src="langues/'+ESTRAN_LG+'.js?cef3c3af6b95"><\/script>')</script>
+<script src="site.js?cef3c3af6b95"></script>
 
 </body></html>
