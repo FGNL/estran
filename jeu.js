@@ -1202,7 +1202,7 @@ const ART_FILES = new Set([/*+*/"hero_bernard", "hero_varech", "hero_veilleur", 
 const ART_ALT = { petrel: 'thunder', current: 'whirl', voltEel: 'eel', icegolem: 'ice', strike: 'bolt', fish: 'palefish', tentacle: 'kraken', spark: 'bolt', pearl: 'diver' }; // image voisine tant que la vraie manque
 // visuels 3D (v_*, fond transparent) : remplacent l'image du même nom. Les petits (boutons, gemmes…) sont intégrés au style par visuels.py
 const ART3D = { k_casier: 'v_casier', k_casse: 'v_tresor' };
-const VIS = ['v_cases', 'v_effets', 'v_dos'];
+const VIS = ['v_cases', 'v_effets', 'v_rivage', 'v_dos'];
 const planche = k => k.replace(/^(f_\w+)_[pl]$/, '$1'); // fonds marins : paysage en haut, portrait couché dessous, dans une seule image (limite de 512 fichiers en ligne)
 // cadrage : beaucoup de têtes touchent le haut de l'image. Dans un cadre plus large que haut, on garde donc le haut plutôt que le centre.
 // 0 = haut de l'image, 1 = bas, .4 = réglage courant. Lu par style.css (--f) et par relief.js. Capitaines, maîtres, combinaisons et personnages : toujours en haut.
@@ -6419,12 +6419,12 @@ const Oeufs = (() => {
   const MOTS = ['« Si vous lisez ceci, j’ai manqué de rhum et d’enveloppes. »', '« Île trouvée. Très bien. Pas de prise électrique. »', '« Cherche équipage sérieux. L’ancien chantait. »', '« Rendez cette bouteille : elle est consignée. »', '« Le trésor est sous le X. J’ai oublié le X. »'];
   const tour = (e, k = [{ transform: 'none' }, { transform: 'rotate(360deg)' }], o = {}) => e.animate(k, { duration: 900, easing: 'cubic-bezier(.3,1.2,.5,1)', ...o });
   const V = {
-    crabe: { ou: ['plage'], h: .055, y: [.6, .72], v: .07, pas: 1, touche(o, x, y) { o.v *= -2.4; tour(o.i, [{ transform: 'none' }, { transform: 'translateY(-26px) rotate(-14deg)' }, { transform: 'translateY(0) rotate(8deg)' }, { transform: 'none' }], { duration: 620 }); Faune.nuage(x, y + 10, .6); son.tic(3); } },
-    bernard: { ou: ['plage'], h: .05, y: [.6, .72], v: .035, pas: 1, touche(o, x, y) { o.arret = 2.2; tour(o.i, [{ transform: 'none' }, { transform: 'translateY(12%) scale(1.04,.72)', offset: .12 }, { transform: 'translateY(12%) scale(1.02,.74) rotate(3deg)', offset: .75 }, { transform: 'none' }], { duration: 2200 }); son.shield(); } },
+    crabe: { ou: [], h: .055, y: [.6, .72], v: .07, pas: 1, touche(o, x, y) { o.v *= -2.4; tour(o.i, [{ transform: 'none' }, { transform: 'translateY(-26px) rotate(-14deg)' }, { transform: 'translateY(0) rotate(8deg)' }, { transform: 'none' }], { duration: 620 }); Faune.nuage(x, y + 10, .6); son.tic(3); } },
+    bernard: { ou: [], h: .05, y: [.6, .72], v: .035, pas: 1, touche(o, x, y) { o.arret = 2.2; tour(o.i, [{ transform: 'none' }, { transform: 'translateY(12%) scale(1.04,.72)', offset: .12 }, { transform: 'translateY(12%) scale(1.02,.74) rotate(3deg)', offset: .75 }, { transform: 'none' }], { duration: 2200 }); son.shield(); } },
     tortue: { ou: ['plage'], h: .05, y: [.58, .7], v: .028, pas: 1, touche(o, x, y) { o.vy = -.09; o.v *= .4; fx.petals(x, y, ['#ffe9a8', '#bff0d8'], 12); son.heal(); } },
     mouette: { ou: ['plage', 'carte'], h: .075, y: [.12, .3], v: .11, vol: 1, touche(o, x, y) { o.vy = -.22; o.v *= 1.9; fx.petals(x, y, ['#ffffff', '#e8edf0'], 10); son.page(); } },
     bouteille: { ou: ['plage', 'carte'], h: .06, y: [.34, .42], v: .022, flot: 1, touche(o, x, y) { fx.splash(x, y, .7); son.bub(); o.pars = 1; return any(MOTS); } },
-    etoile: { ou: ['menu', 'plage'], h: .055, y: [.6, .74], v: 0, d: 16, touche(o, x, y) { tour(o.i, [{ transform: 'none' }, { transform: 'scale(1.35) rotate(400deg)', offset: .6 }, { transform: 'rotate(432deg)' }], { duration: 1500 }); fx.dust?.(x, y, .5); son.shard(any([0, 1, 2, 3, 4])); } },
+    etoile: { ou: ['menu'], h: .055, y: [.6, .74], v: 0, d: 16, touche(o, x, y) { tour(o.i, [{ transform: 'none' }, { transform: 'scale(1.35) rotate(400deg)', offset: .6 }, { transform: 'rotate(432deg)' }], { duration: 1500 }); fx.dust?.(x, y, .5); son.shard(any([0, 1, 2, 3, 4])); } },
     meduse: { ou: ['menu'], h: .15, y: [.75, .95], v: .012, vy: -.035, d: 26, flot: 1, touche(o, x, y) { o.vy = -.2; tour(o.i, [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'scale(1.3,.7)', filter: 'brightness(1.9) hue-rotate(40deg)', offset: .25 }, { transform: 'scale(.86,1.2)', filter: 'brightness(1.6) hue-rotate(80deg)', offset: .55 }, { transform: 'none', filter: 'brightness(1)' }], { duration: 1500 }); fx.bubbles(x, y, 16, 40); son.bub(); son.shard(2); } },
     globe: { ou: ['menu'], h: .07, y: [.3, .7], v: .03, flot: 1, touche(o, x, y) { o.arret = 2.6; o.i.src = IMG.globe2 || IMG.globe; tour(o.i, [{ transform: 'scale(.7)' }, { transform: 'scale(1.9)', offset: .14 }, { transform: 'scale(1.7)', offset: .3 }, { transform: 'scale(1.75)', offset: .85 }, { transform: 'scale(1)' }], { duration: 2600 }).onfinish = () => { o.i.src = IMG.globe; o.v *= 2; }; fx.bubbles(x, y, 14, 34); son.bub(); } },
     pieuvre: { ou: ['menu', 'carte'], h: .075, y: [.35, .75], v: .02, flot: 1, touche(o, x, y) { fx.smoke(x, y, '#1a1030', 16, 60, .4, .8); o.v *= -5; o.pars = 1; son.bub(); } },
@@ -6451,7 +6451,7 @@ const Oeufs = (() => {
     const b = bas; bas = null; if (!b || e.timeStamp - b.t > 450 || Math.hypot(e.clientX - b.x, e.clientY - b.y) > 12) return; const x = b.x, y = b.y, c = b.i.closest ? b.i : null; if (!c) return;
     const le = c.closest('.home h1 span'); if (le) return lettre(le); const l = ici(); if (!l) return;
     if (l === 'carte' && !c.closest('.esc,.btn')) { const n = $('.nav')?.getBoundingClientRect(); if (n && Math.hypot(n.left + n.width / 2 - x, n.top + n.height / 2 - y) < Math.max(30, n.width * .6)) return navire(x, y); }
-    if (c.closest(LIB)) return;
+    if (c.closest(LIB) || typeof Rivage === 'object' && Rivage.sur(x, y, b.t)) return;
     const o = L.find(o => Math.hypot(o.x - x, o.y - y) < Math.max(34, o.h * .62)); if (o) { const mot = o.d.touche(o, x, y); trouve(o.k, mot); return; }
     if (l === 'plage') { const q = creuse; if (Math.hypot(q.x - x, q.y - y) > 46 || e.timeStamp - q.t > 1600) q.n = 0; Object.assign(q, { n: q.n + 1, x, y, t: e.timeStamp }); const mer = y < Scene.mer.front * innerHeight - 6; if (mer) { fx.splash(x, y, .35 + q.n * .12); Scene.goutte(x, y, .5); } else Faune.nuage(x, y, .35 + q.n * .1); son.tic(q.n); if (q.n >= 5) { q.n = 0; mer ? dessous(x, y) : trou(x, y); } }
   }, { passive: true });
@@ -6461,7 +6461,142 @@ const Oeufs = (() => {
   function dessous(x, y) { Faune.bras(x, y + 20, innerHeight * .3, 130); son.roar('varech'); setTimeout(() => { fx.splash(x, y, 1.5); fx.shake(9); }, 900); trouve('eau'); }
   function trou(x, y) { son.crack(); Faune.nuage(x, y, 1.3); fx.shake(4); const k = IMG.marmotte; if (k) { const b = document.createElement('div'), i = new Image(), h = Math.min(120, innerHeight * .15); b.className = 'oeuf trou'; i.src = k; i.style.height = h + 'px'; b.style.cssText = `left:${x}px;top:${y}px`; b.append(i); pl.append(b); i.animate([{ transform: 'translateY(105%)' }, { transform: 'translateY(0)', offset: .18 }, { transform: 'translateY(6%) rotate(-5deg)', offset: .4 }, { transform: 'translateY(3%) rotate(5deg)', offset: .65 }, { transform: 'translateY(0)', offset: .82 }, { transform: 'translateY(105%)' }], { duration: 3400, easing: 'ease-in-out' }).onfinish = () => { Faune.nuage(x, y, .8); b.remove(); }; trouve('sable', any(['« Occupé ! »', '« C’est ma plage, ça. »', '« Moins fort, je creuse. »'])); } else { const b = document.createElement('div'); b.className = 'oeuf perle'; b.style.cssText = `left:${x}px;top:${y}px`; pl.append(b); b.animate([{ transform: 'translate(-50%,-20%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,-190%) scale(1.2) rotate(200deg)', opacity: 1, offset: .35 }, { transform: 'translate(-50%,-60%) scale(1) rotate(330deg)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-60%) scale(1) rotate(360deg)', opacity: 0 }], { duration: 2600, easing: 'ease-in-out' }).onfinish = () => b.remove(); fx.petals(x, y - 30, ['#fff', '#ffe9d8'], 12); trouve('sable'); } }
   if (!calm) requestAnimationFrame(pas);
-  return { fais: (k, x, y) => { lieu = ici(); if (lieu && lieu !== 'plage') place(lieu); prochain = 1e9; return fais(k, x, y); }, get L() { return L; }, NOMS, V, IMG };
+  return { fais: (k, x, y) => { lieu = ici(); if (lieu && lieu !== 'plage') place(lieu); prochain = 1e9; return fais(k, x, y); }, get L() { return L; }, trouve, NOMS, V, IMG };
+})();
+
+;
+// Découpe de art/v_rivage.webp, écrite par estran-rivage/3d/planche.py : f = [x, y, l, h, décalage x, décalage y] par pose ; b = corps au repos, en unités de la scène.
+const RIVAGE_MAP = {"n":256,"e":3.3,"anemone":{"f":[[1240,208,245,199,7,42],[1487,208,246,199,6,42],[1735,208,247,199,6,42],[247,208,247,201,6,43],[0,208,245,203,7,43],[247,413,246,198,6,45],[495,413,246,198,6,44],[496,208,246,201,6,43],[0,413,245,199,7,42],[1485,413,244,195,7,45],[495,809,238,184,7,51],[0,1534,221,166,8,62],[891,1702,218,157,9,69],[1111,1702,216,157,11,68],[1538,1702,217,156,10,69],[1757,1702,218,156,9,69]],"b":[-1.15,-1.08,1.11,1.04]},"benitier":{"f":[[980,1362,245,169,7,62],[1558,1534,244,161,7,66],[0,1702,244,159,7,67],[0,1863,244,156,7,67],[1121,1863,244,153,7,67],[1367,1863,242,150,8,67],[1611,1863,242,148,8,67],[626,2021,242,146,8,67],[1271,2021,242,145,8,67]],"b":[-1.03,-0.84,1.13,0.94]},"bernard":{"f":[[248,809,245,186,9,41],[241,1002,245,181,9,42],[726,1002,245,176,9,44],[733,1186,245,171,9,46],[247,1186,245,173,9,48],[1194,1002,245,174,9,49],[1441,1002,245,174,9,49],[1688,1002,245,174,9,49],[0,1186,245,174,9,49]],"b":[-0.85,-1.1,1.04,0.89]},"conque":{"f":[[494,614,246,192,8,25],[743,413,245,197,8,34],[990,413,245,196,8,35],[1731,413,245,193,8,28],[744,208,246,201,8,24],[0,0,246,206,8,23],[992,208,246,201,8,23],[1486,614,246,191,8,25],[0,614,245,193,8,27],[247,614,245,193,8,27],[1734,614,245,191,8,26],[742,614,246,192,8,25],[1237,413,246,196,8,24],[0,809,246,191,8,25],[990,614,246,192,8,25],[1238,614,246,192,8,25]],"b":[-1.11,-1.31,1.1,0.8]},"coquille":{"f":[[753,2449,161,120,40,79],[857,2171,191,139,23,74],[870,2021,198,146,27,69],[0,2021,199,148,30,67],[246,1863,212,155,19,65],[1115,1534,228,162,9,61],[910,1863,209,154,23,57],[460,1863,209,155,22,62],[201,2021,204,147,21,70],[1070,2021,199,146,26,70],[1515,2021,199,145,27,69],[442,1534,223,165,8,60],[980,1186,217,171,8,53],[1345,1534,211,162,8,48],[1329,1702,207,157,8,52],[1716,2021,195,143,13,64],[586,2449,165,121,35,78],[916,2449,161,120,40,79]],"b":[-0.7,-0.62,0.7,0.68]},"corniche":{"f":[[1050,2171,206,137,20,80],[1135,2316,224,129,8,83]],"b":[-1.38,-0.61,1.25,1.12]},"couteau":{"f":[[218,2171,165,142,55,62],[1258,2171,162,136,56,67],[198,2449,162,124,56,79],[382,2577,152,104,62,96],[536,2577,130,80,74,112],[668,2577,116,66,75,116],[786,2577,114,57,75,116],[902,2577,114,56,75,116],[1018,2577,114,56,75,116],[1134,2577,114,56,75,116]],"b":[-0.63,-0.84,0.75,0.52]},"crabe":{"f":[[192,2577,188,111,34,96],[0,2577,190,115,33,96],[1812,2449,198,118,26,96],[1079,2449,206,120,18,96],[362,2449,222,122,9,96],[1797,2316,234,126,8,94],[672,2316,242,130,8,92],[1422,2171,245,136,8,88],[385,2171,246,141,8,85]],"b":[-1.19,-0.4,1.17,0.86]},"etoile":{"f":[[246,1702,206,158,18,59],[1227,1362,211,169,15,49],[973,1002,219,176,8,44],[1438,809,221,182,8,44],[1213,809,223,183,8,45],[1661,809,235,182,8,45],[0,1002,239,182,8,43],[735,809,238,184,8,41],[975,809,236,184,8,43],[488,1002,236,178,8,51],[494,1186,237,173,8,55],[1659,1362,235,167,10,56],[667,1534,227,163,13,57],[1804,1534,213,160,15,58]],"b":[-1.31,-0.86,1.17,1.08]},"galets":{"f":[[1361,2316,216,128,8,84],[0,2171,216,143,8,76],[454,1702,216,158,8,63],[223,1534,217,166,7,53],[1440,1362,217,169,7,56],[896,1534,217,163,7,63],[672,1702,217,158,7,62],[407,2021,217,147,7,72],[1669,2171,219,133,7,82],[0,2316,222,131,8,83],[224,2316,224,131,8,84],[450,2316,220,131,8,83],[916,2316,217,130,8,84],[1579,2316,216,128,8,84]],"b":[-0.99,-0.55,0.99,0.8]},"oursin":{"f":[[248,0,245,206,6,41],[495,0,245,206,6,41],[742,0,245,206,6,41],[989,0,245,206,6,41],[1236,0,245,206,6,41],[1483,0,245,206,6,41],[1730,0,245,206,6,41]],"b":[-1.11,-1.07,1.1,0.94]},"sapins":{"f":[[1199,1186,243,171,8,55],[0,1362,243,170,8,55],[245,1362,243,170,8,55],[490,1362,243,170,8,55],[1444,1186,243,171,8,55],[1689,1186,243,171,8,55],[735,1362,243,170,8,55],[671,1863,237,155,8,63],[633,2171,222,140,10,72],[0,2449,196,126,22,81],[1287,2449,175,120,30,84],[1638,2449,172,119,32,84],[1464,2449,172,120,32,84]],"b":[-0.89,-0.92,0.86,0.77]}};
+
+;
+// ESTRAN : les objets du rivage. Coquillages, galets et petites bêtes posés dans le décor, quelques-uns à la fois, tirés au sort à chaque entrée dans un écran, à des places libres elles aussi tirées au sort ; on les touche, ils réagissent comme les vrais.
+// Images : art/v_rivage.webp, une vraie scène 3D rendue pose par pose, ombre comprise (estran-rivage/3d). Jamais devant une action : une carte ou un bouton sous le doigt répond d'abord,
+// et un objet s'enfonce dans le sable quand une carte prend sa place, puis revient.
+const Rivage = (() => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, rn = (a, b) => a + Math.random() * (b - a), $ = s => document.querySelector(s), fx = UI.fx, son = UI.sfx, M = RIVAGE_MAP, im = new Image(); im.decoding = 'async';
+  const LIB = '.btn,button,a,input,textarea,.card,.tok,.hc,.hero,.slot,.cap,.esc,.say,.tip,#modal:not([hidden]) *,.lec';
+  const couche = document.createElement('div'); couche.id = 'rivage'; couche.setAttribute('aria-hidden', 'true'); ($('#oeufs') || $('#sea')).after(couche);
+
+  /* ---------- les lieux ---------- sable : couleur de ce qui vole ; teinte : lumière du lieu posée sur l'objet, et sa force */
+  const PLAGE = ['coquille', 'etoile', 'anemone', 'bernard', 'galets', 'oursin', 'conque', 'couteau', 'crabe'], ILE = ['coquille', 'etoile', 'bernard', 'galets', 'conque', 'oursin'], FOND = ['sapins', 'anemone', 'benitier', 'oursin', 'etoile', 'coquille'];
+  const LIEU = {
+    plage: { L: PLAGE, sable: ['#e2bd80', '#c9a26a', '#8a6335'], teinte: ['#c98a45', .07] }, i1: { L: ILE, sable: ['#e8b878', '#c98f55', '#8a5a35'], teinte: ['#c06a20', .16] }, i2: { L: ILE, sable: ['#d6f2ff', '#9fd0ea', '#5f95b5'], teinte: ['#3f9ad0', .3] },
+    i3: { L: ILE, sable: ['#5a5560', '#38353f', '#ff8a3c'], teinte: ['#1a1016', .42] }, i4: { L: ILE, sable: ['#d8c8ff', '#a893e6', '#6f5cb0'], teinte: ['#6a4fd0', .28] },
+    z1: { L: FOND, eau: 1, sable: ['#cfe6d8', '#8fbcae', '#5a8a80'], teinte: ['#0d5a5c', .2] }, z2: { L: FOND, eau: 1, sable: ['#8fb4c4', '#5a8296', '#2f5468'], teinte: ['#0b3658', .3] }, z3: { L: FOND, eau: 1, sable: ['#7f86b4', '#4c5488', '#2a2f5a'], teinte: ['#0a1440', .42] },
+    accueil: { L: ['coquille', 'etoile', 'galets', 'bernard', 'conque'], sable: ['#e2bd80', '#c9a26a', '#8a6335'], teinte: ['#6a4420', .3] }, phare: { L: ['anemone', 'galets', 'etoile', 'oursin'], sable: ['#b8b4d0', '#7c789c', '#4a4668'], teinte: ['#241a48', .5] },
+  };
+  const FONDS = { corail: ['#0f7f8c', .13], cristal: ['#2a6fb0', .22], kelp: ['#123f2a', .26], cite: ['#0e4a60', .26], volcan: ['#4a1a14', .3], banquise: ['#5aa6d8', .24], abysses: ['#0a1440', .42] }; // la lumière de chaque fond marin
+  const ici = () => { if (!$('#game').hidden) { const s = Scene.spot; return s?.off ? '' : s?.isle ? 'i' + s.isle : s?.z ? 'z' + s.z : s ? '' : 'plage'; } return $('#screen .home') ? 'accueil' : $('#screen .phare') && !$('#screen .phare .mer') ? 'phare' : ''; };
+
+  /* ---------- les réactions ---------- tour : un mouvement complet ; aller, tient, retour : la bête se cache, attend, ressort (durées en secondes) */
+  const d3 = (o, x, y) => [o.x + x * o.u, o.y + y * o.u]; // un point de l'objet, en unités de sa scène
+  const R = {
+    coquille: { tour: 1.5, fx: [[.16, o => { jet(o, 0, .55, 1); bruit('card', .3, 1.7); bruit('b_sable', .5, 1.3); }], [.52, o => { jet(o, 0, .55, 1.3); bruit('card', .3, 1.9); }], [.9, o => pouf(o, 0, .3, .9)]] },
+    galets: { tour: 1.15, fx: [[.02, o => { pouf(o, -.4, .25, .6); bruit('galets', .55, 1.1); }], [.6, o => { pouf(o, .1, .3, 1); bruit('galets', .7, .9); bruit('bois', .35, 1.5); eclats(o, .4, 0); }]] },
+    etoile: { tour: 2.4, fx: [[.05, o => { bruit('k_fele', .12, 1.6); arpege([79, 83, 86]); }], [.35, o => sable(o, .5, .3, 6)], [.62, o => sable(o, -.5, .2, 6)], [.95, o => pouf(o, 0, .2, .7)]] },
+    anemone: { repos: 8, dt: .15, aller: .42, tient: 1.7, retour: 2.6, fx: [[0, o => { bruit('m_c', .25, 1.4); bruit('bulles', .45, 1.2); gouttes(o, 0, -.3, 12); bulles(o, 0, -.3, 7); }]], fin: o => bulles(o, 0, -.4, 3) },
+    bernard: { aller: .32, tient: 1.9, retour: 1.9, fx: [[0, o => { bruit('im_pince', .2, 1.5); bruit('bois', .4, 1.4); }], [.28, o => pouf(o, .1, .35, .9)]], fin: o => sable(o, -.2, .5, 5) },
+    oursin: { miroir: 1, aller: .5, tient: .9, retour: 1.6, fx: [[.05, o => { bruit('grelots', .18, 1.7); arpege([91, 94]); sable(o, 0, .5, 6); }]] },
+    couteau: { aller: .55, tient: 1.6, retour: 2, fx: [[.1, o => { geyser(o, -.25, 0); bruit('pas_eau', .6, 1.3); }], [.32, o => { geyser(o, .38, .25); bruit('b_sable', .5, 1); }], [.55, o => pouf(o, .05, .1, .8)]], fin: o => sable(o, 0, .1, 8) },
+    conque: { tour: 1.9, fx: [[.02, o => { bruit('lg_coque', .55, 1); bruit('souffle', .5, .8); souffle(o); }], [.35, o => sable(o, -.4, .4, 7)], [.6, o => pouf(o, .2, .4, .6)]] },
+    crabe: { aller: .4, tient: 1.3, retour: .8, fx: [[0, o => { pouf(o, 0, .1, 1.1); sable(o, -.5, 0, 9); sable(o, .5, 0, 9); bruit('b_sable', .7, 1.2); }], [.38, o => { bruit('clac_p', .4, 1.5); setTimeout(() => bruit('clac_p', .35, 1.7), 190); }]], fin: o => { pouf(o, 0, .15, 1); sable(o, 0, .1, 12); } },
+    sapins: { repos: 6, dt: .17, aller: .22, tient: 2.2, retour: 2.4, fx: [[0, o => { bruit('bulles', .4, 1.6); arpege([96, 91, 86]); bulles(o, 0, -.5, 10); }]], fin: o => bulles(o, .1, -.5, 3) },
+    benitier: { aller: .55, tient: 1.3, retour: 2, fx: [[.1, o => { bruit('bois', .4, .7); bruit('glouglou', .5, 1); bulles(o, 0, -.4, 18); pouf(o, 0, .4, .7); }]], fin: o => { const [x, y] = d3(o, .3, -.15); fx.light(x, y, '#fff3dc', o.u * .9, 50); arpege([84, 88, 91]); } },
+  };
+
+  /* ---------- ce qui vole ---------- */
+  const eau = o => o.m > .5, col = o => o.l.sable, any = L => L[Math.random() * L.length | 0], bruit = (k, v, r) => son.joue(k, v, r, 0, .12), arpege = L => L.forEach((n, i) => setTimeout(() => son.shard(Math.max(0, [84, 86, 88, 91, 93].findIndex(x => x >= n))), i * 90)), force = o => 1 + .25 * Math.min(3, o.n - 1);
+  function sable(o, x, y, n) { const [X, Y] = d3(o, x, y), q = o.u / 30; for (let i = 0; i < n * force(o); i++) { const a = rn(-2.9, -.25), v = rn(1.2, 4.2) * q; fx.add(eau(o) ? { k: 'puff', x: X + rn(-8, 8), y: Y, vx: Math.cos(a) * v * .3, vy: Math.sin(a) * v * .22, r: 4 * q, r1: rn(11, 20) * q, c: any(col(o)), d: rn(34, 60), al: .3 } : { k: 'streak', solid: 1, x: X + rn(-10, 10) * q, y: Y + rn(-4, 4), vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: .24 * q, dr: .985, r: rn(.9, 2.1) * q, r1: .6, c: any(col(o)), d: rn(20, 40) }); } if (!eau(o) && lieu === 'i3') for (let i = 0; i < 3; i++) fx.add({ k: 'glow', x: X, y: Y, vx: rn(-1, 1), vy: rn(-2, -.6), r: 4, r1: 1, c: '#ff8a3c', d: rn(24, 44) }); }
+  function pouf(o, x, y, s) { const [X, Y] = d3(o, x, y), R = o.u * .62 * s * force(o), C = col(o); for (let i = 0; i < 6; i++) { const g = i % 2 ? 1 : -1; fx.add({ k: 'puff', x: X + g * R * rn(.1, .6), y: Y + rn(-3, 5), vx: g * rn(.25, 1.1), vy: rn(-.5, -.05), r: R * rn(.3, .5), r1: R * rn(.8, 1.35), c: C[i % 2], d: rn(36, 66), va: rn(-.02, .02), al: eau(o) ? .32 : .42 }); } sable(o, x, y, 7 * s); if (eau(o)) bulles(o, x, y, 4); }
+  function jet(o, x, y, s) { const [X, Y] = d3(o, x, y), q = o.u / 30, w = eau(o); for (let i = 0; i < 12 * s; i++) { const a = rn(.55, 2.6), v = rn(2, 5.4) * q; fx.add({ k: 'streak', solid: 1, x: X, y: Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .55 - rn(.4, 1.6), g: .2, r: rn(.9, 2.1) * q, r1: .6, c: w ? any(['#ffffff', '#d9f2ec']) : i % 3 ? any(col(o)) : '#f3fbf6', d: rn(16, 30), al: .9 }); } pouf(o, x, y, .55 * s); if (w) bulles(o, x, y, 8); }
+  function gouttes(o, x, y, n) { const [X, Y] = d3(o, x, y), q = o.u / 30; if (eau(o)) return; for (let i = 0; i < n; i++) { const a = rn(-2.7, -.45), v = rn(1.6, 4.4) * q; fx.add({ k: 'streak', solid: i % 3 > 0, x: X + rn(-8, 8), y: Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: .24 * q, r: rn(1.1, 2.4) * q, r1: .8, c: any(['#f2fffb', '#bfe6e0', '#8fcfc8']), d: rn(20, 34), al: .9 }); } }
+  function bulles(o, x, y, n) { if (!eau(o)) return; const [X, Y] = d3(o, x, y); for (let i = 0; i < n; i++) fx.add({ k: 'bub', x: X + rn(-.5, .5) * o.u, y: Y + rn(-.2, .3) * o.u, vy: rn(-1.7, -.6), dr: .995, r: rn(1.6, 4.6) * o.u / 30, c: '#d8fbff', d: rn(50, 100), w: i * 1.6 }); }
+  function geyser(o, x, y) { const [X, Y] = d3(o, x, y - .1), q = o.u / 30; if (eau(o)) return bulles(o, x, y, 12); for (let i = 0; i < 26; i++) fx.add({ k: 'streak', solid: i % 4 > 0, x: X + rn(-1.5, 1.5), y: Y, vx: rn(-.7, .7) * q, vy: -rn(3.4, 6.6) * q, g: .24 * q, dr: .99, r: rn(1.2, 2.5) * q, r1: .9, c: any(['#ffffff', '#d5f1ec', '#a5d8d2']), d: rn(26, 40), w: i * .45, al: .92 }); fx.add({ k: 'puff', x: X, y: Y - 14 * q, vy: -.5, r: 7 * q, r1: 24 * q, c: '#eefaf6', d: 44, al: .3 }); sable(o, x, y, 8); }
+  function souffle(o) { const [X, Y] = d3(o, .1, .25), q = o.u / 30; for (let i = 0; i < 12; i++) fx.add({ k: 'puff', x: X, y: Y, vx: rn(.2, 1.7) * q, vy: rn(.2, 1.1) * q, dr: .965, r: 4 * q, r1: rn(16, 30) * q, c: i % 3 ? '#f4efe2' : col(o)[0], d: rn(40, 72), w: i * 2.4, va: rn(-.03, .03), al: eau(o) ? .2 : .34 }); for (let i = 0; i < 16; i++) fx.add({ k: 'streak', solid: 1, x: X, y: Y, vx: rn(1, 4.4) * q, vy: rn(.2, 2) * q, g: .05, r: rn(.8, 1.8) * q, r1: .5, c: any(col(o)), d: rn(18, 34), w: i }); bulles(o, 0, .2, 12); }
+  function eclats(o, x, y) { const [X, Y] = d3(o, x, y); if (!eau(o)) for (let i = 0; i < 5; i++) fx.add({ k: 'streak', x: X, y: Y, vx: rn(-2.4, 2.4), vy: rn(-2.6, -.4), g: .16, r: rn(1.4, 2.4), r1: .5, c: '#ffd9a0', d: rn(10, 18) }); }
+
+  /* ---------- dessin ---------- */
+  function image(o, f) { // une pose, fondue avec la suivante quand f tombe entre deux ; la lumière du lieu et l'eau qui la recouvre se posent par-dessus
+    const m = M[o.nom], c = o.c, k = o.k, w = o.cv.width, h = o.cv.height, tour = R[o.nom].tour, i = Math.floor(f), t = f - i, L = m.f; if (o.vu === f && o.vm === o.m) return; o.vu = f; o.vm = o.m;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, w, h); if (o.sens < 0) c.setTransform(-1, 0, 0, 1, w, 0);
+    const met = (j, a) => { const [x, y, W, H, dx, dy] = L[j]; c.globalAlpha = a; c.drawImage(im, x, y, W, H, dx * k, dy * k, W * k, H * k); }; met(i, 1); if (t > .04 && i + 1 < (tour ? L.length + 1 : L.length)) met((i + 1) % L.length, t);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = o.l.teinte[1]; c.fillStyle = o.l.teinte[0]; c.fillRect(0, 0, w, h); if (!o.l.eau && o.m > .02) { c.globalAlpha = .46 * o.m; c.fillStyle = '#17786f'; c.fillRect(0, 0, w, h); }
+  }
+  function socle(o) { // sous l'eau, l'objet est posé sur un rocher du bord
+    const [x, y, W, H, dx, dy] = M.corniche.f[o.cote > 0 ? 1 : 0], b = o.sc = document.createElement('canvas'), k = o.k; b.width = o.cv.width; b.height = o.cv.height; const c = b.getContext('2d'); if (o.cote > 0) c.setTransform(-1, 0, 0, 1, b.width, 0); c.drawImage(im, x, y, W, H, dx * k, dy * k, W * k, H * k); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = Math.min(.7, o.l.teinte[1] + .12); c.fillStyle = o.l.teinte[0]; c.fillRect(0, 0, b.width, b.height); b.style.cssText = o.cv.style.cssText; o.cv.before(b);
+  }
+
+  /* ---------- la pose ---------- */
+  let lieu = '', O = [], partie = null, taille = '', fin = 0, force1 = 0, essais = 0, vus = '';
+  const VOIT = '.hero,.who,.backs,#backs,.deck,#menuB,#tide,#histo,#hint,#combo,#end,#pow,#swap,.tok,#hand .hc,#hand .card,#hand,.lec,.gd,.say';
+  function prises() { // ce qui est affiché en ce moment, à ne jamais recouvrir
+    if (!$('#game').hidden) return [...document.querySelectorAll(VOIT)].filter(e => !e.closest('[hidden]')).map(e => { const r = e.getBoundingClientRect(); return e.id === 'hand' && innerWidth > 1000 ? { left: innerWidth * .27, right: innerWidth * .73, top: r.top, bottom: r.bottom } : r; }).filter(r => r.width !== 0);
+    return [...document.querySelectorAll('#screen *')].filter(e => e.matches('button,img,input,.pan,.qt,i') || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())).map(e => e.getBoundingClientRect()).filter(r => r.width);
+  }
+  const corps = (nom, x, y, u, z = 1) => { const b = M[nom].b; return { left: x + b[0] * u * z, top: y + b[1] * u * z, right: x + b[2] * u * z, bottom: y + b[3] * u * z }; }, touche2 = (a, b, m = 3) => a.left < b.right + m && a.right > b.left - m && a.top < b.bottom + m && a.bottom > b.top - m;
+  const retrait = (l, u) => l[0] !== 'i' ? 0 : innerWidth < 600 ? u * 1.45 : innerWidth * .19; // une île s'arrête avant les bords de l'écran
+  function* hasard(l, u) { // places tirées au hasard dans le sol libre du lieu ; près des bords une fois sur deux, là où les cartes ne viennent pas
+    const W = innerWidth, H = innerHeight, bord = u * 1.2;
+    if (l === 'accueil') for (let i = 0; i < 160; i++) yield i % 4 === 3 && W > 1000 ? [rn(W * .94, W), rn(H * .74, H)] : [rn(W * .04, W * .97), rn(W < 600 ? H * .8 : H - u * 2.6, H - u * .9)];
+    else if (l === 'phare') for (let i = 0; i < 160; i++) yield [rn(W * .67, W * .97), rn(H * .84, H * .98)];
+    else {
+      const sl = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sl')) || 0, r = ['#b0', '#b1'].map(s => $(s).getBoundingClientRect()), b = sl + retrait(l, u);
+      for (let i = 0; i < 160; i++) { const g = Math.random() < .5 ? -1 : 1, q = r[Math.random() * 2 | 0]; if (l[0] === 'z') { yield [g < 0 ? sl + u * .95 : W - sl - u * .95, q.top + q.height * rn(.2, .8), g]; continue; } /* sous l'eau : sur les rochers des bords */ const x = b + (Math.random() < .5 ? rn(0, bord) : rn(0, W / 2 - b)); yield [g < 0 ? x : W - x, rn(r[1].top, r[0].bottom + u), g]; }
+    }
+  }
+  let passes = []; // les objets vus la fois d'avant : ils laissent la place aux autres
+  function pose(l) { // à chaque entrée dans un écran : quelques objets seulement, tirés au sort, chacun à une place tirée au sort
+    range(); lieu = l; if (!l) return; const W = innerWidth, H = innerHeight, D = { ...LIEU[l] }; if (window.NOEL && (l === 'plage' || l === 'accueil')) D.sable = ['#ffffff', '#e6eef4', '#d8b884']; /* plage enneigée : la neige vole avec le sable */ if (l[0] === 'z' && FONDS[Scene.spot?.f]) D.teinte = FONDS[Scene.spot.f]; if (!im.src) { im.src = artURL('v_rivage'); im.onload = () => { taille = ''; }; } if (!im.naturalWidth) return;
+    const jeu = !$('#game').hidden, mini = Math.min(W, H), petit = W < 600 || H < 500, u = Math.max(16, Math.min(jeu ? 40 : 46, mini < 600 ? (W < H ? W * (jeu ? .0625 : .05) : H * .058) : mini * .046)), n = force1 || 1 + Math.floor(Math.random() * (jeu ? petit ? 3 : 4 : 2));
+    const noms = D.L.slice(); for (let i = noms.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [noms[i], noms[j]] = [noms[j], noms[i]]; } if (!force1) noms.sort((a, b) => passes.includes(a) - passes.includes(b));
+    const fixes = jeu ? [...document.querySelectorAll(VOIT)].filter(e => !e.matches('.tok,.say') && !e.closest('[hidden]')).map(e => { const r = e.getBoundingClientRect(); return e.id === 'hand' && W > 1000 ? { left: W * .27, right: W * .73, top: r.top, bottom: r.bottom, width: 1 } : r; }).filter(r => r.width) : prises();
+    if (jeu) for (const s of ['#b0', '#b1']) { const r = $(s).getBoundingClientRect(), m = Math.min(W * (W < H ? .335 : .225), l[0] === 'i' ? W / 2 - retrait(l, u) - u * 1.3 : 1e4); fixes.push({ left: W / 2 - m, right: W / 2 + m, top: r.top, bottom: r.bottom }); } // le milieu des rangées, gardé pour les cartes
+    for (const nom of noms) { if (O.length >= n) break; const b = M[nom].b;
+      for (const [x0, y, cote] of hasard(l, u)) { const x = Math.max(2 - b[0] * u, Math.min(W - 2 - b[2] * u, x0)), z = corps(nom, x, y, u); if (z.top < 0 || z.bottom > H - 2 || fixes.some(r => touche2(z, r, jeu ? 0 : 3)) || O.some(o => touche2(z, o.z, u))) continue; ajoute(nom, x, y, u, cote || 1, D); break; } }
+    passes = O.map(o => o.nom); fin = Allure.n; veille();
+  }
+  function refait() { const L = O; range(); fin = Allure.n; for (const o of L) ajoute(o.nom, o.x, o.y, o.u, o.cote, o.l); } // finesse changée : les mêmes, aux mêmes places
+  function ajoute(nom, x, y, u, cote, l) {
+    const m = M[nom], N = M.n, S = u * M.e, dpr = Math.min(devicePixelRatio || 1, 3) * [1, .75, .5][Allure.n], k = Math.min(1.25, S * dpr / N), cv = document.createElement('canvas'); cv.width = cv.height = Math.round(N * k); cv.style.cssText = `width:${S}px;height:${S}px;left:${x - S / 2}px;top:${y - S / 2}px`; couche.append(cv);
+    const o = { nom, x, y, u, k, cote, l, cv, c: cv.getContext('2d'), z: corps(nom, x, y, u), sens: 1, n: 0, t: 0, etat: '', f: 0, ph: rn(0, 9), m: 0, la: false, vu: -1 }; o.m = o.ve = mouille(o); O.push(o); if (l.eau) socle(o); image(o, 0); return o;
+  }
+  const range = () => { couche.textContent = ''; O = []; }, mouille = o => { if (o.l.eau) return 1; if (lieu[0] === 'i') return o.y < innerHeight * (innerWidth < innerHeight ? .225 : .17) ? 1 : 0; const f = lieu === 'plage' && Scene.mer?.front; return f ? Math.max(0, Math.min(1, (f * innerHeight - o.y) / (o.u * 1.2) + .5)) : 0; };
+  function montre(o, v) { if (o.la === v) return; o.la = v; for (const e of [o.cv, o.sc]) e?.classList.toggle('posee', v); if (!v) { if (o.vecu && !calm && o.f === 0) sable(o, 0, .3, 5); o.etat = ''; } o.vecu = 1; }
+  function veille() { // les places libres changent avec les cartes
+    if (document.hidden) return; if (document.body.classList.contains('entre')) { for (const o of O) { o.la = false; for (const e of [o.cv, o.sc]) e?.classList.remove('posee'); } lieu = ''; return; } /* la caméra descend sur la plage */ const l = ici(), T = innerWidth + 'x' + innerHeight, G = typeof __estran === 'object' ? __estran.G : null, neuf = !$('#game').hidden && G && G.seed !== partie; if (l !== lieu || T !== taille || neuf) { if (l && $('#game').hidden && essais < 6) { const v = prises().map(r => (r.left | 0) + ' ' + (r.top | 0)).join(); if (l !== lieu) { range(); } if (!v || v !== vus) { vus = v; essais++; return; } } /* un menu qui s'installe encore : attendre qu'il soit en place */ essais = 0; vus = ''; taille = T; if (neuf) partie = G.seed; return pose(l); } if (!O.length) return; if (fin !== Allure.n) refait();
+    const cache = !$('#modal').hidden && $('#game').hidden, L = cache ? [] : prises(); for (const o of O) { montre(o, !cache && !L.some(r => touche2(o.z, r, -3))); o.ve = mouille(o); } demarre();
+  }
+  setInterval(veille, 280);
+
+  /* ---------- le mouvement ---------- */
+  let court = 0, av = 0; const demarre = () => { if (!court) { court = 1; av = performance.now(); requestAnimationFrame(pas); } };
+  const doux = q => q * q * (3 - 2 * q);
+  function pas(t) {
+    if (document.hidden || UI.fige) { court = 0; return; } let vif = 0, lent = 0; const dt = Math.min(.05, (t - av) / 1000); av = t;
+    for (const o of O) { const r = R[o.nom], m = M[o.nom], rep = r.repos || 1, H = m.f.length - rep; if (!o.la) continue; if (o.m !== o.ve) { const d = o.ve - o.m; o.m = Math.abs(d) < .02 ? o.ve : o.m + d * Math.min(1, dt * 3); vif = 1; }
+      if (!o.etat) { if (r.repos && !calm && Allure.n < 2) { lent = 1; const f = Math.floor(((t / 1000 + o.ph) / r.dt * (r.repos > 1 ? 2 : 1)) % (r.repos * 2)) / 2; image(o, f >= r.repos - .5 && f % 1 ? 0 : f); } else image(o, 0); continue; } vif = 1; const s = Math.max(0, t - o.t0) / 1000;
+      for (const e of r.fx) if (!o.faits.includes(e) && s >= e[0] * (r.tour || 1)) { o.faits.push(e); if (!calm || e === r.fx[0]) e[1](o); }
+      if (r.tour) { const q = s / r.tour; if (q >= 1) { o.etat = ''; o.f = 0; image(o, 0); } else { o.f = q * m.f.length; image(o, o.f); } continue; }
+      if (o.etat === 'va') { const q = Math.min(1, o.f0 + s / r.aller); o.f = 1 - (1 - q) ** 2; if (q >= 1) { o.etat = 'tient'; o.t1 = t + r.tient * 1000; } } else if (o.etat === 'tient') { if (t > o.t1) { o.etat = 'vient'; o.t1 = t; r.fin?.(o); } } else { const q = (t - o.t1) / 1000 / r.retour; o.f = 1 - doux(Math.min(1, q)); if (q >= 1) { o.etat = ''; o.f = 0; o.ph = -t / 1000; } }
+      image(o, o.f <= 0 ? 0 : rep > 1 && o.f * H < 1 ? rep : rep - 1 + o.f * H);
+    }
+    if (vif) requestAnimationFrame(pas); else if (lent) setTimeout(() => requestAnimationFrame(pas), 60); else court = 0;
+  }
+
+  /* ---------- le doigt ---------- */
+  const vise = (x, y) => { let b = null, d = 1e9; for (const o of O) if (o.la) { const z = o.z, m = Math.max(4, (40 - (z.right - z.left)) / 2), D = Math.hypot(x - (z.left + z.right) / 2, y - (z.top + z.bottom) / 2); if (x > z.left - m && x < z.right + m && y > z.top - m && y < z.bottom + m && D < d) { b = o; d = D; } } return b; };
+  const jeuOuvert = () => !$('#game').hidden;
+  function reagit(o, x) {
+    const t = performance.now(), r = R[o.nom]; o.n = t - o.t < 3500 ? o.n + 1 : 1; o.t = t; UI.vibre(10); son && Son.place?.(o.x / innerWidth * 2 - 1);
+    if (lieu === 'plage' && o.m > .5) Scene.goutte(o.x, o.y, .45); else if (o.l.eau && !calm) Scene.shock(o.x, o.y, .16, 700);
+    if (o.etat === 'tient') { o.t1 = t + r.tient * 1000; sable(o, 0, .3, 6); bulles(o, 0, 0, 4); bruit('b_sable', .35, 1.4); } else if (!(o.etat && r.tour && t - o.t0 < r.tour * 550) && o.etat !== 'va') { o.f0 = o.etat === 'vient' ? 1 - Math.sqrt(Math.max(0, 1 - o.f)) : 0; if (r.miroir) { o.sens = x > o.x ? -1 : 1; o.vu = -1; } o.etat = r.tour ? 'tour' : 'va'; o.t0 = t; o.faits = []; }
+    Son.place?.(null); demarre(); if (jeuOuvert() && ['crabe', 'bernard', 'etoile'].includes(o.nom)) Oeufs.trouve?.(o.nom);
+  }
+  const pris = (x, y, c) => c?.closest && !c.closest(LIB) ? vise(x, y) : null; let bas = null, dernier = 0;
+  addEventListener('pointerdown', e => { const o = pris(e.clientX, e.clientY, e.target); bas = null; if (!o) return; if (!$('#game').hidden) { dernier = e.timeStamp; reagit(o, e.clientX); } else bas = { o, x: e.clientX, y: e.clientY, t: e.timeStamp }; }, { passive: true });
+  addEventListener('pointerup', e => { const b = bas; bas = null; if (b && e.timeStamp - b.t < 500 && Math.hypot(e.clientX - b.x, e.clientY - b.y) < 12) reagit(b.o, b.x); }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) veille(); });
+  return { sur: (x, y, t) => t - dernier < 900 && !!vise(x, y), get O() { return O; }, reagit, vise, veille, repose: l => pose(l || lieu), R, LIEU, get lieu() { return lieu; }, corps, mets(noms) { const a = LIEU[lieu].L; LIEU[lieu].L = noms; force1 = noms.length; pose(lieu); force1 = 0; LIEU[lieu].L = a; } };
 })();
 
 ;

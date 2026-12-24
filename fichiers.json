@@ -1,5 +1,5 @@
 {
-"./": "c3c8d207da021635",
+"./": "d267698621302880",
 "art/anemone.jpg": "86d341014c2cb3f0",
 "art/angler.jpg": "d801fcba80ff870b",
 "art/antenna.jpg": "894cec51c9a8501a",
@@ -484,6 +484,7 @@
 "art/v_casier.webp": "5e6b6ffb94661121",
 "art/v_dos.webp": "ec8d62007c6cc0cd",
 "art/v_effets.webp": "799b5a9f788b24b7",
+"art/v_rivage.webp": "dff7b9af9b2981b3",
 "art/v_tresor.webp": "93833235291d637b",
 "art/voltEel.jpg": "d6018d91121929e3",
 "art/wave.jpg": "c490dac6f498d58e",
@@ -506,7 +507,7 @@
 "fin3.js": "30dc34acd949b96b",
 "icone-180.png": "2500d9d98a89a3b4",
 "icone-512.png": "a9937eb36c9910c7",
-"jeu.js": "a10541b476adec96",
+"jeu.js": "ee347cf475ded8f3",
 "manifest.webmanifest": "c63b74b3a58ea7ab",
 "musique-auberge.js": "c48796f7d3cb0662",
 "musique-duel.js": "636e7b554609bfac",
@@ -531,5 +532,5 @@
 "site.js": "7f6e87f35a5c27bc",
 "sons-credits.json": "5e7c715932073da8",
 "sons.js": "ffa68f37d8711cad",
-"style.css": "aba3612b2ea556a8"
+"style.css": "bf682ae358d07eb5"
 }
