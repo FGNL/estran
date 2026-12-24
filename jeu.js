@@ -413,9 +413,9 @@ function act(S, A) {
   const p = S.act, q = S.P[p]; if (S.win != null) return false;
   if (S.pend && A.t !== 'pick') return false;
   if (A.t === 'pick') {
-    const { opts } = S.pend, id = opts[A.i]; if (!id) return false; S.pend = null;
-    q.deck.push(...opts.filter((_, i) => i !== A.i));
-    if (q.hand.length >= MAXH) q.deck.unshift(id); else { const c = { u: ++S.uid, id, d: 0 }; q.hand.push(c); emit(S, { t: 'draw', p, u: c.u, id }); }
+    const { opts } = S.pend, pp = S.pend.p ?? p, qq = S.P[pp], id = opts[A.i]; if (!id) return false; S.pend = null; // la carte va à celui qui sonde, même si son tour vient de finir
+    qq.deck.push(...opts.filter((_, i) => i !== A.i));
+    if (qq.hand.length >= MAXH) qq.deck.unshift(id); else { const c = { u: ++S.uid, id, d: 0 }; qq.hand.push(c); emit(S, { t: 'draw', p: pp, u: c.u, id }); }
   } else if (A.t === 'play') {
     const i = q.hand.findIndex(c => c.u === A.u); if (i < 0) return false;
     const c = q.hand[i], d = C[c.id]; if (!canPlay(S, p, c)) return false;
@@ -490,7 +490,7 @@ const doux = o => ({ ...o, hp1: Math.ceil(o.hp1 * .75), lvl: Math.max(-1, o.lvl 
 // L'IA ne lit ni la main adverse ni l'ordre des pioches.
 function think(S, level = 1, maxMs = 260) {
   const p = S.act, t0 = Date.now();
-  if (S.pend) { let b = 0, bv = -99; S.pend.opts.forEach((id, i) => { const d = C[id], v = (d.l ? 2 : 0) + d.c - Math.abs(d.c - S.P[p].mx - 1) * 1.6; if (v > bv) { bv = v; b = i; } }); return { t: 'pick', i: b }; }
+  if (S.pend) { let b = 0, bv = -99; S.pend.opts.forEach((id, i) => { const d = C[id], v = (d.l ? 2 : 0) + d.c - Math.abs(d.c - S.P[S.pend.p ?? p].mx - 1) * 1.6; if (v > bv) { bv = v; b = i; } }); return { t: 'pick', i: b }; }
   const R = clone(S); R.sim = 1; R.seed = (R.seed ^ 0x5bd1e995) >>> 0; // elle ne devine pas les tirages à venir
   const fl = level < 1 && FLANE[level]; if (fl && Math.random() < fl[0]) return { t: 'end' };
   const close = N => { const E = clone(N); if (E.win == null) endTurn(E); return level === 2 ? reply(E, p) : evalS(E, p); };
@@ -3269,10 +3269,12 @@ async function doAct(A) {
 async function next() {
   if (ctx.mode === 'enigme') return DefisUI.suite();
   if (G.win != null) return finish();
+  if (G.pend && G.pend.p === 1 && G.act === 0) { const g = G; g.ev = []; act(g, think(g, ctx.lvl)); const ev = g.ev; g.ev = []; await playEv(ev); if (G !== g) return; render(clone(g)); save(); } // Sonder de fin de tour : l'adversaire choisit pour lui-même
+  if (G.pend && G.pend.p === 0 && G.act === 1) { busy = false; sondeBox(); return; } // le vôtre : vous choisissez avant que l'adversaire joue
   if (G.act === 0) { if (G.pend) sondeBox(); return; }
   const g = G; busy = true;
   while (G === g && g.act === 1 && g.win == null) { render(clone(g)); await sleep(420); if (G !== g) return; const A = ctx.mode === 'lecon' ? Tuto.adverse(g) : think(g, ctx.lvl); g.ev = []; if (!act(g, A)) act(g, { t: 'end' }); const ev = g.ev; g.ev = []; await playEv(ev); await suite(g); }
-  if (G !== g) return; busy = false; render(clone(g)); save(); if (g.win != null) finish(); else if (g.pend) sondeBox();
+  if (G !== g) return; busy = false; render(clone(g)); save(); if (g.win != null) finish(); else if (g.pend) next();
 }
 const save = () => !/lecon|enigme|guide/.test(ctx.mode) && store.set('duel', G && G.win == null ? { G: { ...G, ev: null }, ctx, hist: Combat.garde() } : null);
 
