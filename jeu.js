@@ -6669,7 +6669,7 @@ void main(){
   // Où : tout ce qui porte un cadre en neuf morceaux ou un hublot rond. Le genre est lu dans l'image elle-même (taille et couleur), pour suivre aussi les habits de Noël.
   const HOTES = '.btn,#end,.pan,.qp,.cof,.talk,.mer-b,.mtr button,.trouv,.regle,.engs button,.cbo section,.xcs,.arcp,.nvb,.lcs button,.mnd>div,.rk,.pn,.rcm,.gl1,#tide,.stat,.dosk,.seg button,.qpd summary,.rgr,.tits button,.chx button,.fins button,.cbh b,.exl section,.cdg button,.plc>div,.fts .on,.hist section,.dial div,.gl,.tip,.say,#hint,.lec,.page,.code,#banner div', RONDS = '#pow,#swap,.nd,.esc,.esk span', CASES = '.case>.im,.ser button';
   const arret = matchMedia('(prefers-reduced-motion: reduce)').matches, N = 1024, imgs = new Map(), liste = new Map(), betes = {};
-  let gl = null, cv, U = {}, pret = 0, sale = true, scanT = 0, der = 0, fig = 0, tour = 0, lent = 16, soin = 0, px = 0, py = 0, rang = 0, copies = [], pertes = 0, blanc, masque, rafT = 0;
+  let gl = null, cv, U = {}, pret = 0, sale = true, scanT = 0, der = 0, fig = 0, tour = 0, lent = 1, soin = 0, px = 0, py = 0, rang = 0, copies = [], pertes = 0, blanc, masque, rafT = 0;
   const FPS = [24, 14, 9], NET = [2, 1.75, 1.5], NETP = [2.5, 2, 1], BUDGET = [1200000, 520000, 220000], niv = () => Math.min(2, Allure.n + soin);
   const charge = u => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = non; i.src = u; });
 
@@ -6822,13 +6822,14 @@ void main(){
   }
   function image_(t) {
     rafT = requestAnimationFrame(image_); if (!gl || document.hidden || typeof Fin !== 'undefined' && Fin.pris) { der = t; return; }
-    const n = niv(), pas = 1000 / FPS[n]; if (t - der < pas - 4) { return; } const dt = t - der; der = t; if (t < fig) return; // pendant un défilement, tout reste figé
-    if (dt < 250) lent += (dt / pas - lent) * .04; if (lent > 1.7 && soin < 2 && tour > 60 && !Allure.fort) { soin++; lent = 1; } // l'appareil peine : moins souvent, moins fin
+    const dt = t - der, pas = 1000 / FPS[niv()]; der = t; if (t < fig) return; // pendant un défilement, tout reste figé
     if (sale || t - scanT > 420) { scanT = t; sale = false; scan(); }
-    const L = [...liste].filter(([e, o]) => o.vu && o.ok && o.i); if (!L.length) return; let b = BUDGET[n], i = 0; tour++;
-    try { gl.disable(gl.BLEND); for (; i < L.length && b > 0; i++) { const [e, o] = L[(tour_ + i) % L.length]; b -= un(e, o, t); } tour_ = i < L.length ? (tour_ + i) % L.length : 0; verse(t); } catch (x) { console.warn('vivant', x.message); gl = null; for (const [e, o] of [...liste]) lache(e, o); }
+    // chaque pièce a sa cadence, et le travail s'étale : environ 5 ms par image, en commençant par la plus en retard
+    const L = []; for (const [e, o] of liste) if (o.vu && o.ok && o.i) { const r = o.d ? (t - o.d) / pas : 1.5; if (r > .5) L.push([r, e, o]); } L.sort((a, b) => b[0] - a[0]); if (!L.length || L[0][0] < .92 || t - envoi < 24) return; envoi = t; tour++; // les pièces proches de leur tour partent ensemble
+    if (dt < 250 && L[0][2].d) lent += (Math.min(L[0][0], 6) - lent) * .04; if ((lent > 1.7 && tour > 60 || lot > 9 && tour > 14) && soin < 2 && !Allure.fort) { soin++; lent = 1; lot = 0; tour = 0; } // l'appareil peine, ou un seul envoi lui prend plus de 9 ms : moins souvent, moins fin
+    try { gl.disable(gl.BLEND); const h0 = performance.now(), B = Math.max(300000, Math.min(BUDGET[niv()], 5 / cout)); let b = 0; for (const [, e, o] of L) { if (b && b + (o.pix || 0) > B) continue; o.d = t; b += o.pix = un(e, o, t); } verse(t); const d = performance.now() - h0; lot += (Math.min(d, 20) - lot) * .12; cout += (d / b - cout) * .15; } catch (x) { console.warn('vivant', x.message); gl = null; for (const [e, o] of [...liste]) lache(e, o); }
   }
-  let tour_ = 0;
+  let envoi = 0, lot = 0, cout = 5 / 400000; // ms par point dessiné, mesuré en continu
   function debut() {
     if (arret || typeof VIVANT_IMG === 'undefined') return;
     charge(VIVANT_IMG.masques).then(m => { masque = m; if (!bati()) return;
