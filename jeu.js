@@ -330,7 +330,7 @@ const D2 = (s, l) => [...s.split(' ').flatMap(x => [x, x]), ...l.split(' ')];
 // decks de départ : communes et rares seulement, équilibrés entre eux par simulation (45 à 56 % de victoires chacun)
 const DECKS = {
   recif: D2('bouture seve etoile anemone jardinier croissance banc dugong crabe nacriere harpon tortue baleine etrangleur epongegeante', '').filter(Boolean),
-  braise: D2('braisillon boulet flibuste salamandre mitraille brulot torpille requinlave grenadiere ballon requin hippo narval forge balisteardente', '').filter(Boolean),
+  braise: D2('braisillon boulet flibuste salamandre mitraille brulot torpille requinlave grenadiere ballon requin hippo narval fusee balisteardente', '').filter(Boolean),
   abysse: D2('oursin pacte blafard repecheur meduse soif fossoyeur crabe ballon tortue galion phare verdos murenedestombes pieuvredesepaves', '').filter(Boolean),
   orage: D2('etincelle apprentie givre petrel courant anguille nuee esprit harpon crabe pieuvre tortue bouteille golem nuagedegarde', '').filter(Boolean),
 };
@@ -483,8 +483,8 @@ function reply(S, p) { // meilleure riposte immédiate de l'adversaire, attaques
   return evalS(R, p);
 }
 // niveau −1 : moussaillon, 0 : flâneur, 1 : solide, 2 : redoutable. Les deux premiers finissent parfois leur tour trop tôt, le premier oublie aussi de viser le capitaine.
-const FLANE = { '-1': [.28, .4, 10], 0: [.1, 0, 7] }; // [finir trop tôt, oublier le capitaine, hasard]
-const PVN = { '-1': { hp0: 30, hp1: 18 }, 0: { hp1: 24 } }; // PV d'un duel aux deux premiers niveaux
+const FLANE = { '-1': [.28, .4, 10], 0: [.05, 0, 3] }; // [finir trop tôt, oublier le capitaine, hasard]
+const PVN = { '-1': { hp0: 30, hp1: 18 }, 0: { hp1: 26 } }; // PV d'un duel aux deux premiers niveaux
 // difficulté Douce des voyages : l'adversaire a un quart de PV en moins et joue deux niveaux plus bas
 const doux = o => ({ ...o, hp1: Math.ceil(o.hp1 * .75), lvl: Math.max(-1, o.lvl - 2), doux: 1 });
 // L'IA ne lit ni la main adverse ni l'ordre des pioches.
@@ -1881,7 +1881,8 @@ const Son = (() => {
     const L = NOTES[i]; if (!L) return; let b = L[0]; for (const x of L) if (Math.abs(x[0] - n) < Math.abs(b[0] - n)) b = x; smp(b[1], i === 'glock' ? v : v * .42, 2 ** ((n - b[0]) / 12), at, wet, 1);
   }
   const arp = (i, L, v, gap, at = 0, wet = .3) => L.forEach((n, k) => note(i, n, v, at + k * gap, wet));
-  const gain = k => window.ESTRAN_GAINS?.[k] ?? 1; // met au même niveau les prises d'un même bruit
+  const EGAL = { b_eau_3: .72, bois: 1.14, bois_2: .78, bulles: 1.28, bulles_3: .77, card_3: .78, casse: 1.22, coup: .82, coup_4: .62, glouglou: 1.17, glouglou_2: .57, gong: .72, gong_3: 1.4, lame: 1.8, mort_2: .68, page_3: .62, piece: 1.62, tinte_3: .72, tinte_4: 1.36, verre: .6, fl_chant: 2.2, lg_ours: 2.09 }; // passe de finition : écarts mesurés entre prises
+  const gain = k => (window.ESTRAN_GAINS?.[k] ?? 1) * (EGAL[k] ?? 1); // met au même niveau les prises d'un même bruit
   function prise(k) { // une prise au hasard, jamais deux fois la même de suite
     const L = [k, k + '_2', k + '_3', k + '_4'].filter(x => buf[x]); if (!L.length) return ''; let i = Math.random() * L.length | 0; if (L.length > 1 && L[i] === vieux[k]) i = (i + 1) % L.length; return vieux[k] = L[i];
   }
@@ -1908,7 +1909,7 @@ const Son = (() => {
   async function record() { // la musique du lieu, décodée à la demande pour ménager la mémoire du téléphone
     const k = theme, L = LISTE[k]; if (!AC || !vm || !L) { if (loopM) range(1.6); return; } const q = lieuM[k] ??= { i: 0, pos: 0 }; if (loopM?.g && loopM.n !== L[q.i][0] && L.some(([n]) => n === loopM.n)) { q.i = L.findIndex(([n]) => n === loopM.n); q.pos = 0; }
     const [n, tours] = L[q.i], r = REC[n]; if (loopM?.n === n) { loopM.k = k; return; } if (loopM) range(1.6);
-    const me = loopM = { k, n }; try { await file(r[1]); const d = window[r[0]]; if (!d) throw 0; const b = await decode(d, d.length > 1.2e6 ? 24000 : 32000); if (loopM !== me) return; const pos = q.pos % r[2]; loopM = { ...loop(b, mus, 1, 2, 1, .15, r[2], pos), k: me.k, n, t0: AC.currentTime - q.pos, fin: tours * r[2] }; } catch { if (loopM === me) loopM = null; }
+    const me = loopM = { k, n }; try { await file(r[1]); const d = window[r[0]]; if (!d) throw 0; const b = await decode(d, d.length > 1.2e6 ? 24000 : 32000); if (loopM !== me) return; const pos = q.pos % r[2]; loopM = { ...loop(b, mus, n === 'trouble' ? .75 : 1, 2, 1, .15, r[2], pos), k: me.k, n, t0: AC.currentTime - q.pos, fin: tours * r[2] }; } catch { if (loopM === me) loopM = null; }
   }
   function range(d) { const m = loopM; loopM = null; if (!m?.g) return; const q = lieuM[m.k]; if (q) q.pos = Math.max(0, AC.currentTime - m.t0); stopL(m, d); }
   function enchaine() { // à la fin du dernier tour, le morceau suivant arrive en fondu
@@ -3250,6 +3251,7 @@ async function playEv(L) {
       case 'full': if (e.p === 0) await banner('Main pleine', '#48666c', 500); break;
       case 'win': { render(e.v); Son.hush(1); setTimeout(() => Son.hush(0), 2600); const KO = e.w < 2 ? [1 - e.w] : [0, 1], g = G; KO.forEach(p => vie(p, 'perd')); if (e.w < 2) { vie(e.w, 'gagne'); $$('.say').forEach(x => x.remove()); spoke = 0; if (!Fin.chauffe()) { talk(1 - e.w, 'lose'); await sleep(620); } }
         await Fin.coule(KO, e.w < 2 ? V.P[e.w].hero === 'reflet' ? V.P[1 - e.w].hero : V.P[e.w].hero : '', { vite: opt.fast, mots: e.w < 2 ? Arch.V[V.P[1 - e.w].hero]?.lose || '' : '' }); if (G !== g) return; $$('.say').forEach(x => x.remove()); if (e.w < 2) { spoke = 0; talk(e.w, 'win'); await sleep(900); } break; }
+      case 'res': render(e.v); if (e.p === 0) sfx.toupie(.26, 1.5); break;
       default: render(e.v);
     }
   } catch (x) { console.error(x); choc = null; if (L[i].v && G) render(L[i].v); }
@@ -3459,7 +3461,7 @@ function menuBox() {
 }
 
 /* ---------- parties ---------- */
-const FOE_LV = Object.assign(['Flâneur', 'Solide', 'Redoutable'], { '-1': 'Moussaillon' }), NIVX = { '-1': 'Pour débuter ou pour les plus jeunes : il oublie des coups et n’a que 18 PV, vous en avez 30.', 0: 'Il joue sans se presser et se trompe parfois. Il a 24 PV.', 1: 'Il joue bien, à armes égales.', 2: 'Il anticipe vos réponses, avec un deck plein d’épiques et de légendaires.' };
+const FOE_LV = Object.assign(['Flâneur', 'Solide', 'Redoutable'], { '-1': 'Moussaillon' }), NIVX = { '-1': 'Pour débuter ou pour les plus jeunes : il oublie des coups et n’a que 18 PV, vous en avez 30.', 0: 'Il joue sans se presser et se trompe parfois.', 1: 'Il joue bien, à armes égales.', 2: 'Il anticipe vos réponses, avec un deck plein d’épiques et de légendaires.' };
 const nivHTML = l => `<div class="seg" id="lv">${[-1, 0, 1, 2].map(i => `<button data-v="${i}" class="${l === i ? 'on' : ''}">${FOE_LV[i]}</button>`).join('')}</div><p class="aide" id="lvx">${NIVX[l]}</p>`;
 // difficulté des voyages (Traversée, Archipel, plongée), retenue d'une fois sur l'autre
 const DIFX = ['L’adversaire joue à pleine force.', 'L’adversaire a un quart de PV en moins et réfléchit moins.'];
