@@ -90,7 +90,7 @@
   const st = document.createElement('style'); st.textContent = '#maj{position:absolute;z-index:5;top:calc(14px + var(--st));right:var(--mg);width:104px;min-height:54px;padding:0;font-size:16px;line-height:1.05;white-space:normal;animation:maj .6s cubic-bezier(.2,1.3,.4,1)}@media(max-height:760px){#maj{top:calc(4px + var(--st))}}@media(min-width:600px){#maj{right:calc(var(--mg) + 142px)}}@keyframes maj{from{opacity:0;transform:translateY(-20px)}}'; document.head.append(st);
   function affiche() {
     const h = $('#screen .home'); let b = $('#maj'); if (!neuve || !h) b?.remove(); else { if (!b) { b = document.createElement('button'); b.id = 'maj'; b.className = 'btn sm pri'; b.onclick = installe; h.style.position = 'relative'; h.append(b); } if (b.textContent !== mot) b.textContent = mot; b.disabled = prise; }
-    const p = $('#screen .pied'); if (!p || !etat) return; let e = $('#garde'); if (!e) { e = document.createElement('p'); e.id = 'garde'; e.style.width = '100%'; p.append(e); } if (e.textContent !== etat) e.textContent = etat;
+    const g = $('.garde'); if (g && etat) g.textContent = etat; // l'état de la copie se lit dans Paramètres
   }
   const dit = t => { etat = t; affiche(); };
   async function installe() { if (prise) return; prise = true; mot = 'Préparation…'; affiche(); try { if (POSSIBLE) await pose(); sessionStorage.setItem('maj', neuve); } catch {} location.reload(); }
@@ -119,5 +119,5 @@
   phrase(); tp = setInterval(phrase, 3400); requestAnimationFrame(dessine);
   const images = ['panneau', 'logo', 'bouton', 'barque', innerWidth > innerHeight ? 'fond_l' : 'fond_p'].map(n => { const i = new Image(); i.src = `charge/${n}.webp`; return i.decode().catch(() => {}); });
   Promise.race([Promise.all(images), W(4000)]).then(() => { E.classList.add('la'); return depart(); }).catch(e => { console.error(e); jeu(but); });
-  window.Chargement = { get etat() { return { but, vu, fini, neuve, lance: !!lance }; } };
+  window.Chargement = { get garde() { return etat; }, get etat() { return { but, vu, fini, neuve, lance: !!lance }; } };
 })();
