@@ -1042,15 +1042,26 @@ const Arch = (() => {
   // carte tirée dans une rareté. Les NEUF.libre premiers casiers et les légendaires donnent toujours du neuf ; ensuite la chance d'une carte nouvelle baisse
   // à mesure que cette rareté se remplit, avec une nouvelle au moins par casier (dernière carte) tant qu'il en reste dans la rareté tirée
   const NEUF = { libre: 3, a: .1, b: .4, deux: .5 };
+  // la mue : dans un casier sans aucune carte nouvelle, un double, un seul, devient nacré. Tous les MUE.tous casiers de ce genre, le joueur choisit une carte de plus à nacrer (c.choix, gardé jusqu'au choix)
+  const MUE = { vers: .6, tous: 10 };
+  function mue(c, R, rnd) {
+    if (R.some(r => r.n)) return R; const L = R.filter((r, i) => r.x && !r.ir && !c.ir[r.id] && R.findIndex(q => q.id === r.id) === i); if (!R.some(r => r.x)) return R;
+    const r = L[rnd() * L.length | 0]; if (r) { c.ir[r.id] = 1; r.mue = 1; }
+    c.sans = (c.sans || 0) + 1; if (c.sans % MUE.tous === 0 && !c.choix) { const P = offre(c, rnd); if (P.length) c.choix = P; } return R;
+  }
+  function offre(c, rnd) { const P = ALL.filter(d => has(c, d) && !c.ir[d.id]), o = []; for (const r of 'lerc') { const L = P.filter(d => d.rar === r); while (L.length && o.length < 3) o.push(L.splice(rnd() * L.length | 0, 1)[0].id); } return o; }
+  const choisit = (c, id) => { if (!c.choix?.includes(id)) return false; c.ir[id] = 1; delete c.choix; return true; };
+  const nacrees = c => ALL.filter(d => c.ir?.[d.id]).length;
   function tirage(c, r, out, rnd) {
     const P = EXP.filter(d => d.rar === r), vu = d => has(c, d) + out.filter(o => o === d.id).length, N = P.filter(d => !vu(d)), O = P.filter(vu), U = O.filter(d => vu(d) < max(d));
     const force = r === 'l' || c.open < NEUF.libre || out.length === 4 && out.every(id => has(c, CC[id]));
+    const T = N.length || U.length ? [] : P.filter(d => !c.ir?.[d.id] && !out.includes(d.id)); if (T.length && rnd() < MUE.vers) return T[rnd() * T.length | 0].id; // rareté complète : plutôt une carte pas encore nacrée
     const L = N.length && (!O.length || force || rnd() < NEUF.a + NEUF.b * N.length / P.length) ? N : U.length && (force || rnd() < NEUF.deux) ? U : O;
     return L[rnd() * L.length | 0].id;
   }
   function roll(c, rnd = Math.random, or = 0) { // un casier : 5 cartes, dont une rare au moins. Doré (or) : la dernière est épique ou légendaire, et une carte est nacrée
     const out = [], mt = montee(c.dry); for (let i = 0; i < 5; i++) { const x = rnd(); let r = x < PITY.l ? 'l' : x < PITY.e ? 'e' : x < PITY.r ? 'r' : 'c'; if (i === 4 && r === 'c') r = 'r'; if (or && i === 4 && r !== 'l') r = rnd() < PITY.or ? 'l' : 'e'; if (i === 4 && mt && r !== 'l' && !out.some(o => CC[o].l) && rnd() < mt) r = 'l'; out.push(tirage(c, r, out, rnd)); }
-    c.dry = out.some(o => CC[o].l) ? 0 : c.dry + 1; or ? c.or-- : (c.cas--, c.open++); c.ir ??= {}; const nac = or ? rnd() * 5 | 0 : -1; return out.map((id, i) => { const d = CC[id], n = has(c, d); c.own[id] = n + 1; if (!n) c.neuf.push(id); const ir = !c.ir[id] && (i === nac || rnd() < 1 / 40) ? 1 : 0; if (ir) c.ir[id] = 1; return { id, n: !n, x: n >= max(d), ir }; });
+    c.dry = out.some(o => CC[o].l) ? 0 : c.dry + 1; or ? c.or-- : (c.cas--, c.open++); c.ir ??= {}; const nac = or ? rnd() * 5 | 0 : -1; return mue(c, out.map((id, i) => { const d = CC[id], n = has(c, d); c.own[id] = n + 1; if (!n) c.neuf.push(id); const ir = !c.ir[id] && (i === nac || rnd() < 1 / 40) ? 1 : 0; if (ir) c.ir[id] = 1; return { id, n: !n, x: n >= max(d), ir }; }), rnd);
   }
   const spare = (c, d) => d.set === 'x' ? Math.max(0, has(c, d) - max(d)) : 0;
   const spares = c => EXP.reduce((o, d) => { const n = spare(c, d); o.n += n; o.v += n * SALE[d.rar]; return o; }, { n: 0, v: 0 });
@@ -1070,7 +1081,7 @@ const Arch = (() => {
   function claim(c, i) { const o = { cas: 0, nac: 0 }; for (const j of due(c, i)) { c.ser[i + '.' + j] = 1; o.cas += TIERS[j][1]; o.nac += TIERS[j][2]; } c.cas += o.cas; c.nac += o.nac; return o; }
   function gain(c, n) { c.pts += n; let k = 0; while (c.pts >= price(c)) { c.pts -= price(c); c.cas++; k++; } return k; }
   const legal = (c, L) => { const n = {}; for (const i of L) { const d = CC[i]; if (!d || d.tok) return false; n[i] = (n[i] || 0) + 1; if (n[i] > (d.sec ? 1 : use(c, d))) return false; } return L.length === 30; };
-  return { BUTIN, reprise, ISLES, B, ORDER, V, L, setup, COST, SALE, price, SERIES, TIERS, done, due, claim, gain, max, ALL, EXP, fresh, has, use, chance, PITY, roll, spare, spares, sellSpares, canMake, make, sell, QUESTS, openIsle, legal };
+  return { BUTIN, reprise, ISLES, B, ORDER, V, L, setup, COST, SALE, price, SERIES, TIERS, done, due, claim, gain, max, ALL, EXP, fresh, has, use, chance, PITY, MUE, choisit, nacrees, roll, spare, spares, sellSpares, canMake, make, sell, QUESTS, openIsle, legal };
 })();
 if (typeof module !== 'undefined') module.exports = Arch;
 
@@ -5000,6 +5011,82 @@ const Plongee = (() => {
 })();
 
 ;
+// La mue : une nappe de nacre liquide, en relief et éclairée en temps réel (WebGL), monte sur la carte, la recouvre, puis s'ouvre et se retire.
+// Mue.joue(hôte, change) : hôte = élément de la taille de la carte ; change() est appelé quand la carte est entièrement couverte. Rend false si WebGL manque (l'appelant garde alors son animation simple).
+const Mue = (() => {
+  const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  // unités : largeur de carte = 1. u.x au centre de la carte, y vers le haut, carte haute de 2.*HY
+  const FS = `precision highp float;uniform vec2 R;uniform float T,M,O,G,A;uniform vec2 K;
+const float HX=.5,HY=.72;
+float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+vec2 h2(vec2 p){float n=h1(p);return vec2(n,h1(p+n+7.1));}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float smx(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return max(a,b)+h*h*k*.25;}
+float bte(vec2 p){vec2 q=abs(p)-vec2(HX,HY)+.045;return .045-length(max(q,0.))-min(max(q.x,q.y),0.);}
+float smn(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+vec2 flot(vec2 p){return p+.11*(vec2(vn(p*2.3+G),vn(p*2.3+G+17.))-.5)*2.+.035*(vec2(vn(p*5.5-T*.25),vn(p*5.5+T*.2+9.))-.5)*2.;}
+float prof(vec2 p){ // distance au bord du liquide, positive dedans
+  float l=mix(-HY-.30,HY+.34,M),w=1.-smoothstep(.86,1.,M);
+  float y=l+w*(.055*sin(p.x*6.3+T*3.1+G)+.034*sin(p.x*12.7-T*4.3)+.05*(vn(vec2(p.x*4.+G,T*1.3))-.5))+.10*w*exp(-pow((p.x-.28*sin(T*1.7+G))/.13,2.));
+  float d=smn((y-p.y)*.86,bte(p)+.022+.010*(vn(p*8.+G)-.5),.05);
+  for(int i=0;i<7;i++){float k=float(i),s=h1(vec2(k,G)),a=fract(T*.62+s),x=(h1(vec2(k+3.,G))-.5)*1.05;vec2 c=vec2(x+(s-.5)*.28*a,l+.02+a*(.62+.3*s)-a*a*1.05);d=smx(d,(.018+.026*s)*w*step(.03,M)*(1.-.35*a)-length(p-c),.055);}
+  if(O>0.){float n=vn(p*3.1+G)*.62+vn(p*7.3-G)*.28+vn(p*15.)*.10+(p.y+HY)*.16;d=min(d,(n-O*1.32+.10)*.34);}
+  return d;}
+float stri(vec2 p){float r=length((p-vec2(-.95,-1.35))*vec2(1.,.86))+vn(p*2.1+G)*.13+vn(p*5.+3.)*.03;float a=r*58.;return (sin(a)*.45+sin(a*2.63+1.)*.30+sin(a*5.9)*.13)*(.25+1.1*smoothstep(.3,.75,vn(p*3.+G*2.)));}
+float haut(vec2 p){float d=prof(p),e=clamp(d/.105,0.,1.),r=sqrt(1.-(1.-e)*(1.-e));
+  float o=vn(p*3.4+vec2(T*.35,-T*.5))+.5*vn(p*7.+vec2(-T*.6,T*.3));
+  return r*(.060+.074*o+.0024*stri(flot(p)))+.010*exp(-pow((d-.07)/.045,2.));}
+vec3 env(vec3 r){ // une grotte claire : ciel doux en haut, mer sombre en bas, deux fenêtres de lumière qui passent
+  float u=r.y*.5+.5;vec3 c=mix(vec3(.05,.13,.17),vec3(.62,.78,.86),smoothstep(.12,.92,u));
+  c+=vec3(1.7,1.55,1.3)*smoothstep(.13,.0,abs(r.x*.8+r.y*.35-K.x))*smoothstep(-.2,.35,r.y);
+  c+=vec3(.55,.8,1.1)*smoothstep(.09,.0,abs(r.x*.7-r.y*.5+.55+K.x*.6))*.8;return c;}
+vec3 film(float e,float c){float k=12.566*1.6*e*sqrt(1.-(1.-c*c)/2.56);return .5+.5*cos(k/vec3(.640,.540,.455)+3.1416);}
+float eclat(vec2 p,float s,vec3 n,vec3 H,float w){vec2 q=p*s,i=floor(q),f=fract(q)-.5;vec2 r=h2(i+G)-.5;vec3 m=normalize(n+vec3(r*w,0.));float g=pow(max(dot(m,H),0.),900.);vec2 o=(h2(i+9.)-.5)*.6;return g*smoothstep(.34,.0,length(f-o));}
+float astre(vec2 v,float s){v/=s;float a=length(v);return exp(-a*a*26.)*1.2+(exp(-abs(v.x)*34.)*exp(-abs(v.y)*3.6)+exp(-abs(v.y)*34.)*exp(-abs(v.x)*3.6))*.9*smoothstep(1.,.2,a);}
+void main(){vec2 p=(gl_FragCoord.xy/R-.5)*vec2(1.5,2.016);float d=prof(p),px=1.5/R.x;vec4 c=vec4(0.);
+  float a=smoothstep(-px,px,d);
+  float da=clamp(bte(p)/.01+.5,0.,1.),om=exp(min(d+.008,0.)*26.)*.5*da*(1.-a);c=vec4(vec3(.0,.02,.03)*om,om);
+  if(a>0.){float e=.0035,h=haut(p);vec3 n=normalize(vec3(h-haut(p+vec2(e,0.)),h-haut(p+vec2(0.,e)),e*1.15));
+    vec3 V=normalize(vec3(-p*.32,1.)),L=normalize(vec3(K.x*1.1,.62+K.y,.72)),L2=normalize(vec3(-.8,-.25,.55)),H=normalize(L+V),H2=normalize(L2+V);
+    float nv=clamp(dot(n,V),.03,1.),st=stri(flot(p)),fr=.06+.94*pow(1.-nv,4.);
+    vec2 fp=flot(p);float ep=.30+.26*vn(fp*2.2+G+T*.10)+.09*vn(fp*5.6)+.022*st+h*.9;vec3 fi=film(ep,nv);
+    vec3 b=vec3(.97,.925,.875)*(.72+.44*fi);b=mix(vec3(dot(b,vec3(.333)))*vec3(1.02,1.,.965),b,.50);
+    float df=clamp(dot(n,L),0.,1.),wr=clamp(dot(n,L)*.5+.5,0.,1.);
+    vec3 col=b*(.10+.42*wr*wr+.62*df*df)*vec3(1.03,1.,.96)+b*.13*clamp(dot(n,L2),0.,1.)*vec3(.6,.9,1.2);
+    col*=.62+.38*smoothstep(0.,.07,d);                        // le bord mince laisse voir l'ombre
+    vec3 rf=reflect(-V,n);col+=env(rf)*fr*.95+env(rf)*(.35+fi)*.115;
+    float s=clamp(dot(n,H),0.,1.);col+=pow(s,260.)*vec3(1.9,1.8,1.65)+pow(s,34.)*fi*.30+pow(clamp(dot(n,H2),0.,1.),120.)*vec3(.4,.7,1.)*.6;
+    float g=eclat(p,46.,n,H,.75)+eclat(p+.37,83.,n,H,.95)*.8;col+=g*(.7+fi*1.3)*2.3;
+    col=col*(1.+col*.12)/(1.+col*.42)*1.24;c=vec4(mix(c.rgb,col,a),mix(c.a,1.,a));}
+  // éclats en étoile : naissent sur le bord du liquide et sur la carte, vivent un instant
+  vec3 et=vec3(0.);for(int i=0;i<12;i++){float k=float(i),z=T*1.55+h1(vec2(k,G+2.)),j=floor(z),f=z-j;vec2 q=(h2(vec2(k+1.,j+G))-.5)*vec2(1.,1.42);float on=smoothstep(.0,.05,prof(q)+.04)*step(.02,M)+A;float v=sin(f*3.1416);v*=v;float t=.10+.15*h1(vec2(j,k));et+=astre(p-q,t*(.6+.4*v))*v*min(on,1.)*mix(vec3(1.,.93,.84),.45+.7*film(.42+.05*k,1.),.45);}
+  c.rgb+=et*.95;c.a=max(c.a,clamp(max(et.r,max(et.g,et.b)),0.,1.)*.55);gl_FragColor=c;}`;
+  let cv, gl, U, mort = 0, prise = 0;
+  function prepare() { // compile à l'avance : rien ne saccade au moment de la mue
+    if (gl || mort) return !mort; cv = document.createElement('canvas'); cv.className = 'mue3'; cv.setAttribute('aria-hidden', 'true');
+    try { gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false }); } catch {} if (!gl) { mort = 1; return false; }
+    const P = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(P, o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) console.warn('mue', gl.getShaderInfoLog(o)); }
+    gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) { mort = 1; return false; } gl.useProgram(P);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const a = gl.getAttribLocation(P, 'p'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    U = {}; for (const k of ['R', 'T', 'M', 'O', 'G', 'A', 'K']) U[k] = gl.getUniformLocation(P, k); cv.addEventListener('webglcontextlost', () => { mort = 1; }); cv.width = cv.height = 4; image(0, 0); return true;
+  }
+  const lim = v => Math.max(0, Math.min(1, v)), dx = v => v * v * (3 - 2 * v), D = { monte: 1.45, plein: .75, ouvre: 1.25, reste: 1.5 }, FIN = D.monte + D.plein + D.ouvre;
+  function image(t, g) { // t en secondes
+    const m = lim(t / D.monte), o = lim((t - D.monte - D.plein) / D.ouvre), r = lim((t - FIN) / D.reste); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, t); gl.uniform1f(U.M, m < 1 ? .55 * m + .45 * dx(m) : 1); gl.uniform1f(U.O, o ? .12 + .88 * o : 0); gl.uniform1f(U.G, g);
+    gl.uniform1f(U.A, o * (1 - r)); gl.uniform2f(U.K, Math.sin(t * 1.9 - 1.2) * .95, Math.cos(t * 1.3) * .22); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  function joue(h, change) {
+    if (prise || !prepare() || gl.isContextLost()) return Promise.resolve(false); prise = 1; const g = Math.random() * 9 + 1, r = h.offsetWidth, k = Math.min(devicePixelRatio || 1, 2) * (Allure.n > 1 ? .6 : 1); cv.width = Math.round(r * 1.5 * k); cv.height = Math.round(r * 2.016 * k); h.append(cv);
+    return new Promise(ok => { let t0 = 0, fait = 0, dit = 0, av = 0, t = 0, nb = 0, som = 0, bas = 0; const un = n => {
+      if (t0 && bas < 2) { som += n - av; if (++nb === 10) { if (som / nb > 30) { bas++; cv.width = Math.round(cv.width * .7); cv.height = Math.round(cv.height * .7); } nb = som = 0; } } // l'appareil peine : image moins fine, mouvement gardé
+      if (!t0) { t0 = 1; av = n; } t += Math.min(.05, (n - av) / 1000); av = n; // une image en retard ne fait pas sauter le mouvement
+      const fin = t >= FIN + D.reste || !h.isConnected || mort; if (!fait && (t >= D.monte + D.plein * .5 || fin)) { fait = 1; change(cv); if (h.isConnected && !cv.isConnected) h.append(cv); }
+      if (!dit && (t >= FIN - .15 || fin)) { dit = 1; ok(true); } if (fin) { cv.remove(); prise = 0; return; } image(t, g); requestAnimationFrame(un); }; requestAnimationFrame(un); });
+  }
+  return { prepare, joue, D, FIN, essai: (t, g, l, h) => { prepare(); cv.width = l; cv.height = h; image(t, g); return cv; } };
+})();
+
+;
 // ESTRAN, ouverture d'un casier : trois coups. Au troisième, le couvercle éclate en vrais morceaux 3D (planches, ferrures, corde), freinés par l'eau, dans un nuage de sable et de bulles ;
 // les cartes jaillissent du coffre béant. Coffre.monte(b) prépare le casier du bouton b ; Coffre.jaillit(malle, cartes, pose) fait sortir les cartes.
 // Selon la meilleure carte : bancs de poissons (rare), encre et tentacules (épique), silence puis léviathan et pièces d'or (légendaire). Un toucher pendant l'attente passe à la suite.
@@ -5342,7 +5429,7 @@ const Archipel = (() => {
       <div class="cof"><button id="cs" class="${col.or ? 'pret dore' : col.cas ? 'pret' : ''}" aria-label="Ouvrir un casier"><span class="pic">${art('k_casier')}</span></button><div><h3>${col.or ? plur(col.or, 'casier') + ` doré${col.or > 1 ? 's' : ''}` + (col.cas ? ` et ${plur(col.cas, 'casier')}` : '') : col.cas ? plur(col.cas, 'casier') + ' à ouvrir' : 'Prochain casier'}</h3><div class="jauge" style="--a:${pct(col.pts, Arch.price(col))}%;--b:${pct(col.pts, Arch.price(col))}%"><i></i><span>${col.pts}/${Arch.price(col)} points</span></div><p class="det">Chaque partie rapporte des points, même perdue. Au moins une rare par casier, une légendaire au plus tard au ${Arch.PITY.max}e.</p>${col.cas || col.or ? `<button class="btn pri" id="op">Ouvrir${col.or ? ' le doré' : ''}</button>` : ''}</div></div>
       <div class="ser" aria-label="Séries">${SER.map((s, i) => { const a = Arch.done(col, i), t = Arch.SERIES[i].length, d = Arch.due(col, i).length; return `<button data-i="${i}" class="f-${FK[i] || 'n'} ${f.s === i ? 'on' : ''} ${d ? 'due' : ''}"><b>${s}</b><span class="pbar" style="--b:${pct(a, t)}%"><i></i>${Arch.TIERS.map((x, j) => `<em class="${col.ser?.[i + '.' + j] ? 'ok' : ''}" style="left:${x[0] * 100}%"></em>`).join('')}</span><small>${d ? 'Récompense à prendre' : `${a}/${t}`}</small></button>`; }).join('')}</div>
       ${`<div class="btns"><button class="btn sm ${qr ? 'pri' : ''}" id="qu">Légendaires à gagner${qr ? ' : à prendre' : ''}</button>${sp.n || Tuto.enVisite ? `<button class="btn sm" id="rd" ${sp.n ? '' : 'disabled'}>${sp.n ? `Recycler ${plur(sp.n, 'double')} (+${sp.v})` : 'Aucun double'}</button>` : ''}</div>`}
-      ${filters(f, `<div class="seg" id="ow">${[['', `Toutes ${n}/${Arch.ALL.length}`], ['oui', 'Obtenues'], ['non', 'Manquantes'], ['nac', `Nacrées ${Object.keys(col.ir || {}).length}`], ['neuf', `Nouvelles${col.neuf.length ? ' ' + col.neuf.length : ''}`], ['dbl', 'En double']].map(([k, l]) => `<button data-v="${k}" class="${f.o === k ? 'on' : ''}">${l}</button>`).join('')}</div>`, f.o)}
+      ${filters(f, `<div class="seg" id="ow">${[['', `Toutes ${n}/${Arch.ALL.length}`], ['oui', 'Obtenues'], ['non', 'Manquantes'], ['nac', `Nacrées ${Object.keys(col.ir || {}).length}${col.sans ? '/' + Arch.ALL.length : ''}`], ['neuf', `Nouvelles${col.neuf.length ? ' ' + col.neuf.length : ''}`], ['dbl', 'En double']].map(([k, l]) => `<button data-v="${k}" class="${f.o === k ? 'on' : ''}">${l}</button>`).join('')}</div>`, f.o)}
       <div class="cards">${L.slice(f.p * UI.PAGE, f.p * UI.PAGE + UI.PAGE).map(d => { const h = Arch.has(col, d); return `<div class="slot ${h ? '' : 'lock'} ${!h && Arch.canMake(col, d) ? 'mk' : ''}" role="button" tabindex="0" data-i="${d.id}" aria-label="${d.n}${h ? '' : ', manquante'}">${card(d.id)}${h > 1 ? `<span class="qt">×${h}</span>` : ''}${UI.nvC(d.id) > 1 ? `<span class="ncv" aria-label="Niveau ${UI.nvC(d.id)}">${UI.nvC(d.id)}</span>` : ''}${col.neuf.includes(d.id) ? '<span class="nw">Nouvelle</span>' : ''}</div>`; }).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(f.p, P)}</div>`, 'shade'); if (stay) $('#screen').scrollTop = y;
     on('bk', () => { f.o === 'neuf' && (f.o = ''); home(); }); $('#cs').onclick = () => col.cas || col.or ? open() : banner('Aucun casier', 0, 500); if (col.cas || col.or) on('op', open); on('qu', feats);
     if ($('#rd')) $('#rd').onclick = () => { sfx.click(); box('Recycler les doubles', `<p>${plur(sp.n, 'carte')} en trop ${sp.n > 1 ? 'deviennent' : 'devient'} ${sp.v} grains de nacre. Vous gardez tous les exemplaires jouables.</p>`, [['Recycler', () => { Arch.sellSpares(col); keepCol(); sfx.coin(); const t = ctr($('.nacre')), b = ctr($('#rd')); if (!calm) for (let i = 0; i < 22; i++) FX2.coin(b.x + rn(-60, 60), b.y, (t.x - b.x) / 60 + rn(-1, 1), rn(-12, -7), i); collection(); tick(sp.v); }, 'pri'], ['Annuler', null]]); };
@@ -5373,7 +5460,7 @@ const Archipel = (() => {
     const { s, b, max } = Arch.PITY, d = col.dry, v = Arch.chance(col, or), k = max - 1 - d; return `<div class="pity ${d >= s ? 'monte' : ''}"><div class="jauge" style="--a:${pct(Math.min(d, max - 1), max - 1)}%;--b:${pct(Math.min(d, max - 1), max - 1)}%"><i></i><span>${v >= 1 ? 'Légendaire garantie' : `Légendaire : ${(v * 100).toFixed(1).replace('.', ',')} %`}</span></div><small>${k <= 0 ? 'Dans ce casier' : d >= s ? `+${Math.round(b * 100)} points à chaque casier, garantie dans ${plur(k, 'casier')}` : `La chance montera après ${plur(s - d, 'casier')} sans légendaire`}</small></div>`;
   }
   function open() {
-    if (!col.cas && !col.or) return collection(); const or = col.or > 0, jauge = pity(or), R = Object.assign(Arch.roll(col, Math.random, or), { or }); keepCol(); Scene.set({ z: 2, f: 'cristal' }); preload(R.map(r => r.id)); // les cartes sont acquises avant l'animation : rien ne se perd si l'on quitte
+    if (!calm && (col.sans || Arch.EXP.every(d => Arch.has(col, d)))) setTimeout(Mue.prepare, 400); if (col.choix?.length) return choix(); if (!col.cas && !col.or) return collection(); const or = col.or > 0, jauge = pity(or), R = Object.assign(Arch.roll(col, Math.random, or), { or }); keepCol(); Scene.set({ z: 2, f: 'cristal' }); preload(R.map(r => r.id)); // les cartes sont acquises avant l'animation : rien ne se perd si l'on quitte
     const rk = r => 'crel'.indexOf(C[r.id].rar), top = Math.max(...R.map(rk));
     show(`<div class="ouvre"><button class="cas pret ${or ? 'dore' : ''}" id="cs" aria-label="Ouvrir le casier"><span class="pic">${art('k_casier')}</span></button><p id="ot">Touchez le casier${or ? ' doré' : ''}</p>${jauge}</div>`, 'shade'); let n = 0, busy = 0; const b = $('#cs'), cof = Coffre.monte(b);
     b.onclick = async () => { // trois coups ; la meilleure rareté ne se devine qu'après le troisième
@@ -5382,13 +5469,35 @@ const Archipel = (() => {
     };
   }
   function deal(R, malle) {
-    show(`<div class="ouvre donne"><div class="main5">${R.map((r, i) => `<button class="flip r-${C[r.id].rar}" data-i="${i}" aria-label="Retourner la carte ${i + 1}"><span class="in"><span class="dos"></span><span class="av">${card(r.id)}${r.ir ? '<span class="nw irn">Nacrée</span>' : r.n ? '<span class="nw">Nouvelle</span>' : r.x ? '<span class="nw d">Double</span>' : ''}</span></span></button>`).join('')}</div><div class="btns" id="ob"><button class="btn" id="tt">Tout retourner</button></div></div>`, 'shade'); let left = R.length;
+    show(`<div class="ouvre donne"><div class="main5">${R.map((r, i) => `<button class="flip r-${C[r.id].rar}" data-i="${i}" aria-label="Retourner la carte ${i + 1}"><span class="in"><span class="dos"></span><span class="av">${card(r.id, r.mue ? { ir: 0 } : {})}${r.ir ? '<span class="nw irn">Nacrée</span>' : r.n ? '<span class="nw">Nouvelle</span>' : r.x ? '<span class="nw d">Double</span>' : ''}</span></span></button>`).join('')}</div><div class="btns" id="ob"><button class="btn" id="tt">Tout retourner</button></div></div>`, 'shade'); let left = R.length, mues = 0;
     const F = $$('.flip'); F.forEach((e, i) => { e.onclick = () => flip(e, R[i]); }); const deja = malle.range ? malle.fus : []; Coffre.jaillit(malle, F.filter((_, i) => !deja.includes(i)), () => sfx.card()); if (deja.length) { deja.forEach(i => { F[i].style.opacity = 0; flip(F[i], R[i], 1); }); malle.range(F, e => { e.style.opacity = ''; malle.fete?.(e, 'r'); }); } if (R.or) $$('.malle').forEach(e => e.classList.add('dore')); // une légendaire déjà révélée rejoint sa place, face visible
     async function flip(e, r, deja) {
       if (e.classList.contains('vu')) return detail(r.id); const d = C[r.id]; e.classList.add('vu'); if (r.ir) setTimeout(() => { if (e.isConnected) { const c = ctr(e); sfx.relic(); fx.rays(c.x, c.y, '#d9f6ff', 230, 70); fx.burst(c.x, c.y, ['#ffd9f2', '#c9f5ff', '#fff6c9'], 34, 8); } }, 420); e.setAttribute('aria-label', d.n + ', ' + RAR[d.rar]); left--; if (d.l && !calm && !deja) { e.animate([{ transform: 'none' }, { transform: 'scale(1.18)', offset: .5 }, { transform: 'none' }], 900); await wait(260); } if (!deja && e.isConnected && !malle.fete?.(e, d.rar)) FX2.reveal(ctr(e), d.rar); if (d.l && Arch.L[r.id]) $('#ob').insertAdjacentHTML('beforebegin', `<p class="cit">« ${Arch.L[r.id]} »</p>`);
-      if (left) return; await wait(500); const o = $('#ob'); if (!o) return; const rs = col.cas + (col.or || 0); o.innerHTML = `${rs ? `<button class="btn pri" id="nx">Casier suivant (${rs})</button>` : ''}<button class="btn" id="al">Album</button>`; if (rs) on('nx', open); on('al', collection);
+      if (r.mue) await mue(e, r.id); if (left || mues) return; await wait(500); const o = $('#ob'); if (o && col.choix) { o.innerHTML = '<button class="btn pri" id="cx">La marée vous laisse choisir</button>'; return on('cx', choix); } if (!o) return; const rs = col.cas + (col.or || 0); o.innerHTML = `${rs ? `<button class="btn pri" id="nx">Casier suivant (${rs})</button>` : ''}<button class="btn" id="al">Album</button>`; if (rs) on('nx', open); on('al', collection);
+    }
+    // la mue : la nacre monte sur la carte, la recouvre, puis se retire et laisse la version nacrée
+    async function mue(e, id) {
+      mues++; await wait(calm ? 300 : 900); const av = e.querySelector('.av'), finit = () => { av.innerHTML = card(id, { ir: 1 }) + '<span class="nw irn">Nacrée</span>'; e.setAttribute('aria-label', `${C[id].n}, devient nacrée`); };
+      if (!e.isConnected) return; const eclat = () => { const c = ctr(e); sfx.relic(); fx.rays(c.x, c.y, '#d9f6ff', 260, 80); fx.burst(c.x, c.y, ['#ffd9f2', '#c9f5ff', '#fff6c9'], 30, 8); };
+      if (calm) finit(); else { e.style.zIndex = 5; sfx.tide?.(); const inn = e.querySelector('.in'), tour = Mue.prepare() && inn.animate([{ rotate: '0 1 0 0deg', scale: 1 }, { rotate: '.5 1 0 -13deg', scale: 1.1, offset: .3 }, { rotate: '-.4 1 0 15deg', scale: 1.22, offset: .62 }, { rotate: '0 1 0 0deg', scale: 1 }], { duration: Mue.FIN * 1000, easing: 'ease-in-out' });
+        if (!await Mue.joue(av, cv => { if (e.isConnected) { finit(); av.append(cv); eclat(); } })) { tour && tour.cancel(); await nappe(av, () => { finit(); eclat(); }); } e.style.zIndex = ''; }
+      if (e.isConnected && !$('.mut')) $('#ob')?.insertAdjacentHTML('beforebegin', `<p class="cit mut">${(col.sans || 0) < 4 ? 'Plus rien de neuf dans ce casier ? La nacre a choisi un de vos doubles.' : `${C[id].n} a pris la nacre.`}</p>`); mues--;
     }
     on('tt', async () => { for (const [i, e] of $$('.flip').entries()) if (!e.classList.contains('vu')) { flip(e, R[i]); await wait(C[R[i].id].l ? 900 : 240); } });
+  }
+  async function nappe(h, change) { // sans WebGL : la nappe en image monte puis s'efface
+    const f = document.createElement('i'); f.className = 'mue'; f.innerHTML = '<b></b>'; h.append(f); await f.firstChild.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 1150, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' }).finished;
+    if (!h.isConnected) return; change(); h.append(f); await f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }).finished; f.remove();
+  }
+  function choix() { // gardé dans la sauvegarde tant que le joueur n'a pas choisi
+    const L = col.choix; if (!L?.length) return collection(); preload(L); Scene.set({ z: 2, f: 'cristal' }); let pris = 0;
+    show(`<div class="ouvre choix"><h2>La marée vous laisse choisir</h2><p>Dix casiers sans carte nouvelle, et la mer se rattrape. Laquelle de vos cartes prendra la nacre ?</p><div class="trio">${L.map(id => `<button data-i="${id}" aria-label="Nacrer ${C[id].n}">${card(id, { ir: 0 })}</button>`).join('')}</div><div class="btns" id="ob"></div></div>`, 'shade');
+    $$('.choix .trio button').forEach(b => { b.onclick = async () => {
+      if (pris) return; pris = 1; const id = b.dataset.i; if (!Arch.choisit(col, id)) return collection(); keepCol(); sfx.awake(); b.classList.add('elue'); $$('.choix .trio button').forEach(x => { if (x !== b) { x.disabled = true; x.animate([{ opacity: 1 }, { opacity: .25 }], { duration: calm ? 1 : 500, fill: 'forwards' }); } });
+      const montre = cv => { if (!b.isConnected) return; b.innerHTML = card(id, { ir: 1 }); if (cv) b.append(cv); const c = ctr(b); sfx.relic(); if (!calm) { fx.rays(c.x, c.y, '#d9f6ff', 380, 110); fx.burst(c.x, c.y, ['#ffd9f2', '#c9f5ff', '#fff6c9'], 60, 11); if (C[id].l) FX2.reveal(c, 'l'); } };
+      if (calm) montre(); else { sfx.tide?.(); const tour = Mue.prepare() && b.animate(['0 1 0 0deg', '.5 1 0 -14deg', '-.4 1 0 16deg', '0 1 0 0deg'].map((a, i) => ({ transform: `perspective(900px) rotate3d(${a.replace(/ /g, ',')}) scale(${[1, 1.12, 1.2, 1.08][i]})`, offset: [0, .3, .62, 1][i] })), { duration: Mue.FIN * 1000, easing: 'ease-in-out' }); if (!await Mue.joue(b, montre)) { tour && tour.cancel(); await nappe(b, montre); } } if (!b.isConnected) return;
+      $('.choix p').innerHTML = Arch.L[id] ? `<span class="cit">« ${Arch.L[id]} »</span>` : `${C[id].n} est nacrée.`; await wait(700); const o = $('#ob'); if (!o) return; const rs = col.cas + (col.or || 0); o.innerHTML = `${rs ? `<button class="btn pri" id="nx">Casier suivant (${rs})</button>` : ''}<button class="btn" id="al">Album</button>`; if (rs) on('nx', open); on('al', collection);
+    }; });
   }
   async function trophy(id, t) { const m = box(t, `<div class="gr" id="fc">${card(id)}</div>${Arch.L[id] ? `<p class="cit">« ${Arch.L[id]} »</p>` : ''}<p>Elle rejoint votre collection. Vous pouvez la glisser dans un deck.</p>`, [['Continuer', null, 'pri']]); const c = ctr(m.querySelector('#fc')); $('#fx').classList.add('devant'); FX2.reveal(c, C[id].rar); setTimeout(() => $('#fx').classList.remove('devant'), 1500); }
 
@@ -5418,7 +5527,7 @@ const Archipel = (() => {
     show(`<div class="plunge ${w ? 'won' : ''}"><div><small>${b.n}${o.fury ? ', en Fureur' : ''}</small><h2>${w ? 'Vaincu' : 'La marée vous rend'}</h2><p class="cit">« ${Arch.V[k][w ? don === b.tr || o.fury ? 'lose' : 'low' : 'win']} »</p>${don ? `<div class="trio one gr">${card(don)}</div><p>${C[don].n} rejoint votre collection${C[don].l ? '' : ', en deux exemplaires'}.</p>` : ''}${dore ? '<p class="gagne">Un casier doré gagné ! À ouvrir dans la Collection.</p>' : ''}${first && !got(C[b.tr]) ? `<p>Revenez le défier en Fureur : il garde encore ${C[b.tr].n}.</p>` : ''}<p>${w ? `En ${plur(Math.ceil(T / 2), 'manche')}, avec ${left} PV restants.` : b.rule[0] + ' : ' + b.rule[1]}</p>${g}${nu ? `<p class="gagne">${Arch.ISLES[i + 1][0]} est maintenant à portée de voile.</p>` : ''}<div class="btns"><button class="btn pri" id="go">${w ? 'Reprendre la mer' : 'Réessayer'}</button>${w ? '' : '<button class="btn" id="mp">L’Archipel</button>'}</div></div></div>`, 'ile');
     on('go', () => w ? map(nu ? i + 1 : i) : UI.launch(Arch.setup(k, o.h0, myDeck(o.h0), o.fury, o.doux))); if (!w) on('mp', () => map(i)); if (don && !calm) setTimeout(() => { const e = $('.trio.one'); if (e) FX2.reveal(ctr(e), C[don].rar); }, 400);
   }
-  return { how: HOW, feats, nacrees: () => { f = { r: '', q: '', p: 0, s: '', o: 'nac' }; collection(); }, net: () => { f = { r: '', q: '', p: 0, s: '', o: '' }; }, gain, take, map, sheet, intro, phase, end, collection, open };
+  return { how: HOW, feats, nacrees: () => { f = { r: '', q: '', p: 0, s: '', o: 'nac' }; collection(); }, net: () => { f = { r: '', q: '', p: 0, s: '', o: '' }; }, gain, take, map, sheet, intro, phase, end, collection, open, choix };
 })();
 
 ;
