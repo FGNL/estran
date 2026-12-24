@@ -899,3 +899,6 @@ html .case.large{aspect-ratio:2.32;border-radius:14px}
 .reg{grid-column:5;grid-row:1/3;grid-template:1fr 1fr/1fr}.reg .btn{flex-direction:column;gap:6px;padding:0 2px;font-size:clamp(13.5px,1.45vw,19px)}.reg .v3{--iv:clamp(30px,4vw,54px)}
 .voy{grid-template-columns:1fr 1fr;gap:16px;max-width:min(1120px,calc((100dvh/var(--z) - 140px)*2.3))}html .voy .case.large{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){#mo>.im::after,.voy .case{animation:none!important}}.leger #mo>.im::after{animation:none!important}
+
+/* difficulté : niveau du duel et difficulté des voyages */
+.diff{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.diff .aide,#lvx{font-size:16px;max-width:44em}#lvx{margin-top:6px;min-height:2.6em}@media (max-width:700px){#lv{flex-wrap:wrap;overflow:visible}#lvx{margin-bottom:70px}}

@@ -327,7 +327,15 @@ function bounce(S, m) {
 
 /* ---------- decks ---------- */
 const D2 = (s, l) => [...s.split(' ').flatMap(x => [x, x]), ...l.split(' ')];
+// decks de départ : communes et rares seulement, équilibrés entre eux par simulation (45 à 56 % de victoires chacun)
 const DECKS = {
+  recif: D2('bouture seve etoile anemone jardinier croissance banc dugong crabe nacriere harpon tortue baleine etrangleur epongegeante', '').filter(Boolean),
+  braise: D2('braisillon boulet flibuste salamandre mitraille brulot torpille requinlave grenadiere ballon requin hippo narval forge balisteardente', '').filter(Boolean),
+  abysse: D2('oursin pacte blafard repecheur meduse soif fossoyeur crabe ballon tortue galion phare verdos murenedestombes pieuvredesepaves', '').filter(Boolean),
+  orage: D2('etincelle apprentie givre petrel courant anguille nuee esprit harpon crabe pieuvre tortue bouteille golem nuagedegarde', '').filter(Boolean),
+};
+// grands decks, avec épiques et légendaires : ceux de l'adversaire Redoutable et de la Traversée (cartes prêtées)
+const GRANDS = {
   recif: D2('bouture seve etoile anemone jardinier croissance banc dugong nourriciere crabe phare harpon tortue baleine', 'merecorail vieuxdos'),
   braise: D2('braisillon boulet flibuste salamandre mitraille brulot torpille requinlave goeland ballon requin hippo narval forge', 'cinabre ancre'),
   abysse: D2('oursin pacte blafard repecheur meduse soif fossoyeur choeur gouffre crabe ballon tortue galion batterie', 'kraken astrelle'),
@@ -474,33 +482,39 @@ function reply(S, p) { // meilleure riposte immédiate de l'adversaire, attaques
   }
   return evalS(R, p);
 }
-// niveau 0 : flâneur, 1 : solide, 2 : redoutable. L'IA ne lit ni la main adverse ni l'ordre des pioches.
+// niveau −1 : moussaillon, 0 : flâneur, 1 : solide, 2 : redoutable. Les deux premiers finissent parfois leur tour trop tôt, le premier oublie aussi de viser le capitaine.
+const FLANE = { '-1': [.28, .4, 10], 0: [.1, 0, 7] }; // [finir trop tôt, oublier le capitaine, hasard]
+const PVN = { '-1': { hp0: 30, hp1: 18 }, 0: { hp1: 24 } }; // PV d'un duel aux deux premiers niveaux
+// difficulté Douce des voyages : l'adversaire a un quart de PV en moins et joue deux niveaux plus bas
+const doux = o => ({ ...o, hp1: Math.ceil(o.hp1 * .75), lvl: Math.max(-1, o.lvl - 2), doux: 1 });
+// L'IA ne lit ni la main adverse ni l'ordre des pioches.
 function think(S, level = 1, maxMs = 260) {
   const p = S.act, t0 = Date.now();
   if (S.pend) { let b = 0, bv = -99; S.pend.opts.forEach((id, i) => { const d = C[id], v = (d.l ? 2 : 0) + d.c - Math.abs(d.c - S.P[p].mx - 1) * 1.6; if (v > bv) { bv = v; b = i; } }); return { t: 'pick', i: b }; }
   const R = clone(S); R.sim = 1; R.seed = (R.seed ^ 0x5bd1e995) >>> 0; // elle ne devine pas les tirages à venir
+  const fl = level < 1 && FLANE[level]; if (fl && Math.random() < fl[0]) return { t: 'end' };
   const close = N => { const E = clone(N); if (E.win == null) endTurn(E); return level === 2 ? reply(E, p) : evalS(E, p); };
   const W = level === 2 ? 7 : level === 1 ? 3 : 1;
   let beam = [{ S: R, A: null, v: 0 }], best = { A: { t: 'end' }, v: close(R) }; const seen = new Set();
-  for (let g = 0; g < (level ? 14 : 1) && beam.length; g++) {
+  for (let g = 0; g < (level > 0 ? 14 : 1) && beam.length; g++) {
     const nx = [];
     for (const n of beam) for (const A of actions(n.S)) {
-      const N = clone(n.S); if (!act(N, A)) continue; const k = sig(N); if (seen.has(k)) continue; seen.add(k);
+      if (fl && A.t === 'atk' && A.tg === 'h' + other(p) && Math.random() < fl[1]) continue; const N = clone(n.S); if (!act(N, A)) continue; const k = sig(N); if (seen.has(k)) continue; seen.add(k);
       const first = n.A || A; if (N.win === p) return first;
-      let v = evalS(N, p); if (level === 0) v += Math.random() * 7 - 2.5; nx.push({ S: N, A: first, v });
+      let v = evalS(N, p); if (fl) v += Math.random() * fl[2] - fl[2] * .36; nx.push({ S: N, A: first, v });
     }
     nx.sort((a, b) => b.v - a.v); beam = nx.slice(0, W);
-    for (const n of beam) { const v = level === 0 ? n.v : close(n.S); if (v > best.v + .001) best = { A: n.A, v }; }
+    for (const n of beam) { const v = fl ? n.v : close(n.S); if (v > best.v + .001) best = { A: n.A, v }; }
     if (Date.now() - t0 > maxMs) break;
   }
   if (best.A.t === 'end' && canSwap(S, p)) { // rien à faire : on repêche la carte la moins jouable
-    const q = S.P[p], w = q.hand.filter(c => cost(S, p, c) > q.mx + 3).sort((a, b) => cost(S, p, b) - cost(S, p, a))[0]; if (w && level) return { t: 'swap', u: w.u };
+    const q = S.P[p], w = q.hand.filter(c => cost(S, p, c) > q.mx + 3).sort((a, b) => cost(S, p, b) - cost(S, p, a))[0]; if (w && level > 0) return { t: 'swap', u: w.u };
   }
   return best.A;
 }
 function aiMulligan(S, p) { mulligan(S, p, S.P[p].hand.filter(c => C[c.id].c > 3).map(c => c.u)); }
 const ENGINE = { power, deal, heal, buff, freeze, silence, kill, summon, draw, sonde, flip, reserve, bounce, aoe, emit, rnd, find };
-if (typeof module !== 'undefined') module.exports = { RULES, endTurn, cost, canSwap, KW, GLOSS, FAMS, RAR, sealPlus, tspec, api: ENGINE, FOES, D2, K, C, HEROES, DECKS, RELICS, newGame, begin, act, think, actions, clone, aiMulligan, mulligan, evalS, attackers, atkTargets, canPlay, targets };
+if (typeof module !== 'undefined') module.exports = { RULES, endTurn, cost, canSwap, KW, GLOSS, FAMS, RAR, sealPlus, tspec, api: ENGINE, FOES, D2, K, C, HEROES, DECKS, GRANDS, PVN, doux, RELICS, newGame, begin, act, think, actions, clone, aiMulligan, mulligan, evalS, attackers, atkTargets, canPlay, targets };
 
 ;
 // ESTRAN, la collection : cartes des capitaines. Une ligne par carte, le texte et l'effet sont tirés de la même description (cartes.js).
@@ -925,6 +939,8 @@ const FAM0 = { b: 'mousse baleine cachalot narval dugong hippo', c: 'crabe tortu
 for (const f in FAM0) for (const i of FAM0[f].split(' ')) if (cards[i] && !cards[i].sp_) cards[i].fam = f;
 const RARE0 = 'pieuvre narval cloche baudroie galion jongleur lanternier cachalot posidonie etoile dugong chauffeuse forge requinlave echo repecheur fossoyeur grandgousier petrel nuee gymnote orgue'.split(' '), EPIC0 = 'maelstrom serpent nourriciere fumeur choeur gouffre foudre murene'.split(' ');
 for (const d of Object.values(cards)) if (!d.set) { d.set = d.sec ? 's' : 'b'; d.rar = d.l ? 'l' : EPIC0.includes(d.id) ? 'e' : RARE0.includes(d.id) ? 'r' : 'c'; } else if (d.set === 'b') d.rar = 'c';
+// Les épiques et légendaires de base ne sont plus données au départ : 'q' se gagne par un exploit, 'e' est le butin d'un maître. voy : elles restent prêtées le temps d'un voyage.
+for (const d of Object.values(cards)) if (d.set === 'b' && 'el'.includes(d.rar)) { d.set = d.l ? 'q' : 'e'; d.voy = 1; }
 G_.sealPlus();
 if (node) module.exports = G_;
 }
@@ -932,8 +948,8 @@ if (node) module.exports = G_;
 ;
 // ESTRAN, l'Archipel et la collection : boss, voix des personnages, casiers, nacre. Aucun accès au DOM, ce fichier tourne aussi dans Node.
 const Arch = (() => {
-  const node = typeof module !== 'undefined' && typeof require !== 'undefined', G_ = node ? require('./cartes.js') : { C, HEROES, D2, K, api: ENGINE };
-  const { C: CC, HEROES: HH, D2: dd, api: X } = G_, oth = p => 1 - p, alive = (S, p) => S.P[p].board.filter(m => m.h > 0 && !m.dd);
+  const node = typeof module !== 'undefined' && typeof require !== 'undefined', G_ = node ? require('./cartes.js') : { C, HEROES, D2, K, doux, DECKS, GRANDS, api: ENGINE };
+  const { C: CC, HEROES: HH, D2: dd, api: X, doux: facile, DECKS: DD, GRANDS: GR } = G_, oth = p => 1 - p, alive = (S, p) => S.P[p].board.filter(m => m.h > 0 && !m.dd);
   const rule = (S, p) => X.emit(S, { t: 'regle', p }), arm = (S, p, n) => { S.P[p].armor += n; X.emit(S, { t: 'armor', p }); };
   const two = (a, b = '') => dd(a, b).filter(Boolean);
 
@@ -981,7 +997,9 @@ const Arch = (() => {
   B.crapaudin.deck = B.crapaudin.deck.filter(i => i !== 'contrebandierebis').concat('crabe', 'crabe'); B.minuit.deck = B.minuit.deck.filter(i => i !== 'horlogerbis').concat('harpon', 'harpon');
   for (const k in B) { const f = B[k]; for (const i of [...f.deck, f.tr]) if (!CC[i]) throw Error('carte absente : ' + i + ' chez ' + k); Object.assign(f, { boss: 1, foe: 1, arch: 1, goal: 1, style: '', qt: '', p2: f.p1, t2: f.t1, f2: f.f1 }); Object.defineProperty(HH, k, { value: f, enumerable: false }); }
   const ORDER = ISLES.flatMap(i => i[2]);
-  const setup = (k, h, deck, fury) => { const b = B[k]; return { mode: 'boss', h0: h, h1: k, d0: deck, d1: b.deck, hp1: b.hp + (fury ? 8 : 0), lvl: fury ? 2 : b.lv, r1: fury ? ['tambour', 'palmes'] : [], foeName: b.n, fury: fury ? 1 : 0 }; };
+  // première victoire : deux exemplaires d'une épique, ou un casier doré ; la légendaire du maître se gagne en Fureur
+  const BUTIN = { bigorne: 'serpent', crapaudin: 'murene', farceur: 'maelstrom', banquise: 'foudre', boreal: 'nourriciere', divas: 'choeur', vulcaine: 'fumeur', cendrelune: 'gouffre' };
+  const setup = (k, h, deck, fury, dx) => { const b = B[k]; return (dx && !fury ? facile : o => o)({ mode: 'boss', h0: h, h1: k, d0: deck, d1: b.deck, hp1: b.hp + (fury ? 4 : 0), lvl: fury ? 2 : b.lv, r1: fury ? ['palmes'] : [], foeName: b.n, fury: fury ? 1 : 0 }); };
 
   /* ---------- voix : in entrée, hit coup dur, low presque battu, prov provocation, big gros coup porté, win il gagne, lose il perd, ph changement de phase ---------- */
   const V = {
@@ -1012,6 +1030,8 @@ const Arch = (() => {
   /* ---------- collection ---------- */
   const COST = { c: 40, r: 100, e: 250, l: 1600 }, SALE = { c: 10, r: 25, e: 80, l: 200 }, price = c => c.open + c.cas < 12 ? 60 : c.open + c.cas < 30 ? 110 : 170, max = d => d.l ? 1 : 2;
   const ALL = Object.values(CC).filter(d => !d.tok && !d.sec && d.id !== '?'), EXP = ALL.filter(d => d.set === 'x');
+  // Ancienne sauvegarde d'un joueur qui a déjà joué : il garde les épiques et légendaires de base, et ses decks conseillés d'avant.
+  function reprise(c, joue, decks) { if (c.dep) return false; c.dep = 1; if (!joue) return false; for (const d of ALL) if (d.voy) c.own[d.id] = Math.max(c.own[d.id] || 0, max(d)); for (const h in GR) decks(h, GR[h]); return true; }
   const fresh = () => ({ v: 1, own: {}, nac: 0, cas: 3, pts: 0, open: 0, dry: 0, neuf: [], boss: {}, cap: {}, q: [], ser: {}, or: 0, ir: {} });
   const has = (c, d) => d.set === 'b' ? max(d) : c.own[d.id] || 0, use = (c, d) => Math.min(max(d), has(c, d));
   // chances par carte (chiffres validés par Guillaume) ; « pity » comme dans RAID : après PITY.s casiers sans légendaire, la chance monte de PITY.b par casier, et le casier PITY.max est garanti
@@ -1027,7 +1047,11 @@ const Arch = (() => {
   const canMake = (c, d) => d.set === 'x' && has(c, d) < max(d) && c.nac >= COST[d.rar];
   function make(c, d) { if (!canMake(c, d)) return false; c.nac -= COST[d.rar]; c.own[d.id] = has(c, d) + 1; return true; }
   function sell(c, d) { if (d.set !== 'x' || !has(c, d)) return false; c.own[d.id]--; if (!c.own[d.id]) delete c.own[d.id]; c.nac += SALE[d.rar]; return true; }
-  const QUESTS = [['orianejeuneallumeusedephares', 'Vaincre le Veilleur dans les Grandes Profondeurs', (c, x) => [x.veil ? 1 : 0, 1]], ['matdecocagne', 'Gagner un duel avec chacun des quatre capitaines', c => [Object.keys(c.cap).length, 4]], ['archivistedesabysses', 'Réunir 150 cartes différentes à gagner', c => [EXP.filter(d => has(c, d)).length, 150]], ['estranlespritdelagreve', 'Vaincre les douze maîtres de l’Archipel', c => [ORDER.filter(k => c.boss[k]?.w).length, 12]]];
+  const rangs = (x, h) => [Math.min(6, x.rang?.[h] || 0), 6]; // x : ce que la collection ne sait pas (veil, trav, var, enig, fort, rang)
+  const QUESTS = [
+    ['merecorail', 'Atteindre le rang 6 avec Wynne', (c, x) => rangs(x, 'recif')], ['cinabre', 'Atteindre le rang 6 avec Margot', (c, x) => rangs(x, 'braise')], ['kraken', 'Atteindre le rang 6 avec Ombeline', (c, x) => rangs(x, 'abysse')], ['tonnerre', 'Atteindre le rang 6 avec Isor', (c, x) => rangs(x, 'orage')],
+    ['ancre', 'Gagner 10 parties contre un adversaire Redoutable', (c, x) => [x.fort || 0, 10]], ['astrelle', 'Accomplir une Traversée en difficulté Normale', (c, x) => [x.trav || 0, 1]], ['vieuxdos', 'Vaincre la Dame de Varech en difficulté Normale', (c, x) => [x.var || 0, 1]], ['horloger', 'Résoudre 7 énigmes', (c, x) => [x.enig || 0, 7]],
+    ['orianejeuneallumeusedephares', 'Vaincre le Veilleur en difficulté Normale', (c, x) => [x.veil ? 1 : 0, 1]], ['matdecocagne', 'Gagner un duel avec chacun des quatre capitaines', c => [Object.keys(c.cap).length, 4]], ['archivistedesabysses', 'Réunir 150 cartes différentes à gagner', c => [EXP.filter(d => has(c, d)).length, 150]], ['estranlespritdelagreve', 'Vaincre les douze maîtres en difficulté Normale', c => [ORDER.filter(k => c.boss[k]?.w && !c.boss[k].d).length, 12]]];
   const openIsle = (c, i) => i === 0 || ISLES[i - 1][2].filter(k => c.boss[k]?.w).length >= 2; // deux maîtres vaincus ouvrent l'île suivante
   // séries : une par faction. Chaque palier franchi donne sa récompense, à prendre dans l'album
   const SERIES = ['recif', 'braise', 'abysse', 'orage', ''].map(f => EXP.filter(d => (d.f || '') === f)), TIERS = [[.25, 1, 0], [.5, 2, 0], [.75, 2, 200], [1, 3, 600]]; // [part réunie, casiers, nacre]
@@ -1035,7 +1059,7 @@ const Arch = (() => {
   function claim(c, i) { const o = { cas: 0, nac: 0 }; for (const j of due(c, i)) { c.ser[i + '.' + j] = 1; o.cas += TIERS[j][1]; o.nac += TIERS[j][2]; } c.cas += o.cas; c.nac += o.nac; return o; }
   function gain(c, n) { c.pts += n; let k = 0; while (c.pts >= price(c)) { c.pts -= price(c); c.cas++; k++; } return k; }
   const legal = (c, L) => { const n = {}; for (const i of L) { const d = CC[i]; if (!d || d.tok) return false; n[i] = (n[i] || 0) + 1; if (n[i] > (d.sec ? 1 : use(c, d))) return false; } return L.length === 30; };
-  return { ISLES, B, ORDER, V, L, setup, COST, SALE, price, SERIES, TIERS, done, due, claim, gain, max, ALL, EXP, fresh, has, use, chance, PITY, roll, spare, spares, sellSpares, canMake, make, sell, QUESTS, openIsle, legal };
+  return { BUTIN, reprise, ISLES, B, ORDER, V, L, setup, COST, SALE, price, SERIES, TIERS, done, due, claim, gain, max, ALL, EXP, fresh, has, use, chance, PITY, roll, spare, spares, sellSpares, canMake, make, sell, QUESTS, openIsle, legal };
 })();
 if (typeof module !== 'undefined') module.exports = Arch;
 
@@ -1952,7 +1976,7 @@ const Son = (() => {
 ;
 // ESTRAN, la carte marine de la Traversée : routes, marée, escales et rencontres. Aucun accès au DOM : ce fichier tourne aussi dans Node pour les simulations.
 const CarteR = (() => {
-  const G_ = typeof module !== 'undefined' && typeof require !== 'undefined' ? require('./cartes.js') : { C, RELICS, HEROES, DECKS };
+  const G_ = typeof module !== 'undefined' && typeof require !== 'undefined' ? require('./cartes.js') : { C, RELICS, HEROES, GRANDS, doux };
   const { C: CC, RELICS: RL } = G_, rnd = Math.random, any = L => L[rnd() * L.length | 0];
   const sample = (L, n) => { L = L.slice(); const o = []; while (o.length < n && L.length) o.push(...L.splice(rnd() * L.length | 0, 1)); return o; };
   const RANGS = 6, FILES = 4, base = i => i.replace('+', '');
@@ -1994,8 +2018,8 @@ const CarteR = (() => {
   const lutte = n => ['duel', 'fort', 'fin'].includes(n.t);
 
   /* ---------- la traversée ---------- */
-  const depart = h => { const u = [...new Set(G_.DECKS[h])].filter(i => !CC[i].l).sort((a, b) => CC[a].c - CC[b].c); return [...u, ...u.slice(0, 26 - u.length)]; };
-  const neuf = h => ({ v: 3, h, i: 0, life: 2, deck: depart(h), rel: [], map: tracer(), at: 'port', faits: ['port'], mer: rnd() < .5 ? 0 : 1, plus: 0, nuit: 0, pilote: 0, vus: [], pend: null });
+  const depart = h => { const u = [...new Set(G_.GRANDS[h])].filter(i => !CC[i].l).sort((a, b) => CC[a].c - CC[b].c); return [...u, ...u.slice(0, 26 - u.length)]; };
+  const neuf = (h, dou) => ({ v: 3, ...(dou ? { dou: 1 } : {}), h, i: 0, life: dou ? 3 : 2, deck: depart(h), rel: [], map: tracer(), at: 'port', faits: ['port'], mer: rnd() < .5 ? 0 : 1, plus: 0, nuit: 0, pilote: 0, vus: [], pend: null });
   // Traversée commencée avant la carte : même deck, mêmes reliques, et le bateau est placé au même point du voyage
   function reprendre(r) {
     if (r.map) { if (r.v < 3) { r.v = 3; for (const i of depart(r.h).reverse()) { if (r.deck.length >= 26 + r.i) break; if (compte(r, i) < 2) r.deck.push(i); } } return r; } // avant : 20 cartes au départ, la pioche se vidait
@@ -2008,7 +2032,7 @@ const CarteR = (() => {
     const rel = n.t === 'fin' ? ['tambour', 'nacre'] : [...(n.r >= 4 ? [['lentille', 'figure', 'sel', 'voile'][(n.n + n.r) % 4]] : []), ...(n.t === 'fort' ? ['palmes'] : [])];
     return { nm, h, art, pv: Math.max(8, PV[n.r] + (n.t === 'fort' ? FORT : 0) + r.plus), ia: IA[n.r], rel };
   }
-  const duel = r => { const a = adversaire(r); return { mode: 'run', h0: r.h, h1: a.h, d0: r.deck, hp1: a.pv, lvl: a.ia, r0: r.rel, r1: a.rel, foeName: a.nm, tide: r.mer }; };
+  const duel = r => { const a = adversaire(r); return (r.dou ? o => ({ ...G_.doux(o), hp0: 32 }) : o => o)({ mode: 'run', h0: r.h, h1: a.h, d0: r.deck, hp1: a.pv, lvl: a.ia, r0: r.rel, r1: a.rel, foeName: a.nm, tide: r.mer, d1: G_.GRANDS[a.h] }); };
   const reliques = r => Object.keys(RL).filter(k => !RL[k][3] && !r.rel.includes(k));
   const compte = (r, i) => r.deck.filter(x => base(x) === base(i)).length;
   const cartes = (r, bon) => Object.values(CC).filter(d => !d.tok && !d.of && bon(d) && (!d.f || d.f === r.h) && compte(r, d.id) < (d.l ? 1 : 2)).map(d => d.id);
@@ -2050,7 +2074,7 @@ if (typeof module !== 'undefined') module.exports = CarteR;
 ;
 // ESTRAN, Les Grandes Profondeurs : zones, carte, événements et Phare. Aucun accès au DOM : ce fichier tourne aussi dans Node pour les simulations.
 const Dive = (() => {
-  const G_ = typeof module !== 'undefined' && typeof require !== 'undefined' ? require('./engine.js') : { C, RELICS, HEROES, D2 };
+  const G_ = typeof module !== 'undefined' && typeof require !== 'undefined' ? require('./engine.js') : { C, RELICS, HEROES, D2, doux };
   const { C: CC, RELICS: RL, D2: dd } = G_;
   const rnd = Math.random, any = L => L[rnd() * L.length | 0], sample = (L, n) => { L = L.slice(); const o = []; while (o.length < n && L.length) o.push(...L.splice(rnd() * L.length | 0, 1)); return o; };
   const two = s => dd(s, '').filter(Boolean);
@@ -2116,7 +2140,7 @@ const Dive = (() => {
 
   /* ---------- plongée ---------- */
   const poolRel = r => Object.keys(RL).filter(k => k !== 'coque' && !r.rel.includes(k));
-  const poolCards = (r, leg) => Object.values(CC).filter(d => !d.tok && !d.sec && (d.got ?? d.set === 'b') && !!d.l === !!leg && (!d.f || d.f === r.h) && r.deck.filter(i => i.replace('+', '') === d.id).length < (d.l ? 1 : 3)).map(d => d.id);
+  const poolCards = (r, leg) => Object.values(CC).filter(d => !d.tok && !d.sec && (d.voy || (d.got ?? d.set === 'b')) && !!d.l === !!leg && (!d.f || d.f === r.h) && r.deck.filter(i => i.replace('+', '') === d.id).length < (d.l ? 1 : 3)).map(d => d.id);
   // Pression : après chaque victoire au dernier niveau atteint, le suivant s'ouvre. Les règles s'additionnent.
   const PRESS = [['Eaux calmes', 'La plongée ordinaire.'], ['Courant froid', 'Vos adversaires ont 3 PV de plus.'], ['Air rare', 'Les poches d’air soignent 25 % des PV au lieu de 35.'], ['Marché noir', 'Le colporteur vend un quart plus cher.'], ['Carapaces', 'Élites et boss commencent avec 4 Armure.'], ['Pression totale', 'Tous vos adversaires jouent à leur meilleur niveau, avec encore 3 PV de plus.']];
   const HELP = 4, HELPMAX = 24, help = ph => Math.min(HELPMAX, (ph.aide || 0) * HELP); // chaque plongée perdue leste la combinaison de la suivante, jusqu'à la victoire
@@ -2130,8 +2154,8 @@ const Dive = (() => {
   ];
   function feats(ph, r, x = {}) { const L = FEATS.filter(f => !ph.fait.includes(f[0]) && f[4](ph, r, x)); for (const f of L) { ph.fait.push(f[0]); r.ecl += f[3]; } return L.map(f => [f[1], f[3]]); }
   const breath = r => Math.ceil(r.max * ((r.pr || 0) >= 2 ? .25 : .35)), depth = r => r.z * (ROWS + 1) + (r.at ? node(r).r + 1 : 0);
-  function newRun(h, ph) { const L = lvl(ph), pr = Math.min(ph.pr || 0, ph.prs || 0), hp = { recif: 54, braise: 53, abysse: 30, orage: 64 }[h] + (L >= 2 ? 6 : 0) + (L >= 5 ? 6 : 0) + (pr ? 0 : help(ph)); return { v: 1, h, pr, z: 0, at: null, map: makeMap(), hp, max: hp, or: L >= 1 ? 40 : 0, deck: START[h].split(' '), rel: SREL[h].slice(), ecl: 0, lv: L, best: 0, won: 0, pend: L >= 3 ? { t: 'relique', L: sample(poolRel({ rel: SREL[h] }), 2) } : null, done: [], seen: [] }; }
-  function setup(r) { const f = foe(r), pr = r.pr || 0, big = ['elite', 'boss'].includes(node(r).t); return { mode: 'dive', h0: r.h, h1: f[0], d0: r.deck, d1: f[3], hp0: r.hp, max0: r.max, hp1: f[1] + (r.sec ? 0 : (pr >= 1 ? 3 : 0) + (pr >= 5 ? 3 : 0)), lvl: pr >= 5 ? 2 : f[2], r0: r.rel, r1: r.sec ? r.rel.filter(k => k !== 'secours') : pr >= 4 && big ? ['palmes'] : [], son: 1, foeName: G_.HEROES[f[0]].n }; }
+  function newRun(h, ph, dou) { const L = lvl(ph), pr = Math.min(ph.pr || 0, ph.prs || 0), hp = { recif: 54, braise: 53, abysse: 30, orage: 64 }[h] + (L >= 2 ? 6 : 0) + (L >= 5 ? 6 : 0) + (pr ? 0 : help(ph)); return { v: 1, ...(dou && !pr ? { dou: 1 } : {}), h, pr, z: 0, at: null, map: makeMap(), hp, max: hp, or: L >= 1 ? 40 : 0, deck: START[h].split(' '), rel: SREL[h].slice(), ecl: 0, lv: L, best: 0, won: 0, pend: L >= 3 ? { t: 'relique', L: sample(poolRel({ rel: SREL[h] }), 2) } : null, done: [], seen: [] }; }
+  function setup(r) { const f = foe(r), pr = r.pr || 0, big = ['elite', 'boss'].includes(node(r).t); return (r.dou && !r.sec ? G_.doux : o => o)({ mode: 'dive', h0: r.h, h1: f[0], d0: r.deck, d1: f[3], hp0: r.hp, max0: r.max, hp1: f[1] + (r.sec ? 0 : (pr >= 1 ? 3 : 0) + (pr >= 5 ? 3 : 0)), lvl: pr >= 5 ? 2 : f[2], r0: r.rel, r1: r.sec ? r.rel.filter(k => k !== 'secours') : pr >= 4 && big ? ['palmes'] : [], son: 1, foeName: G_.HEROES[f[0]].n }); }
   // Offre de cartes : les raretés suivent la profondeur, avec une carte à Accord favorisée
   function offer(r, n) { const P = poolCards(r); const L = sample(P, n); const A = P.filter(i => /Accord|carte que vous jouez|sp_/.test(CC[i].x || '') && !L.includes(i)); if (A.length && !L.some(i => A.includes(i)) && rnd() < .7) L[0] = any(A); return L; }
   function winFight(r, q) { // q : l'état du joueur en fin de combat
@@ -2663,8 +2687,8 @@ const sleep = ms => new Promise(r => setTimeout(r, (opt.fast ? ms * .5 : ms) * (
 let depart = false, G = null, V = null, ctx = null, busy = false, sel = null, drag = null, tideA = 0, surgeT = -1e9;
 
 /* ---------- collection : cartes possédées, nacre, casiers (règles dans archipel.js) ---------- */
-const col = store.get('coll') ? Object.assign(Arch.fresh(), store.get('coll')) : Object.assign(Arch.fresh(), { cas: 3 + Math.min(10, store.get('stats')?.w || 0) }); // les victoires passées donnent déjà des casiers
-const syncCol = () => { for (const d of Arch.ALL) d.got = Arch.has(col, d) > 0; }, keepCol = () => { syncCol(); store.set('coll', col); }; keepCol();
+const col = store.get('coll') ? Object.assign(Arch.fresh(), { dep: 0 }, store.get('coll')) : Object.assign(Arch.fresh(), { cas: 3 + Math.min(10, store.get('stats')?.w || 0) }); // les victoires passées donnent déjà des casiers
+const syncCol = () => { for (const d of Arch.ALL) d.got = Arch.has(col, d) > 0; }, keepCol = () => { syncCol(); store.set('coll', col); }; Arch.reprise(col, store.get('stats')?.n || col.open || Object.keys(col.boss).length || store.get('phare')?.n || store.get('run'), (h, d) => { if (!store.get('deck.' + h)) store.set('deck.' + h, d); }); keepCol();
 const preload = L => new Set(L).forEach(i => { const d = C[i]; if (d && ART_FILES.has(d.art)) new Image().src = artURL(d.art); });
 // illustration pas encore arrivée : dessin de secours, puis nouvel essai (1 s, 3 s, 9 s… et dès que le réseau revient), sans jamais l'abandonner
 const manque = {}, remet = k => { for (const p of document.querySelectorAll(`.pic[data-att="${k}"]`)) { delete p.dataset.att; p.innerHTML = `<img src="${artURL(k)}" style="--f:${cadrage(k)}" alt="" draggable="false" decoding="async">`; } };
@@ -3242,9 +3266,14 @@ function menuBox() {
 }
 
 /* ---------- parties ---------- */
-const FOE_LV = ['Flâneur', 'Solide', 'Redoutable'];
+const FOE_LV = Object.assign(['Flâneur', 'Solide', 'Redoutable'], { '-1': 'Moussaillon' }), NIVX = { '-1': 'Pour débuter ou pour les plus jeunes : il oublie des coups et n’a que 18 PV, vous en avez 30.', 0: 'Il joue sans se presser et se trompe parfois. Il a 24 PV.', 1: 'Il joue bien, à armes égales.', 2: 'Il anticipe vos réponses, avec un deck plein d’épiques et de légendaires.' };
+const nivHTML = l => `<div class="seg" id="lv">${[-1, 0, 1, 2].map(i => `<button data-v="${i}" class="${l === i ? 'on' : ''}">${FOE_LV[i]}</button>`).join('')}</div><p class="aide" id="lvx">${NIVX[l]}</p>`;
+// difficulté des voyages (Traversée, Archipel, plongée), retenue d'une fois sur l'autre
+const DIFX = ['L’adversaire joue à pleine force.', 'L’adversaire a un quart de PV en moins et réfléchit moins.'];
+const diff = { get dou() { return opt.dou ? 1 : 0; }, html: t => `<div class="diff"><div class="seg" id="df" aria-label="Difficulté">${['Normale', 'Douce'].map((n, i) => `<button data-v="${i}" class="${(opt.dou ? 1 : 0) === i ? 'on' : ''}">${n}</button>`).join('')}</div><p class="aide"><span id="dfx">${DIFX[opt.dou ? 1 : 0]}</span> ${t}</p></div>`,
+  cable: () => $$('#df button').forEach(b => { b.onclick = () => { sfx.click(); opt.dou = +b.dataset.v; store.set('opt', opt); $$('#df button').forEach(x => x.classList.toggle('on', x === b)); $('#dfx').textContent = DIFX[opt.dou]; }; }) };
 async function launch(o) {
-  ctx = { mode: o.mode, lvl: o.lvl, foeName: o.foeName || '', setup: o }; G = newGame({ ...o, seed: undefined, first: undefined }); dispatchEvent(new Event('estran:partie')); Combat.vide(); busy = true; file = []; depart = true; sel = null; aiMulligan(G, 1); const g0 = G, cam = /dive|boss/.test(o.mode) ? null : Entree.prise(); stage(); preload([...(o.d0 || DECKS[o.h0]), ...(o.d1 || DECKS[o.h1])]); if (o.mode === 'dive') { show('<i></i>', 'veil'); await Plongee.intro(o); if (G !== g0) return; } if (o.mode === 'boss') { show('<i></i>', 'veil'); await Archipel.intro(o); if (G !== g0) return; }
+  ctx = { mode: o.mode, lvl: o.lvl, foeName: o.foeName || '', setup: o }; if (o.mode === 'duel') o = { ...PVN[o.lvl], ...(o.lvl > 1 ? { d1: GRANDS[o.h1] } : {}), ...Object.fromEntries(Object.entries(o).filter(e => e[1] !== undefined)) }; G = newGame({ ...o, seed: undefined, first: undefined }); dispatchEvent(new Event('estran:partie')); Combat.vide(); busy = true; file = []; depart = true; sel = null; aiMulligan(G, 1); const g0 = G, cam = /dive|boss/.test(o.mode) ? null : Entree.prise(); stage(); preload([...(o.d0 || DECKS[o.h0]), ...(o.d1 || DECKS[o.h1])]); if (o.mode === 'dive') { show('<i></i>', 'veil'); await Plongee.intro(o); if (G !== g0) return; } if (o.mode === 'boss') { show('<i></i>', 'veil'); await Archipel.intro(o); if (G !== g0) return; }
   show(''); $('#game').hidden = false; render(clone(G)); if (cam && Scene.mer) { drawSea(performance.now()); await Entree.va(cam, opt.fast); if (G !== g0) return; await new Promise(r => requestAnimationFrame(() => setTimeout(r))); if (G !== g0) return; } const out = new Set(), H = G.P[0].hand;
   const m = box('Main de départ', `${DefisUI.nomRegle(o)}<p>${G.first === 0 ? RULES[o.rule]?.eq ? 'Vous commencez, avec 1 perle de Réserve.' : 'Vous commencez.' : `Vous jouez en second, avec une carte${RULES[o.rule]?.eq ? '' : ' et 1 perle de Réserve'} en plus.`} Touchez les cartes à remplacer.</p><div class="trio">${H.map(c => `<button data-u="${c.u}">${card(c.id)}</button>`).join('')}</div>`, [['Garder', async () => { depart = false; mulligan(G, 0, [...out]); const g = G; render(clone(G)); say(1, 0); G.ev = []; begin(G); const ev = G.ev; G.ev = []; await playEv(ev); await suite(g); if (G !== g) return; busy = false; render(clone(G)); save(); next(); }, 'pri']]);
   if (o.mode === 'guide') Guide.depart(m, H); m.querySelectorAll('.trio button').forEach((b, i) => Dos.tire(b, 200 + i * 130));
@@ -3259,11 +3288,11 @@ function finish() {
   if (ctx.mode === 'guide') { const w = G.win === 0, h = G.P[1].hero; G = null; busy = false; zoom(); clearAim(); return Guide.fin(w, h); }
   store.set('duel', null); zoom(); clearAim(); CarnetUI.partie(G, ctx); const w = G.win === 0; if (ctx.mode === 'dive') { const q = G.P[0], T = G.T; G = null; busy = false; return Plongee.end(w, q, T, ctx.setup); }
   if (ctx.mode === 'boss') { const T = G.T, left = G.P[0].hp; G = null; busy = false; return Archipel.end(w, ctx.setup, T, left); }
-  const gain = ctx.mode === 'duel' ? Archipel.gain(w ? [40, 100, 150][ctx.lvl] : 30, w && ctx.setup.h0) + (w && ctx.setup.defi ? DefisUI.prime(ctx.setup) : '') : '';
+  const gain = ctx.mode === 'duel' ? Archipel.gain(w ? [40, 100, 150][ctx.lvl] ?? 35 : 30, w && ctx.setup.h0) + (w && ctx.setup.defi ? DefisUI.prime(ctx.setup) : '') : '';
   const st = store.get('stats', { w: 0, n: 0 }); st.n++; if (w) st.w++; st.s = w ? (st.s || 0) + 1 : 0; st.l = w ? 0 : (st.l || 0) + 1; const top = st.s > 1 && st.s > (st.m || 0); st.m = Math.max(st.m || 0, st.s); store.set('stats', st); w ? sfx.win() : sfx.lose(); if (w) for (let i = 0; i < 8; i++) setTimeout(() => burst(Math.random() * W, Math.random() * H * .6, ['#ffcf5a', '#f0573c', '#fff', '#7fe0e0'], 40, 10), i * 150);
   const t = w ? 'Victoire' : G.win === 2 ? 'Égalité' : 'Défaite', left = Math.max(0, G.P[w ? 0 : 1].hp), p = `<p>${w ? 'La plage est à vous.' : left <= 6 ? `À ${left} PV près. La mer reprend ce qu’elle prête.` : 'La mer reprend ce qu’elle prête.'}</p><div class="bil"><span><b>${Math.ceil(G.T / 2)}</b>${G.T > 2 ? 'manches' : 'manche'}</span><span><b>${left}</b>PV ${w ? 'restants' : 'en face'}</span>${st.s > 1 ? `<span class="${top ? 'rec' : ''}"><b>${st.s}</b>${top ? 'record de série' : 'd’affilée'}</span>` : ''}</div>${gain}`, o = ctx.setup, lv = l => { pick.l = l; store.set('pick', pick); launch({ ...o, lvl: l, hp1: undefined }); };
   if (ctx.mode === 'run') return box(t, p, [[w ? 'Récupérer le butin' : 'Continuer', () => { G = null; runEnd(w); }, 'pri']]);
-  box(t, p, [[o.first1 ? 'Rejouer' : 'Revanche', () => launch(o), 'pri'], ...(w && o.lvl < 2 && !o.first1 ? [[`Monter à ${FOE_LV[o.lvl + 1]}`, () => lv(o.lvl + 1)]] : !w && o.lvl && st.l >= 2 ? [[`Essayer ${FOE_LV[o.lvl - 1]}`, () => lv(o.lvl - 1)]] : []), ...(o.first1 && w ? [['Descendre au Phare', () => { G = null; Plongee.phare(); }]] : []), o.defi ? ['Autre défi', () => { G = null; DefisUI.ecran(); }] : ['Changer de capitaine', () => { G = null; choose(); }], ['Accueil', () => { G = null; home(); }]]);
+  box(t, p, [[o.first1 ? 'Rejouer' : 'Revanche', () => launch(o), 'pri'], ...(w && o.lvl < 2 && !o.first1 ? [[`Monter à ${FOE_LV[o.lvl + 1]}`, () => lv(o.lvl + 1)]] : !w && o.lvl > -1 && !o.first1 && st.l >= (o.lvl ? 2 : 1) ? [[`Essayer ${FOE_LV[o.lvl - 1]}`, () => lv(o.lvl - 1)]] : !w && o.lvl < 0 && !o.defi ? [['Partie guidée', () => { G = null; Guide.ecran(); }]] : []), ...(o.first1 && w ? [['Descendre au Phare', () => { G = null; Plongee.phare(); }]] : []), o.defi ? ['Autre défi', () => { G = null; DefisUI.ecran(); }] : ['Changer de capitaine', () => { G = null; choose(); }], ['Accueil', () => { G = null; home(); }]]);
 }
 
 /* ---------- écrans ---------- */
@@ -3315,12 +3344,12 @@ async function transfert() {
   };
 }
 const cap = (h, s) => `<button class="cap ${s ? 'on' : ''}" data-h="${h}"><div class="pic">${art('hero_' + h, h)}</div><div class="d"><h3>${HEROES[h].n}</h3><i>${HEROES[h].ti}</i>${HEROES[h].style}</div></button>`;
-const pick = store.get('pick', { h: 'recif', e: '', l: 1 });
+const pick = store.get('pick', { h: 'recif', e: '', l: store.get('stats')?.n ? 1 : -1 }); // un nouveau joueur commence au niveau le plus doux
 const myDeck = h => { const d = store.get('deck.' + h); return d && Arch.legal(col, d) && d.every(i => !C[i].sec || known(C[i])) ? d : DECKS[h]; };
 function choose() { Son.prepare('plage');
   store.set('pick', pick); const y = $('#screen').scrollTop;
-  show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Votre capitaine</h2></div><div class="pick">${Object.keys(HEROES).map(h => cap(h, h === pick.h)).join('')}</div><div class="opts"><div><h3>Adversaire</h3><div class="seg" id="fo"><button data-v="" class="${pick.e ? '' : 'on'}">Au hasard</button>${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${pick.e === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div></div><div><h3>Niveau</h3><div class="seg" id="lv">${FOE_LV.map((l, i) => `<button data-v="${i}" class="${pick.l === i ? 'on' : ''}">${l}</button>`).join('')}</div></div></div><div class="act"><button class="btn pri" id="go">Descendre sur la plage</button></div></div>`, 'shade clair'); $('#screen').scrollTop = y;
-  const choix = (s, f) => $$(s).forEach(b => { b.onclick = () => { sfx.click(); f(b); store.set('pick', pick); $$(s).forEach(x => x.classList.toggle('on', x === b)); }; }); choix('.cap', b => { pick.h = b.dataset.h; }); choix('#fo button', b => { pick.e = b.dataset.v; }); choix('#lv button', b => { pick.l = +b.dataset.v; }); // sans redessiner l'écran
+  show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Votre capitaine</h2></div><div class="pick">${Object.keys(HEROES).map(h => cap(h, h === pick.h)).join('')}</div><div class="opts"><div><h3>Adversaire</h3><div class="seg" id="fo"><button data-v="" class="${pick.e ? '' : 'on'}">Au hasard</button>${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${pick.e === h ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div></div><div><h3>Niveau</h3>${nivHTML(pick.l)}</div></div><div class="act"><button class="btn pri" id="go">Descendre sur la plage</button></div></div>`, 'shade clair'); $('#screen').scrollTop = y;
+  const choix = (s, f) => $$(s).forEach(b => { b.onclick = () => { sfx.click(); f(b); store.set('pick', pick); $$(s).forEach(x => x.classList.toggle('on', x === b)); }; }); choix('.cap', b => { pick.h = b.dataset.h; }); choix('#fo button', b => { pick.e = b.dataset.v; }); choix('#lv button', b => { pick.l = +b.dataset.v; $('#lvx').textContent = NIVX[pick.l]; }); // sans redessiner l'écran
   on('bk', home); on('go', () => { const o = Object.keys(HEROES); launch({ mode: 'duel', h0: pick.h, h1: pick.e || o[Math.random() * 4 | 0], d0: myDeck(pick.h), lvl: pick.l }); });
 }
 function rules(back) {
@@ -3392,9 +3421,9 @@ async function offlineBox() {
 addEventListener('resize', size); size(); requestAnimationFrame(frame); setTimeout(home);
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ duel: !!G })); hot?.ready?.(d => { if (d?.duel && store.get('duel')) resume(); });
 window.UI = { choisir: choose, modes, dkNet: () => { dk = { h: 'recif', c: '', r: '', q: '', p: 0 }; },
-  bac: { ouvre() { store.bac = {}; this.col = structuredClone(col); }, mets(o) { Object.assign(store.bac, structuredClone(o)); }, collection(o) { const n = Object.assign(Arch.fresh(), o); Object.keys(col).forEach(k => delete col[k]); Object.assign(col, n); keepCol(); }, ferme() { const c = this.col; store.bac = null; this.col = null; if (c) { Object.keys(col).forEach(k => delete col[k]); Object.assign(col, c); syncCol(); } } }, pose, vie, conseilsVus: k => { seenT.push(...k); store.set('conseils', seenT); }, premiere: () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: 0, first1: 1 }),
+  bac: { ouvre() { store.bac = {}; this.col = structuredClone(col); }, mets(o) { Object.assign(store.bac, structuredClone(o)); }, collection(o) { const n = Object.assign(Arch.fresh(), o); Object.keys(col).forEach(k => delete col[k]); Object.assign(col, n); keepCol(); }, ferme() { const c = this.col; store.bac = null; this.col = null; if (c) { Object.keys(col).forEach(k => delete col[k]); Object.assign(col, c); syncCol(); } } }, pose, vie, conseilsVus: k => { seenT.push(...k); store.set('conseils', seenT); }, premiere: () => launch({ mode: 'duel', h0: 'braise', h1: 'recif', d0: DECKS.braise, hp1: 18, lvl: -1, first1: 1 }),
   prise: { get G() { return G; }, get occupe() { return busy; }, get libre() { return !busy && libre(); }, set G(v) { G = v; if (!v) { busy = false; file = []; } }, copie: () => clone(G), remet(S) { G = S; G.ev = []; file = []; busy = false; sel = null; clearAim(); zoom(); render(clone(G)); }, pose(S, c) { ['#b0', '#b1', '#hand'].forEach(i => $(i).replaceChildren()); resume({ G: S, ctx: c }); } },
-  jeu, rules, vibre, get fige() { return fige(performance.now()); }, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, gloss, relief: () => Relief.scan(), cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
+  jeu, rules, vibre, get fige() { return fige(performance.now()); }, dessine: () => drawSea(performance.now()), known, get PAGE() { return PAGE(); }, plain, filters, pager, filterWire, decks, $, $$, store, opt, box, show, on, card, gloss, relief: () => Relief.scan(), cap, art, relHTML, sleep, sample, home, launch, face, volBox, zoom, calm, sfx, W: () => W, H: () => H, col, keepCol, preload, myDeck, FOE_LV, NIVX, nivHTML, diff, show, fx: { comet, dust, shards, slash, sprite, fire, burst, ring, rays, smoke, light, boom, flash, shake, add, paint, fc, rn, petals, splash, zap, swirl, bubbles, surge, visor }, ctr, banner, get ctx() { return ctx; }, get V() { return V; }, say };
 window.__estran = { get G() { return G; }, get busy() { return busy; }, launch, doAct, think, sync: () => render(clone(G)) };
 }
 
@@ -3632,7 +3661,7 @@ const CarnetUI = (() => {
   }
 
   function capitaines() {
-    return `<p class="aide">Chaque partie terminée fait progresser le capitaine que vous jouez, et une victoire bien plus.</p><div class="mts">${HS.map(h => { const m = e.m[h] || { x: 0, p: 0 }, r = K.rang(m.x), a = r ? K.RANG[r - 1] : 0, b = K.RANG[r], du = r - m.p; return `<section class="f-${h} ${du ? 'ok' : ''}">${portrait(h, r >= 10 ? 'nacre' : r >= 5 ? h : 'laiton')}<div><h3>${nom(h)}</h3><small>Rang ${r} sur 10</small>${b ? jauge(m.x - a, b - a) : '<p>Plus rien à lui apprendre.</p>'}<div class="puc">${du || b ? puces(K.maitrise(h, m.p)) : ''}</div></div>${du ? `<button class="btn sm pri" data-m="${h}">Prendre${du > 1 ? ` (${du})` : ''}</button>` : ''}</section>`; }).join('')}</div>`;
+    return `<p class="aide">Chaque partie terminée fait progresser le capitaine que vous jouez, et une victoire bien plus. Au rang 6, sa légendaire vous attend dans la Collection.</p><div class="mts">${HS.map(h => { const m = e.m[h] || { x: 0, p: 0 }, r = K.rang(m.x), a = r ? K.RANG[r - 1] : 0, b = K.RANG[r], du = r - m.p; return `<section class="f-${h} ${du ? 'ok' : ''}">${portrait(h, r >= 10 ? 'nacre' : r >= 5 ? h : 'laiton')}<div><h3>${nom(h)}</h3><small>Rang ${r} sur 10</small>${b ? jauge(m.x - a, b - a) : '<p>Plus rien à lui apprendre.</p>'}<div class="puc">${du || b ? puces(K.maitrise(h, m.p)) : ''}</div></div>${du ? `<button class="btn sm pri" data-m="${h}">Prendre${du > 1 ? ` (${du})` : ''}</button>` : ''}</section>`; }).join('')}</div>`;
   }
   function capitainesW() { $$('[data-m]').forEach(b => { b.onclick = () => { const L = []; let r; while ((r = K.prendM(e, col, b.dataset.m))) L.push(...r); qui = b.dataset.m; recu(L, b); }; }); }
 
@@ -4372,10 +4401,10 @@ const Plongee = (() => {
   }
   function places() { box('Les lieux du Phare', `<div class="plc">${Dive.PLACES.map(p => { const o = ph.ecl >= p[0]; return `<div class="${o ? 'on' : ''}">${pic(WHO[p[3]][2])}<div><b>${o ? p[1] : 'Encore dans le noir'}</b>${o ? p[2] : `S’éclaire à ${p[0]} éclats.`}</div></div>`; }).join('')}</div>`); }
   function choose() {
-    here = 'choix'; show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Phare</button><h2>Qui descend ?</h2></div>${ph.prs ? `<div class="prs"><b>Pression</b><div class="seg">${Dive.PRESS.slice(0, ph.prs + 1).map((p, i) => `<button data-p="${i}" class="${i === ph.pr ? 'on' : ''}">${i}</button>`).join('')}</div><p><b>${Dive.PRESS[ph.pr][0]}.</b> ${ph.pr > 1 ? Dive.PRESS.slice(1, ph.pr + 1).map(p => p[1]).join(' ') : Dive.PRESS[ph.pr][1]}${ph.pr ? ` +${ph.pr} par boss.`.replace(' par', ph.pr > 1 ? ' éclats par' : ' éclat par') : ''}</p></div>` : ''}${!ph.pr && Dive.help(ph) ? `<p class="aid">Oriane a lesté la combinaison : +${Dive.help(ph)} PV jusqu’à votre prochaine victoire.</p>` : ''}<div class="pick">${Object.keys(HEROES).map(h => `<button class="cap" data-h="${h}" data-f="${h}"><div class="pic">${art('suit_' + h, h)}</div><div class="d"><h3>${HEROES[h].n}</h3><i>${HEROES[h].style}</i>${Dive.SREL[h].map(k => `<b>${RELICS[k][0]}</b> : ${RELICS[k][1]}`).join('<br>')}${mast(h)}</div></button>`).join('')}</div></div>`, 'shade');
+    here = 'choix'; show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Phare</button><h2>Qui descend ?</h2></div>${ph.prs ? `<div class="prs"><b>Pression</b><div class="seg">${Dive.PRESS.slice(0, ph.prs + 1).map((p, i) => `<button data-p="${i}" class="${i === ph.pr ? 'on' : ''}">${i}</button>`).join('')}</div><p><b>${Dive.PRESS[ph.pr][0]}.</b> ${ph.pr > 1 ? Dive.PRESS.slice(1, ph.pr + 1).map(p => p[1]).join(' ') : Dive.PRESS[ph.pr][1]}${ph.pr ? ` +${ph.pr} par boss.`.replace(' par', ph.pr > 1 ? ' éclats par' : ' éclat par') : ''}</p></div>` : ''}${ph.pr ? '' : UI.diff.html('En Normale, la Dame de Varech et le Veilleur gardent chacun une légendaire.')}${!ph.pr && Dive.help(ph) ? `<p class="aid">Oriane a lesté la combinaison : +${Dive.help(ph)} PV jusqu’à votre prochaine victoire.</p>` : ''}<div class="pick">${Object.keys(HEROES).map(h => `<button class="cap" data-h="${h}" data-f="${h}"><div class="pic">${art('suit_' + h, h)}</div><div class="d"><h3>${HEROES[h].n}</h3><i>${HEROES[h].style}</i>${Dive.SREL[h].map(k => `<b>${RELICS[k][0]}</b> : ${RELICS[k][1]}`).join('<br>')}${mast(h)}</div></button>`).join('')}</div></div>`, 'shade');
     on('bk', () => phare()); $$('.prs button').forEach(b => { b.onclick = () => { ph.pr = +b.dataset.p; keep(); sfx.dial(); choose(); }; }); $$('.cap').forEach(b => { b.onclick = () => dive(b.dataset.h); });
   }
-  async function dive(h) { run = Dive.newRun(h, ph); run.deck.forEach(seen); keep(); sfx.dive(); await plunge(0); map(); }
+  async function dive(h) { run = Dive.newRun(h, ph, UI.diff.dou); run.deck.forEach(seen); keep(); sfx.dive(); await plunge(0); map(); }
   const mast = h => { const c = ph.cap[h]; return c ? `<div class="mst">${Array.from({ length: 6 }, (_, i) => `<i class="${i <= (c.p ?? -1) ? 'on' : ''}"></i>`).join('')}<span>${plur(c.n, 'plongée')}${c.b ? `, onde ${c.b}` : ''}</span></div>` : '<div class="mst new"><span>Jamais descendu</span></div>'; };
   async function plunge(z) { // descente : la lumière baisse, le nom de la zone apparaît
     here = 'descente'; water(z, 1); const Z = Dive.ZONES[z]; show(`<div class="plunge"><div><small>${['−20 mètres', '−180 mètres', '−4 000 mètres'][z]}</small><h2>${Z.n}</h2><p>${Z.d}</p></div></div>`, 'ph'); fx.surge(); Scene.shock(UI.W() / 2, UI.H() * .3, 1.2); for (let i = 0; i < 60; i++) fx.bubbles(rn(0, UI.W()), UI.H() + 10, 1, 20, 90); await wait(2300);
@@ -4428,13 +4457,13 @@ const Plongee = (() => {
   }
   function end(w, q, T, o) {
     const x = { w, T, hp: q.hp, hp0: o.hp0, foe: o.h1, boss: !!HEROES[o.h1].boss };
-    Archipel.gain(w ? x.boss ? 60 : 20 : 20); if (sec) return endSec(w, q); const r = run; if (!r) return phare(); if (w) { Son.play('carte' + (r.z + 1), 3); Dive.winFight(r, q); if (o.h1 === 'veilleur') capOf(r.h).w++; r.pend.ex = Dive.feats(ph, r, x); if (o.h1 === 'veilleur') { const c = capOf(r.h); c.w--; } keep(); sfx.win(); if (r.pend.ex.length) setTimeout(() => sfx.relic(), 500); return pending(); }
+    Archipel.gain(w ? x.boss ? 60 : 20 : 20); if (sec) return endSec(w, q); const r = run; if (!r) return phare(); if (w) { if (o.h1 === 'varech' && !r.dou) ph.var = 1; Son.play('carte' + (r.z + 1), 3); Dive.winFight(r, q); if (o.h1 === 'veilleur') capOf(r.h).w++; r.pend.ex = Dive.feats(ph, r, x); if (o.h1 === 'veilleur') { const c = capOf(r.h); c.w--; } keep(); sfx.win(); if (r.pend.ex.length) setTimeout(() => sfx.relic(), 500); return pending(); }
     r.best = Math.max(r.best, q.best); r.ex = Dive.feats(ph, r, x); sfx.lose(); over(0, o.h1, UI.V?.P[1].hp);
   }
   function fin(r, p) { here = 'fin'; Scene.set({ z: 3 }); show(`<div class="plunge won"><div><small>Le Veilleur lâche prise</small><h2>La lumière remonte</h2><p>Elle passe entre vos doigts, traverse le noir, le vert, le bleu. Au-dessus, quelqu’un ouvre une fenêtre.</p><button class="btn pri" id="go">La suivre</button></div></div>`, 'ph'); sfx.open(); fx.rays(UI.W() / 2, UI.H() * .4, '#ffe9a8', 520, 160); on('go', () => over(1)); }
   function over(win, foe, left) {
-    const r = run, dep = win ? 15 : Dive.depth(r), far = !win && dep > ph.far && ph.n > 0, rec = r.best > ph.best && ph.n > 0, k = capOf(r.h), up = win && (r.pr || 0) >= ph.prs && ph.prs < 5; ph.n++; ph.far = Math.max(ph.far, dep); k.n++; k.w += win; k.b = Math.max(k.b, r.best); if (win) { k.p = Math.max(k.p ?? -1, r.pr || 0); ph.aide = 0; if (up) ph.prs++; } else if (!(r.pr > 0)) ph.aide++;
-    ph.win += win; ph.best = Math.max(ph.best, r.best); ph.deep = Math.max(ph.deep, r.z); ph.last = { win, foe, z: r.z, best: r.best, h: r.h, near: left > 0 && left <= 6, up: up ? ph.prs : 0 }; ph.deck = { h: r.h, deck: r.deck, rel: r.rel, max: r.max }; const g = r.ecl; ph.ecl += g; run = null; keep();
+    const r = run, dep = win ? 15 : Dive.depth(r), far = !win && dep > ph.far && ph.n > 0, rec = r.best > ph.best && ph.n > 0, k = capOf(r.h), up = win && !r.dou && (r.pr || 0) >= ph.prs && ph.prs < 5; ph.n++; ph.far = Math.max(ph.far, dep); k.n++; k.w += win; k.b = Math.max(k.b, r.best); if (win) { k.p = Math.max(k.p ?? -1, r.pr || 0); ph.aide = 0; if (up) ph.prs++; } else if (!(r.pr > 0)) ph.aide++;
+    ph.win += win; if (win && r.dou) ph.wd = (ph.wd || 0) + 1; ph.best = Math.max(ph.best, r.best); ph.deep = Math.max(ph.deep, r.z); ph.last = { win, foe, z: r.z, best: r.best, h: r.h, near: left > 0 && left <= 6, up: up ? ph.prs : 0 }; ph.deck = { h: r.h, deck: r.deck, rel: r.rel, max: r.max }; const g = r.ecl; ph.ecl += g; run = null; keep();
     if (win) return phare(g); here = 'fin'; show(`<div class="plunge lost"><div><small>${Dive.ZONES[r.z].n}${foe ? `, ${HEROES[foe].n}` : ''}</small><h2>On vous remonte</h2>${left > 0 && left <= 8 ? `<p class="near">Il ne lui restait que ${left} PV.</p>` : ''}${sonar(dep, ph.far, r)}<div class="bil"><span><b>${r.won}</b>${r.won > 1 ? 'combats gagnés' : 'combat gagné'}</span><span class="${rec ? 'rec' : ''}"><b>${r.best}</b>${rec ? 'record d’onde' : 'meilleure onde'}</span><span><b>+${g}</b>${g > 1 ? 'éclats' : 'éclat'}</span></div>${exHTML(r.ex)}${Archipel.take()}<p>${far ? 'Personne n’était descendu aussi bas. ' : ''}${soon(g)}</p><div class="btns"><button class="btn pri" id="go">Rentrer au Phare</button><button class="btn" id="re">Replonger avec ${HEROES[r.h].n}</button></div></div></div>`, 'ph'); on('go', () => phare(g)); on('re', () => dive(r.h));
   }
   function endSec(w) { sec = null; ph.last = { sec: 1, win: w, z: 2, best: 0 }; const first = w && !ph.sec; if (w) ph.sec = 1; keep(); if (!w) { sfx.lose(); return phare(); } sfx.win(); here = 'nuit'; Scene.set({ ph: 1, lv: 1 }); Son.play('phare'); show(`<div class="plunge won"><div>${first ? `<div class="trio one">${card('etrangere')}</div>` : ''}<h2>Lumière étrangère</h2><p>${first ? 'Il pose sa dernière carte face visible, et c’est la seule que vous n’aviez pas. Elle rejoint vos decks.' : 'Il s’incline. La prochaine fois, il aura appris.'}</p><button class="btn pri" id="go">Remonter l’escalier</button></div></div>`, 'ph'); on('go', () => phare()); }
@@ -4765,14 +4794,15 @@ void main(){float m=texture2D(N,M.xy+M.zw*t).r,al=smoothstep(.36,.62,m);if(al<.0
 const Archipel = (() => {
   const { $, $$, store, box, show, on, card, art, face, sleep, ctr, calm, sfx, fx, banner, col, keepCol, preload, myDeck, home, plain, filters, pager, filterWire } = UI, rn = fx.rn;
   const wait = ms => new Promise(r => setTimeout(r, ms)), plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`, NAC = '<i class="nac" aria-hidden="true"></i>', pct = (a, b) => Math.min(100, a / b * 100);
-  const SER = ['Récif', 'Braise', 'Abysse', 'Orage', 'Neutre'], FK = ['recif', 'braise', 'abysse', 'orage', ''], got = d => Arch.has(col, d) > 0, quests = () => Arch.QUESTS.map(([id, t, f]) => { const [a, b] = f(col, { veil: store.get('phare')?.win }); return { id, t, a: Math.min(a, b), b, ok: a >= b, pris: got(C[id]) }; });
+  const SER = ['Récif', 'Braise', 'Abysse', 'Orage', 'Neutre'], FK = ['recif', 'braise', 'abysse', 'orage', ''], got = d => Arch.has(col, d) > 0, sait = () => { const p = store.get('phare') || {}, e = CarnetUI.e; return { veil: (p.win || 0) - (p.wd || 0), var: p.var || 0, enig: Object.keys(store.get('defis')?.e || {}).length, trav: e.ct.travn || 0, fort: e.ct.fort || 0, rang: Object.fromEntries(Carnet.HS.map(h => [h, Carnet.rang(e.m[h]?.x || 0)])) }; }, quests = () => Arch.QUESTS.map(([id, t, f]) => { const [a, b] = f(col, sait()); return { id, t, a: Math.min(a, b), b, ok: a >= b, pris: got(C[id]) }; });
 
   /* ---------- points : chaque partie rapproche d'un casier, même perdue ---------- */
   let last = ''; // bilan montré par l'écran suivant
   function gain(n, h) {
     if (h) col.cap[h] = 1; const a = col.pts, p0 = Arch.price(col), k = Arch.gain(col, n); keepCol(); const p = Arch.price(col);
-    return last = `<div class="jauge ${k ? 'plein' : ''}" style="--a:${k ? 0 : pct(a, p0)}%;--b:${pct(col.pts, p)}%"><i></i><span>+${n} points, casier à ${col.pts}/${p}</span></div>${k ? `<p class="gagne">${k > 1 ? `${k} casiers gagnés` : 'Un casier gagné'} ! À ouvrir dans la Collection.</p>` : ''}${CarnetUI.bilan()}`;
+    return last = `<div class="jauge ${k ? 'plein' : ''}" style="--a:${k ? 0 : pct(a, p0)}%;--b:${pct(col.pts, p)}%"><i></i><span>+${n} points, casier à ${col.pts}/${p}</span></div>${k ? `<p class="gagne">${k > 1 ? `${k} casiers gagnés` : 'Un casier gagné'} ! À ouvrir dans la Collection.</p>` : ''}${annonce()}${CarnetUI.bilan()}`;
   }
+  const annonce = () => { const L = quests().filter(q => q.ok && !q.pris); return L.length ? `<p class="gagne">${L.length > 1 ? `${L.length} légendaires vous attendent` : 'Une légendaire vous attend'} ! À prendre dans la Collection, Légendaires à gagner.</p>` : ''; };
   const take = () => { const t = last; last = ''; return t; };
 
   /* ---------- album ---------- */
@@ -4783,10 +4813,10 @@ const Archipel = (() => {
     show(`<div class="wrap album"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Collection</h2><b class="nacre">${NAC}<span>${col.nac}</span></b></div>
       <div class="cof"><button id="cs" class="${col.or ? 'pret dore' : col.cas ? 'pret' : ''}" aria-label="Ouvrir un casier"><span class="pic">${art('k_casier')}</span></button><div><h3>${col.or ? plur(col.or, 'casier') + ` doré${col.or > 1 ? 's' : ''}` + (col.cas ? ` et ${plur(col.cas, 'casier')}` : '') : col.cas ? plur(col.cas, 'casier') + ' à ouvrir' : 'Prochain casier'}</h3><div class="jauge" style="--a:${pct(col.pts, Arch.price(col))}%;--b:${pct(col.pts, Arch.price(col))}%"><i></i><span>${col.pts}/${Arch.price(col)} points</span></div><p class="det">Chaque partie rapporte des points, même perdue. Au moins une rare par casier, une légendaire au plus tard au ${Arch.PITY.max}e.</p>${col.cas || col.or ? `<button class="btn pri" id="op">Ouvrir${col.or ? ' le doré' : ''}</button>` : ''}</div></div>
       <div class="ser" aria-label="Séries">${SER.map((s, i) => { const a = Arch.done(col, i), t = Arch.SERIES[i].length, d = Arch.due(col, i).length; return `<button data-i="${i}" class="f-${FK[i] || 'n'} ${f.s === i ? 'on' : ''} ${d ? 'due' : ''}"><b>${s}</b><span class="pbar" style="--b:${pct(a, t)}%"><i></i>${Arch.TIERS.map((x, j) => `<em class="${col.ser?.[i + '.' + j] ? 'ok' : ''}" style="left:${x[0] * 100}%"></em>`).join('')}</span><small>${d ? 'Récompense à prendre' : `${a}/${t}`}</small></button>`; }).join('')}</div>
-      ${qr || sp.n || Tuto.enVisite ? `<div class="btns">${qr ? '<button class="btn sm pri" id="qu">Cartes d’exploit : à prendre</button>' : ''}${sp.n || Tuto.enVisite ? `<button class="btn sm" id="rd" ${sp.n ? '' : 'disabled'}>${sp.n ? `Recycler ${plur(sp.n, 'double')} (+${sp.v})` : 'Aucun double'}</button>` : ''}</div>` : ''}
+      ${`<div class="btns"><button class="btn sm ${qr ? 'pri' : ''}" id="qu">Légendaires à gagner${qr ? ' : à prendre' : ''}</button>${sp.n || Tuto.enVisite ? `<button class="btn sm" id="rd" ${sp.n ? '' : 'disabled'}>${sp.n ? `Recycler ${plur(sp.n, 'double')} (+${sp.v})` : 'Aucun double'}</button>` : ''}</div>`}
       ${filters(f, `<div class="seg" id="ow">${[['', `Toutes ${n}/${Arch.ALL.length}`], ['oui', 'Obtenues'], ['non', 'Manquantes'], ['nac', `Nacrées ${Object.keys(col.ir || {}).length}`], ['neuf', `Nouvelles${col.neuf.length ? ' ' + col.neuf.length : ''}`], ['dbl', 'En double']].map(([k, l]) => `<button data-v="${k}" class="${f.o === k ? 'on' : ''}">${l}</button>`).join('')}</div>`, f.o)}
       <div class="cards">${L.slice(f.p * UI.PAGE, f.p * UI.PAGE + UI.PAGE).map(d => { const h = Arch.has(col, d); return `<div class="slot ${h ? '' : 'lock'} ${!h && Arch.canMake(col, d) ? 'mk' : ''}" role="button" tabindex="0" data-i="${d.id}" aria-label="${d.n}${h ? '' : ', manquante'}">${card(d.id)}${h > 1 ? `<span class="qt">×${h}</span>` : ''}${col.neuf.includes(d.id) ? '<span class="nw">Nouvelle</span>' : ''}</div>`; }).join('') || '<p>Aucune carte ne correspond.</p>'}</div>${pager(f.p, P)}</div>`, 'shade'); if (stay) $('#screen').scrollTop = y;
-    on('bk', () => { f.o === 'neuf' && (f.o = ''); home(); }); $('#cs').onclick = () => col.cas || col.or ? open() : banner('Aucun casier', 0, 500); if (col.cas || col.or) on('op', open); if (qr) on('qu', feats);
+    on('bk', () => { f.o === 'neuf' && (f.o = ''); home(); }); $('#cs').onclick = () => col.cas || col.or ? open() : banner('Aucun casier', 0, 500); if (col.cas || col.or) on('op', open); on('qu', feats);
     if ($('#rd')) $('#rd').onclick = () => { sfx.click(); box('Recycler les doubles', `<p>${plur(sp.n, 'carte')} en trop ${sp.n > 1 ? 'deviennent' : 'devient'} ${sp.v} grains de nacre. Vous gardez tous les exemplaires jouables.</p>`, [['Recycler', () => { Arch.sellSpares(col); keepCol(); sfx.coin(); const t = ctr($('.nacre')), b = ctr($('#rd')); if (!calm) for (let i = 0; i < 22; i++) FX2.coin(b.x + rn(-60, 60), b.y, (t.x - b.x) / 60 + rn(-1, 1), rn(-12, -7), i); collection(); tick(sp.v); }, 'pri'], ['Annuler', null]]); };
     $$('.ser button').forEach(b => { b.onclick = () => { const i = +b.dataset.i; sfx.click(); if (Arch.due(col, i).length) return prize(i, b); f.s = f.s === i ? '' : i; f.p = 0; collection(); }; }); $$('#ow button').forEach(b => { b.onclick = () => { sfx.click(); f.o = b.dataset.v; f.p = 0; collection(); }; }); filterWire(f, collection);
     $$('.slot').forEach(b => { b.onclick = () => detail(b.dataset.i); b.onkeydown = e => { if (e.key === 'Enter') b.click(); }; });
@@ -4794,12 +4824,12 @@ const Archipel = (() => {
   function tick(d) { const e = $('.nacre span'); if (!e || calm) return; const v = col.nac; let i = 0; const t = setInterval(() => { if (++i >= 16 || !e.isConnected) clearInterval(t); e.textContent = i >= 16 ? v : Math.round(v - d + d * i / 16); }, 38); $('.nacre').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 460); }
   function prize(i, b) { const c = ctr(b), o = Arch.claim(col, i); keepCol(); sfx.awake(); if (!calm) { fx.rays(c.x, c.y, '#ffe9a8', 260, 60); fx.burst(c.x, c.y, ['#ffe9a8', '#fff'], 40, 9); } collection(); box(`Série ${SER[i]}`, `<div class="pic big">${art('k_casier')}</div><p>${Arch.done(col, i)} cartes réunies sur ${Arch.SERIES[i].length}. Vous recevez <b>${plur(o.cas, 'casier')}</b>${o.nac ? ` et <b>${o.nac} grains de nacre</b>` : ''}.</p>`, [['Prendre', null, 'pri']]); }
   function feats() {
-    const m = box('Exploits', `<div class="exp">${quests().map(q => `<div class="${q.ok ? 'ok' : ''}"><button data-i="${q.id}" class="mini ${q.pris ? '' : 'lock'}">${card(q.id)}</button><div><b>${C[q.id].n}</b><p>${q.t}</p>${q.pris ? '<small>Obtenue</small>' : q.ok ? `<button class="btn sm pri" data-p="${q.id}">Prendre la carte</button>` : `<div class="jauge" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.a, q.b)}%"><i></i><span>${q.a}/${q.b}</span></div>`}</div></div>`).join('')}</div>`);
+    const m = box('Légendaires à gagner', `<p>Chaque chemin mène à une carte précise, sans hasard. Les maîtres de l’Archipel en gardent douze autres, à gagner en Fureur.</p><div class="exp">${quests().map(q => `<div class="${q.ok ? 'ok' : ''}"><button data-i="${q.id}" class="mini ${q.pris ? '' : 'lock'}">${card(q.id)}</button><div><b>${C[q.id].n}</b><p>${q.t}</p>${q.pris ? '<small>Obtenue</small>' : q.ok ? `<button class="btn sm pri" data-p="${q.id}">Prendre la carte</button>` : `<div class="jauge" style="--a:${pct(q.a, q.b)}%;--b:${pct(q.a, q.b)}%"><i></i><span>${q.a}/${q.b}</span></div>`}</div></div>`).join('')}</div>`);
     m.querySelectorAll('[data-p]').forEach(b => { b.onclick = async () => { const d = C[b.dataset.p]; col.own[d.id] = 1; col.neuf.push(d.id); keepCol(); m.hidden = true; collection(); await trophy(d.id, 'Exploit accompli'); }; });
   }
 
   /* ---------- fiche d'une carte : créer, recycler ---------- */
-  const HOW = d => d.set === 'b' ? 'Carte de base, toujours à vous.' : d.set === 't' ? `Se gagne en battant ${Object.values(Arch.B).find(b => b.tr === d.id)?.n || 'un maître'}, dans l’Archipel.` : d.set === 'q' ? `Exploit : ${Arch.QUESTS.find(q => q[0] === d.id)?.[1] || ''}.` : 'Se trouve dans les casiers, ou se crée avec de la nacre.';
+  const HOW = d => d.set === 'b' ? 'Carte de base, toujours à vous.' : d.set === 't' ? `Se gagne en battant ${Object.values(Arch.B).find(b => b.tr === d.id)?.n || 'un maître'} en Fureur, dans l’Archipel.` : d.set === 'e' ? `Butin de ${Arch.B[Object.keys(Arch.BUTIN).find(k => Arch.BUTIN[k] === d.id)].n}, dans l’Archipel : deux exemplaires à la première victoire.` : d.set === 'q' ? `Exploit : ${Arch.QUESTS.find(q => q[0] === d.id)?.[1] || ''}.` : 'Se trouve dans les casiers, ou se crée avec de la nacre.';
   const inDecks = id => Object.keys(DECKS).reduce((m, h) => Math.max(m, (store.get('deck.' + h) || []).filter(x => x === id).length), 0);
   function detail(id, sure) {
     const d = C[id], h = Arch.has(col, d), i = col.neuf.indexOf(id); if (i >= 0) { col.neuf.splice(i, 1); keepCol(); $(`.slot[data-i="${id}"] .nw`)?.remove(); } sfx.card(); const li = Arch.L[id], x = d.set === 'x', full = h >= Arch.max(d), used = inDecks(id) >= h && h > 0;
@@ -4837,13 +4867,13 @@ const Archipel = (() => {
   /* ---------- l'Archipel ---------- */
   function map(i = isle) {
     isle = i; const O = Arch.ISLES.map((_, j) => Arch.openIsle(col, j)), [n, t, B] = Arch.ISLES[i]; Scene.set({ isle: i + 1 }); Son.play('carte' + Math.min(3, i + 1)); const w = Arch.ORDER.filter(k => col.boss[k]?.w).length;
-    show(`<div class="wrap arch"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>L’Archipel</h2><b class="trf"><i></i>${w}/12</b></div><div class="seg" id="is">${Arch.ISLES.map((x, j) => j && !O[j] && !O[j - 1] ? '' : `<button data-v="${j}" class="${i === j ? 'on' : ''}" ${O[j] ? '' : 'disabled'}>${O[j] ? x[0] : 'Île suivante'}</button>`).join('')}</div><div class="ile"><h3>${n}</h3><p>${t}</p></div><div class="mtr">${B.map((k, j) => { const b = Arch.B[k], s = col.boss[k] || {}; return `<button data-k="${k}" class="${s.w ? 'won' : ''}" style="--c:${b.col};--d:${j * .09}s"><span class="pic">${art('hero_' + k)}</span><b>${b.n}</b><i>${b.ti}</i><small>${s.f ? 'Vaincu en Fureur' : s.w ? 'Vaincu' : s.n ? plur(s.n, 'tentative') : 'À découvrir'}</small></button>`; }).join('')}</div><p class="aide">${i < 3 && !O[i + 1] ? 'Battez deux maîtres ici pour atteindre l’île suivante.' : 'Chaque maître a sa règle, et une légendaire que lui seul possède.'}</p></div>`, 'ile');
+    show(`<div class="wrap arch"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>L’Archipel</h2><b class="trf"><i></i>${w}/12</b></div><div class="seg" id="is">${Arch.ISLES.map((x, j) => j && !O[j] && !O[j - 1] ? '' : `<button data-v="${j}" class="${i === j ? 'on' : ''}" ${O[j] ? '' : 'disabled'}>${O[j] ? x[0] : 'Île suivante'}</button>`).join('')}</div><div class="ile"><h3>${n}</h3><p>${t}</p></div><div class="mtr">${B.map((k, j) => { const b = Arch.B[k], s = col.boss[k] || {}; return `<button data-k="${k}" class="${s.w ? 'won' : ''}" style="--c:${b.col};--d:${j * .09}s"><span class="pic">${art('hero_' + k)}</span><b>${b.n}</b><i>${b.ti}</i><small>${s.f ? 'Vaincu en Fureur' : s.w ? 'Vaincu' : s.n ? plur(s.n, 'tentative') : 'À découvrir'}</small></button>`; }).join('')}</div><p class="aide">${i < 3 && !O[i + 1] ? 'Battez deux maîtres ici pour atteindre l’île suivante.' : 'Chaque maître a sa règle. Il cède son butin à la première victoire, et sa légendaire en Fureur.'}</p></div>`, 'ile');
     on('bk', UI.modes); $$('#is button').forEach(b => { b.onclick = () => { sfx.wave?.(1); map(+b.dataset.v); }; }); $$('.mtr button').forEach(b => { b.onclick = () => { sfx.page(); sheet(b.dataset.k); }; });
   }
   let h0 = store.get('pick')?.h || 'recif';
   function sheet(k) {
-    const b = Arch.B[k], s = col.boss[k] || {}; show(`<div class="wrap evt mst" style="--c:${b.col}"><div class="pan"><div class="pic">${art('hero_' + k)}</div><div class="txt"><small>${b.ti}</small><h2>${b.n}</h2><p>${b.bio}</p><div class="rg"><p><b>${b.rule[0]}</b> : ${b.rule[1]}</p><p><b>${b.p1[0]}</b> : ${b.p1[1]}</p><p>${b.hp} PV${b.renait ? ', puis ' + b.renait : ''}</p></div><button class="prix ${s.w ? '' : 'lock'}" id="tr">${card(b.tr)}</button><small>${s.w ? 'Sa carte est à vous.' : 'À gagner : ' + C[b.tr].n}</small><div class="seg" id="hs">${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${h === h0 ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div><div class="btns"><button class="btn pri" id="go">Défier</button>${s.w ? '<button class="btn" id="fu">Défier en Fureur</button>' : ''}<button class="btn" id="bk">L’Archipel</button></div>${s.w ? '<p class="aide">Fureur : 8 PV de plus, deux reliques, et il réfléchit mieux.</p>' : ''}</div></div></div>`, 'ile');
-    const go = fury => UI.launch(Arch.setup(k, h0, myDeck(h0), fury)); on('bk', () => map()); on('go', () => go(0)); if (s.w) on('fu', () => go(1)); on('tr', () => detail(b.tr)); $$('#hs button').forEach(e => { e.onclick = () => { h0 = e.dataset.v; sfx.click(); $$('#hs button').forEach(x => x.classList.toggle('on', x === e)); }; });
+    const b = Arch.B[k], s = col.boss[k] || {}; show(`<div class="wrap evt mst" style="--c:${b.col}"><div class="pan"><div class="pic">${art('hero_' + k)}</div><div class="txt"><small>${b.ti}</small><h2>${b.n}</h2><p>${b.bio}</p><div class="rg"><p><b>${b.rule[0]}</b> : ${b.rule[1]}</p><p><b>${b.p1[0]}</b> : ${b.p1[1]}</p><p>${b.hp} PV${b.renait ? ', puis ' + b.renait : ''}</p></div><button class="prix ${got(C[b.tr]) ? '' : 'lock'}" id="tr">${card(b.tr)}</button><small>${got(C[b.tr]) ? 'Sa carte est à vous.' : `${s.w ? '' : `Première victoire : ${Arch.BUTIN[k] ? `${C[Arch.BUTIN[k]].n}, deux exemplaires` : 'un casier doré'}. `}En Fureur : ${C[b.tr].n}.`}</small><div class="seg" id="hs">${Object.keys(HEROES).map(h => `<button data-v="${h}" class="${h === h0 ? 'on' : ''}">${HEROES[h].n}</button>`).join('')}</div>${UI.diff.html('')}<div class="btns"><button class="btn pri" id="go">Défier</button>${s.w ? '<button class="btn" id="fu">Défier en Fureur</button>' : ''}<button class="btn" id="bk">L’Archipel</button></div>${s.w ? '<p class="aide">Fureur : 4 PV et 4 Armure de plus, et il réfléchit mieux.</p>' : ''}</div></div></div>`, 'ile');
+    const go = fury => UI.launch(Arch.setup(k, h0, myDeck(h0), fury, UI.diff.dou)); UI.diff.cable(); on('bk', () => map()); on('go', () => go(0)); if (s.w) on('fu', () => go(1)); on('tr', () => detail(b.tr)); $$('#hs button').forEach(e => { e.onclick = () => { h0 = e.dataset.v; sfx.click(); $$('#hs button').forEach(x => x.classList.toggle('on', x === e)); }; });
   }
 
   /* ---------- entrée en scène, changement de phase, bilan ---------- */
@@ -4855,10 +4885,10 @@ const Archipel = (() => {
   }
   async function phase(p) { const k = UI.V.P[p].hero, b = HEROES[k], c = ctr($('#h' + p)); sfx.boss(); sfx.roar('bernard'); if (!calm) { fx.flash(b.col, 22); fx.shake(16); fx.rays(c.x, c.y, b.col, 420, 70); $('#h' + p).animate([{ transform: 'none' }, { transform: 'scale(1.35)', filter: 'brightness(2)', offset: .3 }, { transform: 'none' }], 900); } UI.say(p, 'ph'); await banner(b.renait ? b.rule[0] : 'Il change de jeu', b.col, 1200); }
   function end(w, o, T, left) {
-    const k = o.h1, b = Arch.B[k], s = col.boss[k] ??= { w: 0, n: 0 }, first = w && !s.w, ff = w && o.fury && !s.f; s.n++; if (w) { s.w++; s.t = Math.min(s.t || 99, Math.ceil(T / 2)); if (o.fury) s.f = 1; } const was = Arch.ISLES.map((_, i) => Arch.openIsle(col, i)); if (first) { col.own[b.tr] = 1; if (!col.neuf.includes(b.tr)) col.neuf.push(b.tr); }
+    const k = o.h1, b = Arch.B[k], s = col.boss[k] ??= { w: 0, n: 0 }, first = w && !s.w, ff = w && o.fury && !s.f; s.n++; if (w) { s.w++; s.t = Math.min(s.t || 99, Math.ceil(T / 2)); if (o.fury) s.f = 1; if (first && o.doux) s.d = 1; if (!o.doux) delete s.d; } const was = Arch.ISLES.map((_, i) => Arch.openIsle(col, i)); const lot = Arch.BUTIN[k], don = ff && !got(C[b.tr]) ? b.tr : first && lot && Arch.has(col, C[lot]) < 2 ? lot : ''; if (don) { col.own[don] = Arch.max(C[don]); if (!col.neuf.includes(don)) col.neuf.push(don); } const dore = first && !lot; if (dore) col.or = (col.or || 0) + 1;
     const i = Arch.ISLES.findIndex(x => x[2].includes(k)), nu = first && i < 3 && Arch.ISLES[i][2].filter(x => col.boss[x]?.w).length === 2 && was[i + 1], g = gain(w ? first || ff ? 200 : 100 : 40); take(); Scene.set({ isle: i + 1 }); w ? sfx.win() : sfx.lose();
-    show(`<div class="plunge ${w ? 'won' : ''}"><div><small>${b.n}${o.fury ? ', en Fureur' : ''}</small><h2>${w ? 'Vaincu' : 'La marée vous rend'}</h2><p class="cit">« ${Arch.V[k][w ? 'lose' : 'win']} »</p>${first ? `<div class="trio one gr">${card(b.tr)}</div><p>${C[b.tr].n} rejoint votre collection.</p>` : ''}<p>${w ? `En ${plur(Math.ceil(T / 2), 'manche')}, avec ${left} PV restants.` : b.rule[0] + ' : ' + b.rule[1]}</p>${g}${nu ? `<p class="gagne">${Arch.ISLES[i + 1][0]} est maintenant à portée de voile.</p>` : ''}<div class="btns"><button class="btn pri" id="go">${w ? 'Reprendre la mer' : 'Réessayer'}</button>${w ? '' : '<button class="btn" id="mp">L’Archipel</button>'}</div></div></div>`, 'ile');
-    on('go', () => w ? map(nu ? i + 1 : i) : UI.launch(Arch.setup(k, o.h0, myDeck(o.h0), o.fury))); if (!w) on('mp', () => map(i)); if (first && !calm) setTimeout(() => { const e = $('.trio.one'); if (e) FX2.reveal(ctr(e), 'l'); }, 400);
+    show(`<div class="plunge ${w ? 'won' : ''}"><div><small>${b.n}${o.fury ? ', en Fureur' : ''}</small><h2>${w ? 'Vaincu' : 'La marée vous rend'}</h2><p class="cit">« ${Arch.V[k][w ? don === b.tr || o.fury ? 'lose' : 'low' : 'win']} »</p>${don ? `<div class="trio one gr">${card(don)}</div><p>${C[don].n} rejoint votre collection${C[don].l ? '' : ', en deux exemplaires'}.</p>` : ''}${dore ? '<p class="gagne">Un casier doré gagné ! À ouvrir dans la Collection.</p>' : ''}${first && !got(C[b.tr]) ? `<p>Revenez le défier en Fureur : il garde encore ${C[b.tr].n}.</p>` : ''}<p>${w ? `En ${plur(Math.ceil(T / 2), 'manche')}, avec ${left} PV restants.` : b.rule[0] + ' : ' + b.rule[1]}</p>${g}${nu ? `<p class="gagne">${Arch.ISLES[i + 1][0]} est maintenant à portée de voile.</p>` : ''}<div class="btns"><button class="btn pri" id="go">${w ? 'Reprendre la mer' : 'Réessayer'}</button>${w ? '' : '<button class="btn" id="mp">L’Archipel</button>'}</div></div></div>`, 'ile');
+    on('go', () => w ? map(nu ? i + 1 : i) : UI.launch(Arch.setup(k, o.h0, myDeck(o.h0), o.fury, o.doux))); if (!w) on('mp', () => map(i)); if (don && !calm) setTimeout(() => { const e = $('.trio.one'); if (e) FX2.reveal(ctr(e), C[don].rar); }, 400);
   }
   return { feats, nacrees: () => { f = { r: '', q: '', p: 0, s: '', o: 'nac' }; collection(); }, net: () => { f = { r: '', q: '', p: 0, s: '', o: '' }; }, gain, take, map, sheet, intro, phase, end, collection, open };
 })();
@@ -4964,7 +4994,7 @@ void main(){
 ;
 // ESTRAN, écrans de la Traversée : carte marine, navire, escales, rencontres et butin. Les règles sont dans carte.js, la mer dans carte-mer.js.
 const Traversee = (() => {
-  const { $, $$, store, box, show, on, card, cap, art, relHTML, calm, sfx, known, home, launch } = UI, bon = d => known(d) && (d.got || d.sec);
+  const { $, $$, store, box, show, on, card, cap, art, relHTML, calm, sfx, known, home, launch } = UI, bon = d => known(d) && (d.got || d.voy || d.sec);
   const plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`, pic = (k, f) => `<div class="pic">${art(k, f)}</div>`, svg = d => `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const v3 = k => `<i class="v3" style="--c:${k % 4};--r:${k >> 2}" aria-hidden="true"></i>`, ICONE = { abri: v3(16), epave: v3(17), rencontre: v3(18) };
   const GENRE = { duel: 'Duel', fort: 'Duel redoutable', epave: 'Épave', abri: 'Abri', rencontre: 'Rencontre', fin: 'Dernière escale' };
@@ -5068,13 +5098,13 @@ const Traversee = (() => {
   /* ---------- entrées depuis le jeu ---------- */
   function accueil() {
     r = store.get('run');
-    if (!r) { Scene.set({ z: 1, f: 'cite' }); show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Traversée</h2></div><p style="margin:0;max-width:44em">Tracez votre route du port à la Grande Marée, avec 26 cartes et droit à une seule défaite. Qui embarque ?</p><div class="pick">${Object.keys(HEROES).filter(h => DECKS[h] && !HEROES[h].foe).map(h => cap(h)).join('')}</div></div>`, 'shade'); on('bk', UI.modes); $$('.cap').forEach(b => { b.onclick = () => { sfx.click(); r = CarteR.neuf(b.dataset.h); garder(r); carte(); }; }); return; }
+    if (!r) { Scene.set({ z: 1, f: 'cite' }); show(`<div class="wrap"><div class="top"><button class="btn sm" id="bk">Retour</button><h2>Traversée</h2></div><p style="margin:0;max-width:44em">Tracez votre route du port à la Grande Marée, avec 26 cartes et droit à une seule défaite, deux en Douce. Les cartes trouvées en route sont prêtées le temps du voyage. Qui embarque ?</p>${UI.diff.html('En Normale, la première arrivée donne une légendaire.')}<div class="pick">${Object.keys(HEROES).filter(h => DECKS[h] && !HEROES[h].foe).map(h => cap(h)).join('')}</div></div>`, 'shade'); on('bk', UI.modes); UI.diff.cable(); $$('.cap').forEach(b => { b.onclick = () => { sfx.click(); r = CarteR.neuf(b.dataset.h, UI.diff.dou); garder(r); carte(); }; }); return; }
     if (!r.map || r.v < 3) { r = CarteR.reprendre(r); garder(r); } if (r.pend && r.pend.t !== 'duel') return escale(); carte();
   }
   function finDuel(w) {
     r = store.get('run'); if (!r) return home(); if (!r.map || r.v < 3) { r = CarteR.reprendre(r); if (!r.pend) CarteR.partir(r, CarteR.ici(r).to[0][0]); }
     if (!w) { const g = Archipel.gain(15); if (--r.life <= 0) { const n = CarteR.nom(CarteR.ici(r)); store.set('run', null); return void box('La mer a gagné', `<p>Le voyage s’arrête ici : ${n}.</p>${g}`, [['Accueil', home, 'pri']]); } r.pend.perdu = 1; garder(r); return carte(); }
-    const fin = CarteR.ici(r).t === 'fin', g = Archipel.gain(fin ? 300 : CarteR.ici(r).t === 'fort' ? 60 : 40); if (CarteR.gagne(r, bon)) { CarnetUI.fait('trav'); store.set('run', null); return void box('Traversée accomplie', `${g}<p>${HEROES[r.h].n} a passé la Grande Marée. L’horizon est dégagé.</p>`, [['Accueil', home, 'pri']]); }
+    const fin = CarteR.ici(r).t === 'fin', g = Archipel.gain(fin ? 300 : CarteR.ici(r).t === 'fort' ? 60 : 40); if (CarteR.gagne(r, bon)) { CarnetUI.fait('trav'); if (!r.dou) CarnetUI.fait('travn'); store.set('run', null); return void box('Traversée accomplie', `${g}<p>${HEROES[r.h].n} a passé la Grande Marée. L’horizon est dégagé.</p>`, [['Accueil', home, 'pri']]); }
     garder(r); carte(); butin();
   }
   let rz; addEventListener('resize', () => { if (!$('.mer') || document.documentElement.clientWidth === pos.W) return; clearTimeout(rz); rz = setTimeout(() => { if ($('.mer') && !$('.mer-b.part') && $('#modal').hidden) { $('.mer').remove(); carte(); } }, 200); });
@@ -5472,6 +5502,16 @@ const Guide = (() => {
 
   /* ---------- ce que vaut chaque carte en face, et comment y répondre : [force, contre] ---------- */
   const F = {
+    nacriere: ['Elle soigne 3 vies en arrivant, et reste solide.', 'Un sort et une attaque ensemble suffisent.'],
+    etrangleur: ['2 dégâts, et la créature visée perd un tour.', 'Ne misez pas tout sur une seule créature.'],
+    epongegeante: ['5 vies, et elle en rend 4 à un allié.', 'Elle n’attaque qu’à 3 : une créature à 5 d’attaque la détruit.'],
+    grenadiere: ['Elle arrive et blesse aussitôt votre plus faible créature.', 'Elle n’a que 2 vies : la moindre attaque la détruit.'],
+    balisteardente: ['6 d’attaque : elle détruit presque tout.', 'Seulement 4 vies : attaquez-la la première.'],
+    verdos: ['Détruite, elle laisse deux petites créatures.', 'Un sort qui touche toutes les créatures, juste après.'],
+    murenedestombes: ['4 d’attaque pour 3 perles, et une carte en disparaissant.', 'Échangez-la contre une petite créature.'],
+    pieuvredesepaves: ['Elle sacrifie une créature pour piocher 2 cartes.', 'Videz sa plage : sans créature à sacrifier, elle est moins utile.'],
+    golem: ['Solide, sans surprise : 4 d’attaque et 5 vies.', 'Attaquez-la à deux, ou gardez un sort fort.'],
+    nuagedegarde: ['6 vies, et 3 d’armure pour le capitaine.', 'Un sort fort, ou une créature venimeuse.'],
     bouture: ['Elle coûte peu et grandit à chaque tour.', 'Détruisez-la vite, avant qu’elle ne pousse.'],
     seve: ['Elle soigne 4 vies, au moment où vous pensiez gagner.', 'Détruisez une créature d’un seul coup : blessée, elle peut être soignée.'],
     etoile: ['Chaque soin la renforce.', 'Attaquez-la avant les soins : elle n’a que 3 vies au départ.'],
@@ -5692,11 +5732,11 @@ const Guide = (() => {
 ;
 // ESTRAN, écrans des Défis et déroulement d'une énigme. Les règles et les positions sont dans defis.js.
 const DefisUI = (() => {
-  const { $, $$, store, box, show, on, card, cap, art, sfx, fx, banner, col, keepCol, launch, home, myDeck, preload, jeu, FOE_LV } = UI, D = Defis, HS = Object.keys(HEROES);
-  const lu = () => Object.assign({ e: {}, r: {} }, store.get('defis')), garde = d => store.set('defis', d), pick = store.get('pick', { h: 'recif', e: '', l: 1 });
+  const { $, $$, store, box, show, on, card, cap, art, sfx, fx, banner, col, keepCol, launch, home, myDeck, preload, jeu, NIVX, nivHTML } = UI, D = Defis, HS = Object.keys(HEROES);
+  const lu = () => Object.assign({ e: {}, r: {} }, store.get('defis')), garde = d => store.set('defis', d), pick = store.get('pick', { h: 'recif', e: '', l: -1 });
   const img = id => art(C[id].art, C[id].f), attend = ms => new Promise(r => setTimeout(r, ms)), haut = t => `<div class="top"><button class="btn sm" id="bk">Retour</button><h2>${t}</h2></div>`;
-  const niveau = () => `<h3>Niveau de l’adversaire</h3><div class="seg" id="lv">${FOE_LV.map((l, i) => `<button data-v="${i}" class="${pick.l === i ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  const cableNiveau = () => $$('#lv button').forEach(b => { b.onclick = () => { sfx.click(); pick.l = +b.dataset.v; store.set('pick', pick); $$('#lv button').forEach(x => x.classList.toggle('on', x === b)); }; });
+  const niveau = () => `<h3>Niveau de l’adversaire</h3>${nivHTML(pick.l)}`;
+  const cableNiveau = () => $$('#lv button').forEach(b => { b.onclick = () => { sfx.click(); pick.l = +b.dataset.v; $('#lvx').textContent = NIVX[pick.l]; store.set('pick', pick); $$('#lv button').forEach(x => x.classList.toggle('on', x === b)); }; });
   const carte = (id, pic, c, t, x, s, won) => `<button id="${id}" class="${won ? 'won' : ''}" style="--c:${c};--d:0s"><span class="pic">${pic}</span><b>${t}</b><i>${x}</i><small>${s}</small></button>`;
 
   /* ---------- entrée ---------- */
@@ -5799,13 +5839,13 @@ const Quete = (() => {
   // [clé, chapitre, consigne, pourquoi, icône, mesure(x) rend [fait, à faire], où aller, récompense en plus]
   const E = [
     ['pas', 0, 'Apprendre à jouer', 'Wynne vous montre les premiers gestes, un par un.', 7, x => [leçons().includes('pas') || x.st.n ? 1 : 0, 1], () => Tuto.lance('pas')],
-    ['duel', 0, 'Gagner une partie', 'N’importe quel duel compte. « Flâneur » est le niveau le plus doux.', 19, x => [gagne(x), 1], () => UI.choisir()],
+    ['duel', 0, 'Gagner une partie', 'N’importe quel duel compte. « Moussaillon » est le niveau le plus doux.', 19, x => [gagne(x), 1], () => UI.choisir()],
     ['casier', 0, 'Ouvrir un casier', 'Chaque casier contient des cartes pour votre collection.', 24, x => [x.col.open || 0, 1], va('collection', () => Archipel.collection())],
     ['bases', 0, 'Finir les leçons de base', 'La marée, votre capitaine, l’onde : une ou deux minutes chacune.', 18, x => [gagne(x) >= 10 ? BASES.length : BASES.filter(k => leçons().includes(k)).length, BASES.length], () => Tuto.ecran()],
     ['guide', 0, 'Gagner une partie guidée', 'Le deck adverse est visible, et l’on vous conseille à chaque tour.', 14, x => [gagne(x) >= 10 ? 1 : store.get('opt')?.tuto?.g?.length || 0, 1], () => Guide.ecran(), { c: 1 }, aGuide],
     ['deck', 1, 'Composer un deck', 'Changez au moins une carte, et gardez-en 30.', 13, () => [deck() ? 1 : 0, 1], va('decks', () => decks())],
     ['escale', 1, 'Gagner un duel de la Traversée', 'Choisissez votre route sur la carte marine.', 12, x => [Math.max(x.ct.runw || 0, x.ct.trav || 0), 1], va('traversee', () => Traversee.accueil())],
-    ['maitre', 1, 'Vaincre un maître de l’Archipel', 'Chacun a sa règle, et une légendaire à lui prendre.', 20, x => [maitres(x), 1], ile],
+    ['maitre', 1, 'Vaincre un maître de l’Archipel', 'Chacun a sa règle, et un butin à lui prendre.', 20, x => [maitres(x), 1], ile],
     ['ile2', 1, 'Atteindre la deuxième île', 'Deux maîtres vaincus ouvrent le passage.', 16, x => [maitres(x), 2], ile, { c: 1 }],
     ['plonge', 2, 'Gagner un combat en plongée', 'Au Phare, Oriane vous prête un scaphandre.', 23, x => [Math.max(x.ct.divew || 0, x.ph.deep || 0, x.ph.win || 0), 1], phare],
     ['enigme', 2, 'Résoudre une énigme', 'Un seul tour pour gagner. Prenez votre temps.', 5, x => [Object.keys(x.df.e || {}).length, 1], va('defis', () => DefisUI.ecran())],
