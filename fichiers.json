@@ -1,5 +1,5 @@
 {
-"./": "8ef714fd2f9d8190",
+"./": "7390f810edc0a1c1",
 "art/anemone.jpg": "86d341014c2cb3f0",
 "art/angler.jpg": "1da418fec2f2f391",
 "art/antenna.jpg": "894cec51c9a8501a",
@@ -514,9 +514,10 @@
 "charge/verre.webp": "c3a31bd093822e95",
 "compteur.js": "87e7f6984ad97a13",
 "fin3.js": "e3845b04688e3c9b",
+"fleches3d-img.js": "520571a14fa984e1",
 "icone-180.png": "2500d9d98a89a3b4",
 "icone-512.png": "a9937eb36c9910c7",
-"jeu.js": "1f855f0f8c90ddf6",
+"jeu.js": "3edba526964f1f5c",
 "langues/de.js": "a23cd5bd43d5eb88",
 "langues/en.js": "5f5e680310d8bd1e",
 "langues/es.js": "cdc2e8bbc4f9ee12",
