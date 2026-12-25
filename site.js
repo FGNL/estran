@@ -2,7 +2,7 @@
 // Rien n'est mélangé : une nouvelle version est reçue à part (cache « estran-neuf »), chaque fichier vérifié, puis elle remplace l'ancienne d'un coup.
 (() => {
   const ICI = document.querySelector('meta[name=estran-version]')?.content || '', $ = s => document.querySelector(s), W = ms => new Promise(r => setTimeout(r, ms)), NEUF = { cache: 'no-store', headers: { 'X-Neuf': '1' } };
-  const E = $('#charge'), q = s => E.querySelector(s), calme = matchMedia('(prefers-reduced-motion:reduce)').matches, POSSIBLE = 'serviceWorker' in navigator && 'caches' in window, ICONE = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
+  const E = $('#charge'), q = s => E.querySelector(s), calme = matchMedia('(prefers-reduced-motion:reduce)').matches, POSSIBLE = 'serviceWorker' in navigator && 'caches' in window, ANDROID = /Android/.test(navigator.userAgent), ICONE = navigator.standalone || matchMedia('(display-mode:standalone)').matches || ANDROID && matchMedia('(display-mode:fullscreen)').matches;
   const TH = window.Themes?.id || ''; // thème du moment (calendrier dans index.html), '' = jeu d'origine
 
   // ---------- langue : le dictionnaire (langues/<code>.js) est chargé juste avant ce fichier ----------
@@ -127,6 +127,16 @@
       catch { if (lance) return; if (complet && !navigator.onLine) { fin(); return jeu(but); } coupe = true; dis(T('Le vent est tombé. On attend que le réseau revienne…'), T('Rien n’est perdu, ça reprend tout seul')); if (assez) lien(T('Jouer quand même'), () => jeu(but)); await Promise.race([W(Math.min(30000, 3000 * 2 ** essai)), new Promise(r => addEventListener('online', r, { once: true }))]); if (lance) return; coupe = false; dis(''); try { P = await prendre('paquet.json', 15000); } catch {} }
     }
     lien(); petit = ''; m['*'] = 1; if (complet) try { sessionStorage.setItem('maj', P.v); } catch {} await pose(); if (recharge(P.v)) return; fin(); return jeu(88);
+  }
+
+  // ---------- plein écran sur Android : ni barre d'état, ni barre de navigation, ni barre d'adresse ----------
+  // Un navigateur ne l'accorde qu'après un toucher : « Jouer », ou le premier toucher où que ce soit. S'il est perdu (retour, autre application, clavier), le toucher suivant le remet.
+  // Le jeu installé démarre déjà ainsi quand son manifeste est à jour (display_override). L'iPhone n'est pas concerné.
+  if (ANDROID && document.fullscreenEnabled) {
+    let refus = 0; const champ = e => !!e?.matches?.('input:not([type=range]):not([type=checkbox]),textarea,select,[contenteditable]'), deja = () => document.fullscreenElement || matchMedia('(display-mode:fullscreen)').matches;
+    addEventListener('pointerup', e => { if (refus < 3 && !champ(e.target) && !deja()) setTimeout(() => { // après le clic : le jeu a fini de traiter le toucher
+      if (!deja() && !champ(document.activeElement)) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { refus = 0; }, () => { refus++; });
+    }, 80); }, true);
   }
 
   // ---------- à l'écran dès que le panneau est là ----------
