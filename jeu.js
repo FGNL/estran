@@ -2629,6 +2629,75 @@ const FX3 = (() => {
 })();
 
 ;
+// MOONSTRAND, effets du duel en images simulées et calculées dans Blender : une planche par effet, avec les flèches dans fleches3d-img.js, chargée pendant le duel.
+// Tant que la planche n'est pas prête, FX3 garde l'image d'avant.
+const FX4 = (() => {
+  // appareil modeste (Allure 2 et plus) : les anciens effets, plus légers, restent
+  const leger = () => typeof Allure !== 'undefined' && Allure.n > 1;
+  const P = {}, S = Math.sin, NUIT = '#04141a', lim = v => Math.max(0, Math.min(1, v)), ease = k => 1 - (1 - k) ** 3, fiche = n => window.FL3_IMG?.['fx_' + n];
+  // décode la planche en avance ; vrai quand elle est prête
+  function pret(n) { const m = fiche(n); if (!m) return false; let e = P[n]; if (!e) { e = P[n] = { im: new Image(), ok: false }; e.im.src = m.src; e.im.decode().then(() => { e.ok = true; }, () => {}); } return e.ok; }
+  const toile = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const AA = {}, OO = {}; // image du moment et son ombre, une toile par effet
+  // mélange exact de deux images voisines : l'effet coule au lieu de sauter d'une image à l'autre
+  function image(n, k, boucle = false) {
+    const m = fiche(n), q = boucle ? (k % 1 + 1) % 1 * m.n : lim(k) * (m.n - 1) + 1e-6, i = Math.min(m.n - 1, q | 0), f = Math.min(1, q - i), j = boucle ? (i + 1) % m.n : Math.min(m.n - 1, i + 1); A = AA[n] ||= toile(m.w, m.h);
+    const x = A.getContext('2d'), d = (i, al) => { if (al > .004) { x.globalAlpha = al; x.drawImage(P[n].im, i % m.cols * m.w, (i / m.cols | 0) * m.h, m.w, m.h, 0, 0, m.w, m.h); } }; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, m.w, m.h); d(i, 1 - f); x.globalCompositeOperation = 'lighter'; d(j, f); return A;
+  }
+  // silhouette floue, au huitième de la taille
+  function ombre(a) { const w = Math.ceil(a.width / 8), h = Math.ceil(a.height / 8), O = OO[w + 'x' + h] ||= toile(w, h); const x = O.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); x.globalAlpha = .2; for (const [u, v] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5], [1, 1], [-1, -1]]) x.drawImage(a, u, v, w, h); x.globalAlpha = 1; x.globalCompositeOperation = 'source-in'; x.fillStyle = NUIT; x.fillRect(0, 0, w, h); return O; }
+  // deux gerbes d'encre l'une sur l'autre, la seconde plus petite, retournée et en retard : le nuage paraît plus profond et ne se répète jamais
+  function encre(x, y, F) {
+    const fc = F.fc, r = Math.random() * 6.28, z = Math.min(400, innerWidth), L = [['encre2', r, 1, 1, 0], ['encre', r + 1 + Math.random() * 2, -1, .86, .05]];
+    F.paint(k => { for (const [n, t, g, q, tard] of L) { const h = lim((k - tard) / (1 - tard)); if (!h) continue; const a = image(n, h ** .8), al = Math.min(1, (1 - h) * 3.2), d = z * q * (1 + .06 * h), p = 10 + 16 * h; for (const o of [1, 0]) { fc.save(); fc.translate(x + o * p * .3, y + o * p * .85); fc.rotate(t + h * .16 * g); fc.scale(g, 1); fc.globalCompositeOperation = 'source-over'; fc.globalAlpha = al * (o ? .4 : 1); fc.drawImage(o ? ombre(a) : a, -d / 2, -d / 2, d, d); fc.restore(); } } }, 100);
+  }
+  // la vague traverse l'écran : elle se dresse, déferle puis s'étale ; une seconde, retournée et en retard, suit derrière
+  function vague(haut, F) {
+    const w = innerWidth, h = innerHeight, fc = F.fc, m = fiche('vague'), z = Math.max(w * 1.3, h * .5 * m.w / m.h), hh = z * m.h / m.w, s = haut ? 1 : -1, sens = Math.random() < .5 ? 1 : -1;
+    F.paint(k => { for (const [dx, tard, g, al] of [[-.05, .10, -1, .8], [.04, 0, 1, 1]]) { const u = lim((k - tard) / (1 - tard)); if (!u || u >= 1) continue; const y = haut ? h * 1.1 - (h * 1.35 + hh) * u + hh * .5 : -hh * .6 + (h * 1.3 + hh) * u, a = image('vague', u); { fc.save(); fc.translate(w * (.5 + dx * S(u * 4)), y); fc.scale(g * sens, s); fc.globalCompositeOperation = 'source-over'; fc.globalAlpha = al * Math.min(1, u * 9, (1 - u) * 5); fc.drawImage(a, -z / 2, -hh / 2, z, hh); fc.restore(); } } }, 74); return true;
+  }
+  // ombre au sol puis image, centrées en (x, y) ; p = hauteur au-dessus du plateau
+  function couche(fc, a, x, y, w, h, { r = 0, ax = .5, ay = .5, al = 1, p = 0, sx = 1, add = 0 } = {}) { for (const o of p ? [1, 0] : [0]) { fc.save(); fc.translate(x + o * p * .3, y + o * p * .85); if (r) fc.rotate(r); if (sx !== 1) fc.scale(sx, 1); fc.globalCompositeOperation = add ? 'lighter' : 'source-over'; fc.globalAlpha = al * (o ? .45 : 1); fc.drawImage(o ? ombre(a) : a, -w * ax, -h * ay, w, h); fc.restore(); } }
+  // boule de feu qui gonfle, noircit et se défait
+  function boom(x, y, s = 1, F) {
+    const z = Math.min(280, innerWidth * .62) * s, r = Math.random() * 6.28, g = Math.random() < .5 ? 1 : -1; F.light(x, y, '#ffb45a', 150 * s, 20);
+    F.paint(k => couche(F.fc, image('explosion', k ** .86), x, y - 26 * s * k * k, z * (1 + .12 * k), z * (1 + .12 * k), { r: r + g * k * .22, sx: g, p: 14 + 26 * k, al: Math.min(1, (1 - k) * 5) }), 54); F.burst(x, y, ['#ffd98a', '#ff8a34', '#ffc060'], 16 * s | 0, 9 * s, .2);
+  }
+  // gerbe d'eau : couronne, colonne, retombée
+  function splash(x, y, s = 1, F) {
+    const g = Math.random() < .5 ? 1 : -1, z = 232 * s; F.paint(k => { const a = image('gerbe', k ** .9), al = Math.min(1, k * 12, (1 - k) * 4); couche(F.fc, a, x, y + 30 * s, z, z, { ay: .92, sx: g, al, p: 7 }); }, 44);
+    for (let i = 0; i < 7 * s; i++) { const t = -2.8 + Math.random() * 2.46, v = 2.5 + Math.random() * 5.5 * s; F.add({ k: 'bub', x: x + Math.cos(t) * 20, y, vx: Math.cos(t) * v * .75, vy: S(t) * v, g: .34, r: 1.2 + Math.random() * 1.8, c: '#e9fbf4', d: 26 + Math.random() * 18, al: .9 }); }
+  }
+  // éclair : le trait descend, frappe, un second arc repasse, puis il ne reste que ses filaments
+  function zap(p, b, c, w = 0, F) {
+    const D = Math.hypot(b.x - p.x, b.y - p.y), r = Math.atan2(b.x - p.x, p.y - b.y) + Math.PI, t = Math.random() < .5 ? 0 : 8, g = Math.random() < .5 ? 1 : -1, l = D * .5; if (D < 4) return 0;
+    const trait = (o, j, sx, al) => { const a = image('eclair', (o + lim(j / 7) * 7) / 15), e = { r, ay: 0, sx, al }; couche(F.fc, a, p.x, p.y, l, D * 1.02, { ...e, p: 16 }); couche(F.fc, a, p.x, p.y, l, D * 1.02, { ...e, al: al * .8, add: 1 }); };
+    F.paint(k => { trait(t, k < .16 ? k / .16 * 2 : 2 + (k - .16) / .84 * 5, g, (k > .3 && k < .38 ? .45 : 1) * Math.min(1, (1 - k) * 5)); if (k > .36 && k < .72) trait(8 - t, 2 + (k - .36) / .36 * 5, -g, .7); }, 30, w); F.light(b.x, b.y, c || '#8fd0ff', 100, 18);
+  }
+  // tentacule : il sort de son trou la pointe enroulée, se déroule jusqu'à la cible, puis se retire. L'image est tendue sur 72 tranches, sans jointure visible
+  function arm(x0, y0, x1, y1, c, w = 16, d = 44, late = 0, F) {
+    const m = fiche('tentacule'), im = P.tentacule.im, q0 = Math.random() * m.n | 0, s = Math.random() < .5 ? 1 : -1, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, N = 72, a0 = Math.atan2(dy, dx), l = Math.min(w * 3.1, L * .3);
+    F.paint(k => {
+      const q = k < .42 ? ease(k / .42) : k < .6 ? 1 : 1 - ease((k - .6) / .4) ** 1.2; if (q < .03) return; const roule = (1 - q) * 5.2 + .35 * S(k * 16) * q, X = [[0, 0]], u0 = 1 - q; let x = 0, y = 0;
+      for (let i = 1; i <= N; i++) { const u = u0 + i / N * q, t = S(u * 5.5 - k * 7) * .34 * u + roule * Math.max(0, u - .5) ** 1.6 * 2.4; x += Math.cos(t) * q / N; y += S(t) * q / N; X.push([x, y]); }
+      const redresse = q > .9 ? Math.atan2(y, x) * (q - .9) * 10 : 0, C = Math.cos(a0 - redresse * s), Z = S(a0 - redresse * s), T = X.map(([x, y]) => [x0 + (x * C - y * s * Z) * L * 1.06, y0 + (x * Z + y * s * C) * L * 1.06]), fc = F.fc, h = m.h / N * q;
+      fc.save(); fc.globalCompositeOperation = 'source-over'; const al = Math.min(1, q * 6);
+      const V = innerWidth / 5 | 0, G = innerHeight / 5 | 0, c = OT.c ||= toile(V, G); if (c.width !== V || c.height !== G) { c.width = V; c.height = G; } const g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, V, G); tend(g, im, q0 * m.w, 0, m.w, m.h, T.map(([x, y]) => [x / 5, y / 5]), l / 5, u0, s); g.globalCompositeOperation = 'source-in'; g.fillStyle = NUIT; g.fillRect(0, 0, V, G);
+      fc.globalAlpha = al * .4; fc.drawImage(c, 6, 17, V * 5, G * 5); fc.globalAlpha = al; tend(fc, im, q0 * m.w, 0, m.w, m.h, T, l, u0, s); fc.restore();
+    }, d * 1.25, late);
+  }
+  const OT = {}; // toile de l'ombre, au cinquième de l'écran : rendue d'un seul tenant, elle est douce et sans rayure
+  // pose l'image debout, pied en bas, le long des points T ; u0 = part du pied encore cachée
+  function tend(fc, im, X, Y, W, H, T, l, u0, s) { const n = T.length - 1; for (let i = 0; i < n; i++) { const [x, y] = T[i], [a, b] = T[i + 1], d = Math.hypot(a - x, b - y), sh = H * (1 - u0) / n, sy = Y + H * (1 - u0) * (1 - (i + 1) / n), f = Math.min(sh + 2, Y + H - sy); fc.save(); fc.translate(x, y); fc.rotate(Math.atan2(a - x, y - b)); fc.scale(s, 1); fc.drawImage(im, X, sy, W, f, -l / 2, -d, l, d * f / sh); fc.restore(); } }
+  const E = { encre, vague, boom, splash, zap, arm }, B = { encre: ['encre', 'encre2'], vague: ['vague'], boom: ['explosion'], splash: ['gerbe'], zap: ['eclair'], arm: ['tentacule'] }, NB = { encre: 2, vague: 1, boom: 3, splash: 3, zap: 4, arm: 8 }, tout = n => B[n].every(pret); let deja = 0;
+  // les planches se décodent dès que le fichier est là, une à la fois
+  const guette = setInterval(() => { if (window.FL3_IMG && !leger()) { const L = Object.keys(E), n = L.find(n => !tout(n)); if (!n || ++deja > 40) clearInterval(guette); } }, 700);
+  // remplace l'image d'avant dans FX3
+  for (const n in E) { const avant = FX3.E[n]; FX3.E[n] = (...A) => { if (!FX4.a || leger() || !tout(n)) return avant(...A); while (A.length < NB[n]) A.push(undefined); A.length = NB[n]; return E[n](...A, UI.fx); }; }
+  return { pret, a: true, fin: n => FX4.a && !leger() && tout(n) };
+})();
+
+;
 // MOONSTRAND, flèches de ciblage en vraie 3D (Blender) : une planche d'images par flèche, couchée d'un seul tenant le long de l'arc par une petite toile WebGL.
 // La hampe est une tuile qui se répète : la flèche s'étire autant qu'il faut, le dessin garde toujours sa finesse et ses proportions.
 // Sans WebGL 2 ou tant que la planche n'est pas prête, fleches.js garde l'ancien dessin.
@@ -5392,7 +5461,7 @@ const FX2 = (() => {
     async fantomes(a, b, p) { sfx.spell('abysse'); const c = p ? H() * .3 : H() * .56; for (let i = 0; i < 14; i++) ghost(p ? W() + 40 : -40, c + rn(-70, 70), (p ? -1 : 1) * (W() + 120), i * 3.4, rn(22, 40)); smoke(W() / 2, c + 50, '#23353c', 16, 160, .1, .5); await sleep(760); },
     async gueule(a, b, p) { const t = b || or(T(1 - p))[0], R = Math.min(W() * .34, 160); smoke(t.x, t.y, '#0a0714', 14, 90, .1, .85); await sleep(160); jaws(t.x, t.y, R, '#8a94b0', 38); await sleep(230); sfx.crack(); shake(13); burst(t.x, t.y, ['#c8b8ff', '#fff'], 26, 9); await sleep(200); },
     async vortex(a, b, p) { const c = b || mid(), R = b ? 120 : Math.min(W(), H()) * .44; sfx.wave(3); swirl(c.x, c.y, ['#eafaf2', '#8fcfc4', '#2d7f92'], R, 70); if (!FX3.tente('tourbillon', [c.x, c.y, R])) for (let n = 0; n < 5; n++) paint(k => { fc.translate(c.x, c.y); fc.scale(1, .55); fc.rotate(k * 9 + n * 1.25); fc.globalAlpha = Math.sin(k * 3.14) * .8; fc.lineCap = 'round'; fc.strokeStyle = n % 2 ? '#dff6ef' : '#5fb8b4'; fc.beginPath(); for (let i = 0; i < 40; i++) { const u = i / 40, r = R * (1 - u) * (1 - k * .5), q = u * 5; fc.lineWidth = 9 * (1 - u) + 1; fc[i ? 'lineTo' : 'moveTo'](Math.cos(q) * r, Math.sin(q) * r); } fc.stroke(); }, 60); await sleep(620); splash(c.x, c.y, b ? 1.2 : 2.2); shake(11); },
-    async encre(a, b, p) { const t = b || mid(); paint(k => { fc.globalAlpha = 1 - k; fc.save(); fc.translate(t.x, t.y - 150 * (1 - k * k)); const la = piece(13, 44); fc.restore(); if (la) return; fc.fillStyle = '#0a0612'; fc.beginPath(); fc.ellipse(t.x, t.y - 150 * (1 - k * k), 9, 14, 0, 0, PI2); fc.fill(); }, 20); await sleep(300); sfx.bub(); FX3.tente('encre', [t.x, t.y]); for (let i = 0; i < 16; i++) { const g = i / 16 * PI2; add({ k: 'puff', x: t.x, y: t.y, vx: Math.cos(g) * 3.4, vy: Math.sin(g) * 2.4, r: 16, r1: 58, c: i % 3 ? '#0d0818' : '#3a2060', d: 74, al: .85, va: .02 }); } await sleep(300); },
+    async encre(a, b, p) { const t = b || mid(); paint(k => { fc.globalAlpha = 1 - k; fc.save(); fc.translate(t.x, t.y - 150 * (1 - k * k)); const la = piece(13, 44); fc.restore(); if (la) return; fc.fillStyle = '#0a0612'; fc.beginPath(); fc.ellipse(t.x, t.y - 150 * (1 - k * k), 9, 14, 0, 0, PI2); fc.fill(); }, 20); await sleep(300); sfx.bub(); const fin = FX4.fin('encre'); FX3.tente('encre', [t.x, t.y]); for (let i = 0; i < (fin ? 0 : 16); i++) { const g = i / 16 * PI2; add({ k: 'puff', x: t.x, y: t.y, vx: Math.cos(g) * 3.4, vy: Math.sin(g) * 2.4, r: 16, r1: 58, c: i % 3 ? '#0d0818' : '#3a2060', d: 74, al: .85, va: .02 }); } await sleep(300); },
     async grele(a, b, p) { const L = or(T(1 - p), ctr(UI.$('#h' + (1 - p)))); seq(18, 34, i => { const t = L[i % L.length], x = t.x + rn(-44, 44), y = t.y + rn(-34, 34), z = rn(6, 12); FX3.tente('grelon', [x, y]) || paint(k => { fc.globalAlpha = 1; fc.translate(x + 40 * (1 - k), y - 340 * (1 - k)); fc.drawImage(sprite('bub', '#dff4ff'), -z, -z, z * 2, z * 2); }, 11); setTimeout(() => { burst(x, y, ['#fff', '#bfe8ff'], 6, 5); if (i % 3 === 0) sfx.ice(); }, 185); }); await sleep(820); },
     async brume(a, b, p) { sfx.ice(); const y = p ? H() * .6 : H() * .3; for (let i = 0; i < 26; i++) add({ k: 'puff', x: rn(-40, W() + 40), y: y + rn(-70, 70), vx: rn(-1.4, 1.4), r: 60, r1: 150, c: i % 3 ? '#dfeef2' : '#b8d4de', d: rn(70, 120), al: .55, w: rn(0, 12) }); await sleep(520); for (const t of b ? [b] : T(1 - p)) shards(t.x, t.y, ['#dff8ff', '#7fd0ff'], 9); await sleep(200); },
     async tempete(a, b, p) { const L = b ? [b] : or(T(1 - p), ctr(UI.$('#h' + (1 - p)))); for (let i = 0; i < 12; i++) add({ k: 'puff', x: W() * i / 11, y: H() * .12 + rn(-20, 30), vx: rn(-.4, .4), r: 80, r1: 150, c: i % 2 ? '#141d26' : '#2d3b47', d: 110, al: .85 }); for (let i = 0; i < 70; i++) add({ k: 'streak', x: rn(0, W() * 1.2), y: rn(-80, H() * .6), vx: -3, vy: rn(11, 17), r: 2, c: '#a8cfe0', d: rn(16, 34), w: rn(0, 34), al: .6 }); sfx.spell('orage'); await sleep(260); for (let n = 0; n < Math.max(3, L.length); n++) { const t = L[n % L.length]; zap({ x: t.x + rn(-80, 80), y: 0 }, t, n % 2 ? '#c8b8ff' : '#8fd0ff'); light(t.x, t.y, '#bfe4ff', 140, 20); burst(t.x, t.y, ['#fff', '#8fd0ff'], 12, 8); flash('#cfe8ff', 9); shake(8); await sleep(130); } await sleep(120); },
