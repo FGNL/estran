@@ -1356,4 +1356,7 @@ body:has(#zoom:not([hidden]) .per) :is(.say,.tip){opacity:0}
 .cp-x .jauge{max-width:460px}.cp-i>.pic :is(img,canvas){border-radius:50%;clip-path:circle(50%)}.cp .rang{grid-template-columns:repeat(5,minmax(0,1fr))}.cp .esk{min-width:0}
 @media(max-width:599px){.cp .esk span{width:54px;height:54px}.cp .esk.gros span{width:62px;height:62px;margin:-4px 0}.cp .cdg{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 4px}.cp .cdg .hero.ptr{max-width:78px}}
 @media(max-width:350px){.cp .esk span{width:46px;height:46px}.cp .esk.gros span{width:52px;height:52px;margin:-3px 0}}
+/* jauges avec le gouvernail : texte et icône centrés en flex ; Safari sur iPhone posait la ligne trop bas et la coupait */
+.jauge>span:has(.mil){display:flex;align-items:center;justify-content:center;white-space:pre}.cbo .jauge>span>.mln{display:inline-flex;align-items:center;font-size:inherit;line-height:inherit;white-space:pre}.cbo .jauge>span .mil{height:1.4em;margin-block:-3px;flex:none}.cp-x .jauge{overflow:visible}
+@media(max-width:350px){.cp-x .jauge>span:has(.mil){font-size:12px}}
 /*fin carnet clair*/
