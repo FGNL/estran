@@ -3378,7 +3378,7 @@ async function playEv(L) {
       case 'fatigue': sfx.joue('tambour', .6, .6, 0, .3); await banner(Lg("Pioche vide : {0}",e.n), '#5b1a1a', 600); break;
       case 'full': if (e.p === 0) await banner(Lg("Main pleine"), '#48666c', 500); break;
       case 'win': { render(e.v); Son.hush(1); setTimeout(() => Son.hush(0), 2600); const KO = e.w < 2 ? [1 - e.w] : [0, 1], g = G; KO.forEach(p => vie(p, 'perd')); if (e.w < 2) { vie(e.w, 'gagne'); $$('.say').forEach(x => x.remove()); spoke = 0; if (!Fin.chauffe()) { talk(1 - e.w, 'lose'); await sleep(620); } }
-        await Fin.coule(KO, e.w < 2 ? V.P[e.w].hero === 'reflet' ? V.P[1 - e.w].hero : V.P[e.w].hero : '', { vite: opt.fast, mots: e.w < 2 ? Arch.V[V.P[1 - e.w].hero]?.lose || '' : '' }); if (G !== g) return; $$('.say').forEach(x => x.remove()); if (e.w < 2) { spoke = 0; talk(e.w, 'win'); await sleep(900); } break; }
+        await Fin.coule(KO, e.w < 2 ? V.P[e.w].hero === 'reflet' ? V.P[1 - e.w].hero : V.P[e.w].hero : '', { vite: opt.fast, mots: e.w < 2 ? Arch.V[V.P[1 - e.w].hero]?.lose || '' : '' }); if (G !== g) return; $$('.say').forEach(x => x.remove()); if (e.w < 2) { spoke = 0; talk(e.w, 'win'); await sleep(1700); } break; }
       case 'res': render(e.v); if (e.p === 0) sfx.toupie(.26, 1.5); break;
       default: render(e.v);
     }
@@ -4560,16 +4560,33 @@ const Fin = (() => {
     } catch (e) { console.warn('fin', e?.message); } enScene = 0; fini();
   }
 
+  /* ---------- ce qui reste à la place du portrait : le cadre brisé, pris dans l'élément du vainqueur ---------- */
+  // Images 3D calculées d'avance (estran-visuels/fin/epaves/) : l'épave tombe et se pose, puis elle vit en boucle, chaque image fondue dans la suivante.
+  const ARRIVE = 16, PAS = [40, 70], CHOC = [['plouf', .5, 1], ['galets', .5, .9], ['m_gros', .4, 1], ['plouf', .5, .75], ['verre', .4, .9], ['im_glace', .45, 1.1]], reserve = {};
+  const planche = m => reserve[m] ??= (async () => { const E = window.Fin3?.IMAGES?.epaves?.[m], i = E && await image(E.src); if (!i) { delete reserve[m]; return null; } await i.decode?.().catch(() => { }); return { ...E, i }; })();
+  async function epave(h, p, m) {
+    const jeu = UI.$('#game'), E = await planche(m), w = h.offsetWidth; if (!E || !w || !jeu.classList.contains('coule' + p)) return; UI.$$('.trace.t' + p).forEach(e => e.remove());
+    const c = document.createElement('canvas'), x = c.getContext('2d'), k = w * 1.9 / E.cote, [ox, oy, lw, lh] = E.cadre, pere = h.offsetParent || jeu, { left: bord, top: haut } = pere.getBoundingClientRect(); c.className = 'trace t' + p; c.width = lw; c.height = lh;
+    const X = Math.max(3 - bord, h.offsetLeft + w / 2 + (ox - E.cote / 2) * k), Y = Math.max(5 - haut - (E.cote * .1 - oy) * k, h.offsetTop + h.offsetHeight * .52 + (oy - E.cote * .47) * k); c.style.cssText = `left:${X}px;top:${Y}px;width:${lw * k}px;height:${lh * k}px`; pere.append(c);
+    const une = (n, al) => { x.globalAlpha = al; x.drawImage(E.i, n % E.col * lw, (n / E.col | 0) * lh, lw, lh, 0, 0, lw, lh); }, N = E.n - ARRIVE, [son, v, vit] = CHOC[m]; let ms = 0, t0 = 0, posee = 0, der = -99;
+    const image1 = t => {
+      if (!c.isConnected || jeu.hidden || !jeu.classList.contains('coule' + p)) { c.remove(); return; } requestAnimationFrame(image1); const dt = t0 ? Math.min(60, t - t0) : 0; t0 = t; if (document.hidden || posee && !UI.$('#modal').hidden) return; // figée derrière une fenêtre, comme le reste du décor
+      ms += dt; if (t - der < 24) return; der = t; const u = ms / PAS[0], q = (ms - ARRIVE * PAS[0]) / PAS[1], pose = u >= ARRIVE, a = pose ? ARRIVE + (q | 0) % N : u | 0, b = pose ? ARRIVE + ((q | 0) + 1) % N : a + 1, f = (pose ? q : u) % 1;
+      if (!posee && u > ARRIVE * .6) { posee = 1; UI.sfx.joue(son, v, vit, 0, .25); }
+      x.globalCompositeOperation = 'copy'; une(a, 1 - f); x.globalCompositeOperation = 'lighter'; une(b, f);
+    }; requestAnimationFrame(image1);
+  }
+
   /* ---------- la scène ---------- */
   async function coule(KO, qui, { vite = false, mots = '' } = {}) {
     const jeu = UI.$('#game'), fini = () => { for (const p of KO) jeu.classList.add('coule' + p); }, m = KO.length > 1 ? 0 : QUI[qui] || 0;
     if (UI.calm || document.hidden) { fini(); return; }
     if (etat < 2) { chauffe(); await Promise.race([attente, new Promise(r => setTimeout(r, 1200))]); }
     if (etat !== 2 || !FX3.ok) return Promise.all(KO.map(p => Naufrage.coule(p, TON[m].slice().reverse(), vite)));
-    const net = Math.min(2, devicePixelRatio || 1), bas = Allure.v('sceneMin'), W = innerWidth, H = innerHeight, B = Math.min(W * (KO.length > 1 ? .4 : .66), H * .42, 400), X0 = W / 2, Y0 = H * (m === 3 || m === 0 ? .37 : .4), A = FX3.outils(), M = A.M, pl = A.im, L = A.L; let dpr = Math.min(Allure.v('scene'), net);
+    const net = Math.min(2, devicePixelRatio || 1), bas = Allure.v('sceneMin'), W = innerWidth, H = innerHeight, B = Math.min(W * (KO.length > 1 ? .4 : .66), H * .42, 400), X0 = W / 2, Y0 = H * (m === 3 || m === 0 ? .37 : .4); let dpr = Math.min(Allure.v('scene'), net);
     const box = document.createElement('div'); box.id = 'fin'; box.style.setProperty('--v', TON[m][0]); box.innerHTML = '<i></i><p></p><b></b>'; const voile = box.firstChild, dit = box.children[1], flash = box.lastChild;
     const O = KO.map((p, i) => { const e = UI.$('#h' + p), r = e.getBoundingClientRect(), im = e.querySelector('.pic img'); return { p, e, rc: r, img: im, inv: +e.classList.contains('inv'), sx: r.left + r.width / 2, sy: r.top + r.height / 2, bx: X0 + (KO.length > 1 ? (i ? .24 : -.24) * W : 0), by: Y0, x: 0, y: 0, z: 0, r: 0, d: i ? 1 : -1 }; }); if (O.some(o => !o.img || !o.rc.width)) { fini(); return; }
-    voile.style.opacity = 0; document.body.append(box); presse = 1; if (enScene || !faits.has(m)) { requestAnimationFrame(() => requestAnimationFrame(() => { voile.style.opacity = .7; })); await Fin.occupe; if (etat === 2 && !faits.has(m)) { faits.add(m); await essai(m); } } presse = 0; enScene = 1; try { await Promise.all(O.map(o => o.img.decode?.().catch(() => { }))); Fin3.prepare(m, O.map(o => ({ cle: cleDe(o.e, o.img), img: o.img, inv: o.inv }))); Fin3.taille(W, H, dpr, B, Y0); } catch (e) { console.warn('fin', e); enScene = 0; box.remove(); return Promise.all(KO.map(p => Naufrage.coule(p, TON[m].slice().reverse(), vite))); }
+    planche(m); voile.style.opacity = 0; document.body.append(box); presse = 1; if (enScene || !faits.has(m)) { requestAnimationFrame(() => requestAnimationFrame(() => { voile.style.opacity = .7; })); await Fin.occupe; if (etat === 2 && !faits.has(m)) { faits.add(m); await essai(m); } } presse = 0; enScene = 1; try { await Promise.all(O.map(o => o.img.decode?.().catch(() => { }))); Fin3.prepare(m, O.map(o => ({ cle: cleDe(o.e, o.img), img: o.img, inv: o.inv }))); Fin3.taille(W, H, dpr, B, Y0); } catch (e) { console.warn('fin', e); enScene = 0; box.remove(); return Promise.all(KO.map(p => Naufrage.coule(p, TON[m].slice().reverse(), vite))); }
     const toile = cv; box.insertBefore(toile, dit); toile.style.opacity = 1; // gardée à part : cv devient vide si l'appareil reprend la 3D en pleine scène UI.$$('.say,.trace').forEach(e => e.remove());
     const ARRET = 260, LEVE = 1000, MOTS = LEVE + (mots ? Math.min(2100, 900 + mots.length * 20) : 350), EXE = MOTS + DUREE[m], TOMBE = EXE + CHUTE[m], BOUT = TOMBE + 500;
     const J = UI.sfx.joue, secousse = (n, d = 320) => { sec = { n, t: ms, d }; UI.vibre(n > 9 ? 40 : 18); }; let sec = { n: 0, t: 0, d: 1 }, ms = 0, vit = vite ? 1.6 : 1, eclair = 0, coups = 0;
@@ -4595,16 +4612,13 @@ const Fin = (() => {
         sons: [[0, () => { J('vent', .5, .8, 0, .3); J('fl_glace', .7, .9, 0, .3); }], [.25, () => J('glace', .7, .8, 0, .3)], [.5, () => { J('lg_givre', .7, .8, 0, .4); J('glock_108', .2, .8, 0, .7); }], [.84, () => { J('k_fele', 1, 1.3, 0, .1); secousse(5); }]],
         coup() { J('im_glace', 1, .8, 0, .3); J('verre', .7, .8, .04, .4); J('m_gros', .5, .9, .25, .2); } },
     ][m];
-    const fleurs = ['petale4', 'petale1'].map(k => k in M ? k : L('petale')[0]);
 
     /* ---------- déroulé ---------- */
     const eclat = (al, c = '#fff', d = 150) => { flash.style.cssText = `background:${c};opacity:${al};transition:none`; requestAnimationFrame(() => requestAnimationFrame(() => { flash.style.cssText = `background:${c};opacity:0;transition:opacity ${d}ms ease-out`; })); };
     const quand = [[0, () => { J('coupfort', 1, .65, 0, .5); J('m_gros', .7, .7, 0, .5); secousse(9, 260); eclat(.35, '#fff3dc', 220); }], [ARRET, () => J('souffle', .5, .6, 0, .4)], [LEVE - 60, () => { J('coeur', .9, .8); if (mots) { dit.textContent = '« ' + mots.replace(/^«\s*|\s*»$/g, '') + ' »'; dit.style.top = Y0 + B * .7 + 'px'; dit.classList.add('on'); } if (m === 2) J('fl_meche', .7, .9); if (m === 4) J('tonnerre', .3, .7, 0, .6); if (m === 3) J('baleine', .4, .6, 0, .8); }], [mix(LEVE, MOTS, .62), () => J('coeur', .7, .7)], [MOTS - 120, () => dit.classList.remove('on')],
       ...acte.sons.map(([k, f]) => [MOTS + k * DUREE[m], f]), [EXE, () => { acte.coup(); secousse([14, 5, 22, 9, 15, 12][m], 420); const a = [.3, 0, .85, 0, .6, .25][m]; if (a) eclat(a, m === 2 ? '#fff0d0' : '#eefaff', m === 2 ? 260 : 170); }],
       [TOMBE, () => { fini(); trace(); for (const o of O) o.e.style.visibility = ''; voile.style.opacity = toile.style.opacity = 0; }]].sort((a, b) => a[0] - b[0]);
-    const trace = () => { for (const o of O) { const c = document.createElement('canvas'), w = o.e.offsetWidth, q = net, y = c.getContext('2d'); if (!w) continue; c.className = 'trace t' + o.p; c.width = c.height = w * 1.5 * q; c.style.cssText = `left:${o.e.offsetLeft - w * .25}px;top:${o.e.offsetTop - w * .25}px;width:${w * 1.5}px;height:${w * 1.5}px`; y.scale(q, q); y.translate(w * .75, w * .75); y.scale(1.3, 1.3); const T = (k, X, Y, z, r = 0, al = 1, sy = 1) => { const b = M[k]; if (!b) return; const s = z / Math.max(b[2], b[3]); y.save(); y.translate(X, Y); y.rotate(r); y.scale(1, sy); y.globalAlpha = al; y.drawImage(pl, b[0], b[1], b[2], b[3], -b[2] * s / 2, -b[3] * s / 2, b[2] * s, b[3] * s); y.restore(); }, tache = (c1, R, sy = .6) => { y.save(); y.scale(1, sy); const g = y.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, c1); g.addColorStop(.55, c1 + 'b0'); g.addColorStop(1, c1 + '00'); y.fillStyle = g; y.beginPath(); y.arc(0, 0, R, 0, 7); y.fill(); y.restore(); };
-      if (m === 0) { tache('#0b4650', w * .52); T(L('gerbe')[0], 0, w * .02, w * .8, 0, .7); T('bulle', w * .2, -w * .12, w * .2); T('bulle', -w * .16, -w * .04, w * .12); } else if (m === 1) { tache('#e6c39a', w * .5, .5); T(L('racine')[1], -w * .06, -w * .16, w * .62, -.12); T(L('racine')[1], w * .12, -w * .05, w * .42, .3); T(fleurs[0], -w * .02, -w * .34, w * .3); T(fleurs[1], w * .22, w * .12, w * .15, 1); } else if (m === 2) { tache('#120a06', w * .58); tache('#120a06', w * .4); T(L('faille')[0], 0, 0, w * .72, .3); T(L('faille')[0], 0, w * .04, w * .5, 2.2); } else if (m === 3) { tache('#07040f', w * .6); T('tourbillon', 0, 0, w * .95, 0, .85, .62); tache('#07040f', w * .22); } else if (m === 4) { tache('#0c1626', w * .5); for (const a of [.4, 1.7, 2.9, 4, 5.3]) T(L('glacon')[0], C(a) * w * .2, S(a) * w * .12, w * .3, a + 1.57); T(L('glacon')[0], 0, -w * .12, w * .5, .1); } else { tache('#cfeeff', w * .5); T('givre', 0, 0, w * .8, .2, .9, .7); T(L('glacon')[1] || L('glacon')[0], w * .16, w * .06, w * .26, .5); }
-      (o.e.offsetParent || jeu).append(c); } };
+    const trace = () => { for (const o of O) epave(o.e, o.p, m); };
 
     await new Promise(res => {
       let fait = 0; const stop = () => { if (fait) return; fait = 1; document.removeEventListener('visibilitychange', cache); clearTimeout(garde); while (quand.length) { const q = quand.shift(); if (q[0] === TOMBE) q[1](); } for (const o of O) o.e.style.visibility = ''; box.remove(); try { Fin3.libere(); Fin3.taille(8, 8, 1, 8, 4); } catch { } enScene = 0; res(); }, cache = () => document.hidden && stop(), garde = setTimeout(stop, BOUT / vit * 2.5 + 3000);
@@ -4628,7 +4642,7 @@ const Fin = (() => {
   function givre(e) { // sort de glace sur une créature : le même givre que la fin « glace », court, sans casse
     if (UI.calm || !e?.classList?.contains('tok')) return; e.querySelector('.givre')?.remove(); const g = document.createElement('i'); g.className = 'givre'; g.addEventListener('animationend', a => { if (a.target === g && !a.pseudoElement) g.remove(); }); e.append(g); UI.sfx.joue('lg_givre', .45, 1.1, .05, .3);
   }
-  return { coule, chauffe, doux, set presse(v) { presse = v; }, givre, MODES, QUI, occupe: null, get pret() { return etat === 2; }, get attente() { return attente; }, get toile() { return cv; }, get images() { return planches; }, get pris() { return enScene; }, set pris(v) { enScene = v; } }; // les derniers servent à legendes.js
+  return { coule, epave, chauffe, doux, set presse(v) { presse = v; }, givre, MODES, QUI, occupe: null, get pret() { return etat === 2; }, get attente() { return attente; }, get toile() { return cv; }, get images() { return planches; }, get pris() { return enScene; }, set pris(v) { enScene = v; } }; // les derniers servent à legendes.js
 })();
 
 ;

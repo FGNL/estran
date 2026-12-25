@@ -1,5 +1,5 @@
 {
-"./": "9e7a8fd69953d4a9",
+"./": "9d3c08d1002d3585",
 "art/anemone.jpg": "86d341014c2cb3f0",
 "art/angler.jpg": "1da418fec2f2f391",
 "art/antenna.jpg": "894cec51c9a8501a",
@@ -513,10 +513,10 @@
 "charge/reflet.webp": "c1d33874ea41aa92",
 "charge/verre.webp": "c3a31bd093822e95",
 "compteur.js": "87e7f6984ad97a13",
-"fin3.js": "30dc34acd949b96b",
+"fin3.js": "e3845b04688e3c9b",
 "icone-180.png": "2500d9d98a89a3b4",
 "icone-512.png": "a9937eb36c9910c7",
-"jeu.js": "f7e94a734157d1ab",
+"jeu.js": "879789ff179f8fa9",
 "langues/de.js": "d31e4e8b3f31b83e",
 "langues/en.js": "a33f04b89d470aa1",
 "langues/es.js": "e05fa3cc44895ba6",
@@ -561,6 +561,6 @@
 "site.js": "33563f4d5a02525d",
 "sons-credits.json": "b8852c79ba0a1d01",
 "sons.js": "336cb60203372b9c",
-"style.css": "149f991961cde442",
+"style.css": "b4194b9bce39467b",
 "theme-noel.js": "c5ad0d1c9980b028"
 }
