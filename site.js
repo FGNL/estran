@@ -74,12 +74,13 @@
   }
   const recharge = v => { if (!v || v === ICI || sessionStorage.getItem('estran.saut') === v) return false; sessionStorage.setItem('estran.saut', v); location.reload(); return true; };
 
-  // ---------- finesse de l'image : le premier lancement laisse l'accueil tourner derrière le panneau, et le jeu (allure.js) s'allège s'il traîne ----------
-  // Un calcul test de la puce graphique ne suffit pas : au repos, une carte de PC rapide paraît dix fois plus lente (mesuré le 23/12/2026).
+  // ---------- l'appareil : allure.js le reconnaît (type, puce, cœurs, mémoire), puis l'accueil, qui tourne derrière le panneau, donne sa vraie vitesse ----------
+  // Au premier lancement et après chaque mise à jour. Un calcul test de la puce ne suffit pas : au repos, une carte de PC rapide paraît dix fois plus lente (mesuré le 23/12/2026).
   const NOTE = 'estran.mesure', jauger = async () => {
-    try { if (localStorage.getItem(NOTE) === '2' || JSON.parse(localStorage.getItem('estran.opt') || '{}').img || typeof Allure === 'undefined' || document.hidden) return; } catch { return; }
-    for (let tour = 0; tour < 2; tour++) { const m = await new Promise(r => { let n = 0, t0 = 0; const pas = t => { if (t < 4100) return requestAnimationFrame(pas); /* allure.js ne compte pas avant */ t0 ||= t; if (n++ < 100 && t - t0 < 3500) requestAnimationFrame(pas); else r((t - t0) / Math.max(1, n - 1)); }; requestAnimationFrame(pas); setTimeout(() => r(0), 9000); }); if (m < 23 || Allure.n > 1) break; }
-    try { localStorage.setItem(NOTE, '2'); } catch {}
+    if (typeof Allure === 'undefined' || !Allure.dit) return; petit = Allure.dit();
+    let fait = ''; try { fait = localStorage.getItem(NOTE); } catch {} if (fait === ICI + '/3' || !Allure.auto || document.hidden) return;
+    const t0 = performance.now(); dis(T('On prend les mesures de votre appareil…'), Allure.dit()); await W(500); await Allure.epreuve(); if (document.hidden) return; try { localStorage.setItem(NOTE, ICI + '/3'); } catch {}
+    await W(Math.max(0, 1300 - performance.now() + t0)); dis(T('Le jeu est réglé pour votre appareil.'), Allure.resultat()); await W(1100);
   };
   /* L'accueil tourne derrière le panneau : on attend que ses images s'enchaînent bien avant de proposer « Jouer ». */
   const stable = max => new Promise(r => { const t0 = performance.now(); let l = t0, bon = 0; const pas = t => { bon = t - l < 40 ? bon + 1 : 0; l = t; if (bon > 24 || t - t0 > max) r(); else requestAnimationFrame(pas); }; requestAnimationFrame(pas); setTimeout(r, max + 500); });
@@ -87,9 +88,9 @@
   // ---------- lancement ----------
   let lance = null; const ajoute = (t, o) => new Promise((ok, no) => { const e = Object.assign(document.createElement(t), o); e.onload = ok; e.onerror = () => { e.remove(); no(Error(o.src || o.href)); }; (t === 'link' ? document.head : document.body).append(e); });
   const jeu = depart => lance ||= (async () => {
-    lien(); dis('', ''); const p = v => avance(depart + (100 - depart) * v); p(.1); await W(60); try { if (localStorage.getItem(NOTE) !== '2') localStorage.removeItem('estran.allure'); } catch {} p(.25);
+    lien(); dis('', ''); const p = v => avance(depart + (100 - depart) * v); p(.1); await W(60); try { localStorage.removeItem('estran.allure'); } catch {} p(.25);
     try { await ajoute('link', { rel: 'stylesheet', href: 'style.css?' + ICI }); p(.4); if (TH) await ajoute('script', { src: `theme-${TH}.js?` + ICI }).catch(() => {}); p(.55); await ajoute('script', { src: 'jeu.js?' + ICI }); } catch { lance = null; dis(T('La mer est coupée. Le jeu n’a pas pu se charger.'), T('Vérifiez le réseau')); lien(T('Réessayer'), () => { lien(); jeu(depart); }); return; }
-    new MutationObserver(affiche).observe($('#screen'), { childList: true }); affiche(); p(.8); await stable(1800); p(.9); await jauger(); pret = bouton; p(1);
+    new MutationObserver(affiche).observe($('#screen'), { childList: true }); affiche(); if (typeof Allure !== 'undefined' && Allure.dit) petit = Allure.dit(); p(.8); await stable(1800); p(.9); await jauger().catch(() => {}); pret = bouton; p(1);
   })();
   function bouton() {
     const b = q('.cg'), n = q('.cn'); clearInterval(tp); n.style.opacity = 0; b.hidden = false; let maj = ''; try { maj = sessionStorage.getItem('maj'); sessionStorage.removeItem('maj'); sessionStorage.removeItem('estran.saut'); } catch {}
