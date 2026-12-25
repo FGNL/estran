@@ -3617,7 +3617,7 @@ function finish() {
   $('#game').classList.add(...(G.win === 2 ? ['coule0', 'coule1'] : ['coule' + (1 - G.win)])); // le vaincu ne revient pas derrière le résultat, même après un abandon
   if (ctx.mode === 'lecon') { const w = G.win === 0; G = null; busy = false; zoom(); clearAim(); return Tuto.fin(w); }
   if (ctx.mode === 'guide') { const w = G.win === 0, h = G.P[1].hero; G = null; busy = false; zoom(); clearAim(); return Guide.fin(w, h); }
-  store.set('duel', null); zoom(); clearAim(); Dos.prete(null); Decks.partie(G, ctx); CarnetUI.partie(G, ctx); const w = G.win === 0; if (ctx.mode === 'dive') { const q = G.P[0], T = G.T; G = null; busy = false; return Plongee.end(w, q, T, ctx.setup); }
+  store.set('duel', null); zoom(); clearAim(); Dos.prete(null); Decks.partie(G, ctx); CarnetUI.partie(G, ctx); const w = G.win === 0; if (w) Dos.gagne(); if (ctx.mode === 'dive') { const q = G.P[0], T = G.T; G = null; busy = false; return Plongee.end(w, q, T, ctx.setup); }
   if (ctx.mode === 'boss') { const T = G.T, left = G.P[0].hp; G = null; busy = false; return Archipel.end(w, ctx.setup, T, left); }
   const gain = ctx.mode === 'duel' ? Archipel.gain(w ? [40, 100, 150][ctx.lvl] ?? 35 : 30, w && ctx.setup.h0) + (w && ctx.setup.defi ? DefisUI.prime(ctx.setup) : '') : '';
   const st = store.get('stats', { w: 0, n: 0 }); st.n++; if (w) st.w++; st.s = w ? (st.s || 0) + 1 : 0; st.l = w ? 0 : (st.l || 0) + 1; const top = st.s > 1 && st.s > (st.m || 0); st.m = Math.max(st.m || 0, st.s); store.set('stats', st); w ? sfx.win() : sfx.lose(); if (w) for (let i = 0; i < 8; i++) setTimeout(() => burst(Math.random() * W, Math.random() * H * .6, ['#ffcf5a', '#f0573c', '#fff', '#7fe0e0'], 40, 10), i * 150);
@@ -3634,7 +3634,7 @@ function home() {
   if (typeof Quete === 'undefined') return void setTimeout(home, 30); // scripts séparés : la suite n'est pas encore chargée
   setTimeout(() => col.cas && !calm && !Allure.n && $('.home') && Coffre.prepare(), 5000); Scene.set(null); Son.play('accueil'); const st = store.get('stats', { w: 0, n: 0 }), run = store.get('run'), d = store.get('duel'), nw = !st.n && !d && !run && !store.get('phare')?.n;
   show(`<div class="wrap home ${store.get('phare')?.sec ? 'iris ' : ''}${DECOR.has('home_p') ? 'painted' : ''}"><div><h1 aria-label="Moonstrand">${[...'Moonstrand'].map((c, i) => `<span${i === 2 ? ' class="barre"' : ''}></span>`).join('')}</h1><p class="sub ${st.n ? 'vu' : ''}">${Lg("Duel de cartes sur la plage : la marée monte, et les règles changent. Au large, un phare éteint attend qu’on descende.")}</p></div>${CarnetUI.accueil()}${Quete.onglet()}<div class="crew">${Object.keys(HEROES).map(h => `<div class="pic">${art('hero_' + h, h)}</div>`).join('')}</div><div class="cases"><div class="case grand" id="cd"><i class="im" style="--x:0%;--y:0%"></i><span>${d ? `<button class="btn pri" id="re">${Lg("Reprendre la partie")}</button>` : nw ? `<button class="btn pri" id="p1">${!opt.tuto?.f.length ? Lg("Apprendre à jouer") : Lg("Première partie")}</button>` : Lg("<b>Duel</b>")}<button class="btn ${d || nw ? '' : 'pri'}" id="du">${Lg("Nouvelle partie")}</button></span></div><button class="case large" id="mo"><i class="im"></i><i class="cdr"></i><span>${Lg("<b>Cap sur l’aventure</b><small>{0}</small>",run ? Lg("Traversée en cours") : store.get('dive') ? Lg("Plongée en cours") : Lg("Profondeurs, Archipel, Traversée, Défis"))}</span></button><div class="reg"><button class="btn" id="vo"><i class="v3" style="--c:3;--r:1" aria-hidden="true">${Lg("</i>Paramètres")}</button><button class="btn" id="rg"><i class="v3" style="--c:2;--r:4" aria-hidden="true">${Lg("</i>Règles")}</button></div><button class="case" id="co"><i class="im" style="--x:0%;--y:100%"></i><span>${Lg("Collection{0}",col.cas || col.or ? `<em class="pas">${col.cas + (col.or || 0)}</em>` : '')}</span></button><button class="case" id="de"><i class="im" style="--x:100%;--y:100%"></i><span>${Lg("Mes decks")}</span></button></div>${st.n ? `<div class="pied"><p>${Lg("{0}{1} victoire{1:|s} en {2} partie{2:|s}",CarnetUI.titre(),st.w,st.n)}</p></div>` : ''}</div>`);
-  if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('mo', modes); on('vo', params); on('cb', () => Tuto.porte('carnet', () => CarnetUI.ecran())); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules()); Quete.cable();
+  if (d) on('re', resume); if (nw) on('p1', () => !opt.tuto?.f.length ? Tuto.lance('pas') : UI.premiere()); on('mo', modes); on('vo', params); on('cb', () => Tuto.porte('carnet', () => CarnetUI.ecran())); on('du', choose); $('#cd').onclick = e => { if (!e.target.closest('button')) $('#re, #p1, #cd .btn').click(); }; on('co', () => Tuto.porte('collection', () => Archipel.collection())); on('de', () => Tuto.porte('decks', () => decks())); on('rg', () => rules()); Quete.cable(); Dos.accueil();
 }
 /* Les quatre voyages, sous une seule case de l'accueil : chacun dit où vous en êtes. */
 function modes() {
@@ -4154,7 +4154,7 @@ const CarnetUI = (() => {
   const finEssai = () => { if (!reel) return; e = reel; reel = null; ong = 'q'; tais(); pose(); };
   const suitN = () => { e.sel.cad = 'niv'; pose(); garde(); };
   const met = k => { e.sel.cad = k; pose(); garde(); if ($('.cbo')) ecran(); };
-  return { etat: x, MIL, LUX, portrait, pose, suitN, met, recu, puces, essai, finEssai, accueil, partie, bilan, fait, ecran, pastille, titre: () => e.sel.tit ? `<b class="ttr">${Lg(e.sel.tit)}</b>, ` : '', dos: k => e.dos.includes(k), get e() { return e; } };
+  return { etat: x, MIL, LUX, portrait, pose, suitN, met, recu, puces, essai, finEssai, accueil, partie, bilan, fait, ecran, pastille, titre: () => e.sel.tit ? `<b class="ttr">${Lg(e.sel.tit)}</b>, ` : '', dos: k => (reel || e).dos.includes(k), offre: k => { if (reel || e.dos.includes(k)) return; e.dos.push(k); e.nvd = k; garde(); }, recuDos: () => { const k = !reel && e.nvd; if (!k) return false; delete e.nvd; recu([['d', k]], null, () => {}); return true; }, get e() { return e; } };
 })();
 
 ;
@@ -4206,6 +4206,7 @@ const Dos = (() => {
   const { $, $$, store, opt, show, on, sfx, calm } = UI;
   // l'ordre est celui de la planche ; l'identifiant est gardé dans les réglages (opt.dos), donc repris par le transfert de progression
   const CPT = [['vaisseau', Lg("Le Vaisseau fantôme"), Lg("Il rentre au port toutes les nuits, sans équipage.")], ['astrolabe', Lg("L’Astrolabe des marées"), Lg("Il donne l’heure de la mer, à la vague près.")], ['tresor', Lg("Le Trésor englouti"), Lg("Personne n’est venu le réclamer.")], ['dragon', Lg("Le Dragon des mers"), Lg("Il garde sa perle, et maintenant vos cartes.")], ['couronne', Lg("La Couronne de l’océan"), Lg("La mer ne la prête qu’aux plus fidèles.")]]; // gagnés aux niveaux de compte 20, 40, 60, 80 et 100 ; planche à part, art/v_ui_dosc.webp, 5 en ligne
+  const SAISON = { noel: ['noel', Lg("L’Ancre de Noël"), Lg("Gagnée un soir de neige. Elle ne fond pas."), 1] }; // dos gagnés pendant un thème, gardés à vie : <thème> → dos ; image --dos-<id> dans style.css
   const L = [
     ['vague', Lg("La Grande Vague"), Lg("Bois, émail et nacre. Le dos d’origine.")],
     ['phare', Lg("Le Phare"), Lg("Il veille encore, même éteint.")],
@@ -4220,11 +4221,11 @@ const Dos = (() => {
     ['braise', Lg("La Tortue de braise"), Lg("À ne pas poser sur une nappe.")],
     ['orage', Lg("La Raie d’orage"), Lg("Vos cheveux se dressent un peu.")],
     ...(window.DOS_ANCRE ? [['ancre', Lg("L’Ancre rouillée"), Lg("Elle a touché tous les fonds. Vous aussi."), 1]] : []), // image à part, à gagner au bout de la Route du large
-    ...CPT.map(d => [...d, 1]),
+    ...CPT.map(d => [...d, 1]), ...Object.values(SAISON),
   ];
   const rang = id => Math.max(0, L.findIndex(d => d[0] === id)), pos = i => `${(i % 4) * 100 / 3}% ${(i / 4 | 0) * 50}%`;
   const FOE = { recif: 'corail', braise: 'braise', abysse: 'kraken', orage: 'orage', banquise: 'banquise', boreal: 'banquise', divas: 'perle', vulcaine: 'braise', generaloursin: 'corail', cendrelune: 'baleine', minuit: 'meduse', coquillevide: 'perle', leviathan: 'kraken' };
-  let pret = null; const mien = () => L[rang(pret || opt.dos)], seul = k => k === 'ancre' && window.DOS_ANCRE, cpt = k => CPT.findIndex(d => d[0] === k), stl = (k, i) => cpt(k) >= 0 ? `--dos:${cpt(k) * 25}% 0%;--dosi:var(--dosc);--dost:500% 100%` : seul(k) ? `--dos:center;--dosi:url(${DOS_ANCRE});--dost:100% 100%` : `--dos:${pos(i)};--dosi:var(--dosp);--dost:400% 300%`;
+  let pret = null; const mien = () => L[rang(pret || opt.dos)], seul = k => k === 'ancre' && window.DOS_ANCRE, cpt = k => CPT.findIndex(d => d[0] === k), fete = k => Object.values(SAISON).some(d => d[0] === k), stl = (k, i) => fete(k) ? `--dos:center;--dosi:var(--dos-${k});--dost:100% 100%` : cpt(k) >= 0 ? `--dos:${cpt(k) * 25}% 0%;--dosi:var(--dosc);--dost:500% 100%` : seul(k) ? `--dos:center;--dosi:url(${DOS_ANCRE});--dost:100% 100%` : `--dos:${pos(i)};--dosi:var(--dosp);--dost:400% 300%`;
   const pose = () => { const r = document.documentElement.style, k = mien()[0]; for (const p of stl(k, rang(k)).split(';--')) { const i = p.indexOf(':'); r.setProperty('--' + p.slice(0, i).replace(/^--/, ''), p.slice(i + 1)); } };
   // le dos de l'adversaire dépend de lui, toujours le même
   function adverse(h) { let n = 0; for (const c of h) n = n * 31 + c.charCodeAt(0) >>> 0; const p = pos(FOE[h] ? rang(FOE[h]) : 1 + n % 11); for (const e of ['#backs', '#k1']) { const s = $(e).style; s.setProperty('--dos', p); s.setProperty('--dosi', 'var(--dosp)'); s.setProperty('--dost', '400% 300%'); } }
@@ -4239,19 +4240,26 @@ const Dos = (() => {
   function menu(retour, c) { // c : dos d'un seul deck { v, nom, met }
     const avant = pret, retour0 = retour; if (c) { prete(c.v); const r = retour; retour = () => { prete(avant && c.v); r(); }; }
     const [id, n, t] = mien();
-    const LL = L.filter(d => !d[3] || CarnetUI.dos(d[0]));
+    const aSoi = d => !d[3] || CarnetUI.dos(d[0]), LL = L.filter(d => aSoi(d) || d === offre());
     show(`<div class="wrap dosw"><div class="top"><button class="btn sm" id="bk">${Lg("Retour")}</button><h2>${Lg("Dos de cartes")}</h2></div>${c ? `<p class="aide">${Lg("Pour « {0} » seulement.",c.nom)} <button class="lnk" id="dh">${Lg("Reprendre le dos habituel")}</button></p>` : ''}<div class="dosg"><div class="dosp"><div class="dosb" id="dg"><span class="dos"></span></div><div role="status"><h3 id="dn">${n}</h3><p id="dt">${t}</p></div></div>
-      <div class="dosl" role="radiogroup" aria-label="${Lg("Dos de cartes")}">${LL.map(([k, n], i) => `<button class="dosc" role="radio" aria-checked="${k === id}" data-k="${k}" style="${stl(k, rang(k))}"><span class="dosb"><span class="dos"></span></span><b>${n}</b></button>`).join('')}</div></div></div>`, 'shade');
+      <div class="dosl" role="radiogroup" aria-label="${Lg("Dos de cartes")}">${LL.map(([k, n], i) => `<button class="dosc" role="radio" aria-checked="${k === id}" data-k="${k}" style="${stl(k, rang(k))}"><span class="dosb"><span class="dos"></span></span><b>${n}</b>${aSoi(L[rang(k)]) ? '' : Lg("<small>À gagner : une victoire pendant Noël</small>")}</button>`).join('')}</div></div></div>`, 'shade');
     on('bk', retour); if (c) on('dh', () => { c.met(null); c.v = null; menu(retour0, c); });
     $$('.dosc').forEach(b => { b.onclick = () => {
-      if (b.dataset.k === mien()[0]) return; if (c) { c.met(b.dataset.k); c.v = pret = b.dataset.k; } else { opt.dos = b.dataset.k; store.set('opt', opt); } sfx.card(); const g = $('#dg .dos'), [, n, t] = mien();
+      if (b.dataset.k === mien()[0]) return; if (!aSoi(L[rang(b.dataset.k)])) return invite(() => menu(retour0, c)); if (c) { c.met(b.dataset.k); c.v = pret = b.dataset.k; } else { opt.dos = b.dataset.k; store.set('opt', opt); } sfx.card(); const g = $('#dg .dos'), [, n, t] = mien();
       $$('.dosc').forEach(x => x.setAttribute('aria-checked', x === b)); $('#dn').textContent = n; $('#dt').textContent = t;
       if (calm) return pose(); g.getAnimations().forEach(a => a.cancel()); const P = 'perspective(900px) ', v = g.style; v.setProperty('--dos', getComputedStyle(document.documentElement).getPropertyValue('--dos')); pose();
       g.animate([{ transform: P + 'rotateY(0deg)' }, { transform: P + 'rotateY(89deg)' }], { duration: 150, easing: 'ease-in' }).onfinish = () => { v.removeProperty('--dos'); g.animate([{ transform: P + 'rotateY(-89deg) scale(1.04)' }, { transform: P + 'rotateY(0deg)' }], { duration: 260, easing: 'cubic-bezier(.2,1.2,.4,1)' }); };
       b.querySelector('.dos').animate([{ transform: 'none' }, { transform: 'scale(1.09)' }, { transform: 'none' }], 300);
     }; });
   }
-  pose(); return { menu, prete, tire, pose, adverse, mien, L, stl, nom: k => L[rang(k)][1] };
+  /* ---------- dos de saison : une victoire pendant le thème, dans n'importe quel mode, et il est au joueur pour toujours ---------- */
+  const offre = () => { const d = SAISON[window.Themes?.actif()]; return d && !CarnetUI.dos(d[0]) ? d : null; }, image = k => `<div class="dosr"><span class="dosb gd" style="${stl(k, 0)}"><span class="dos"></span></span></div>`;
+  function invite(suite) { const d = offre(); if (d) UI.box(Lg("Un cadeau de Noël"), `${image(d[0])}<p>${Lg("Gagnez une partie avant le 1er janvier et ce dos de cartes est à vous, pour toujours.")}</p>`, [[Lg("Jouer"), UI.choisir, 'pri'], [Lg("Plus tard"), suite]]); }
+  const gagne = () => { const d = offre(); if (d) CarnetUI.offre(d[0]); };
+  function accueil() { // de retour à l'accueil : le dos gagné sort du coffre ; sinon, une seule fois par an, l'invitation
+    setTimeout(() => { if (!$('.wrap.home') || !$('#modal').hidden || document.getElementById('charge')) return; if (CarnetUI.recuDos()) return; const d = offre(), k = d && d[0] + new Date().getFullYear(); if (d && store.get('stats')?.n && opt.saison !== k) { opt.saison = k; store.set('opt', opt); invite(); } }, 900);
+  }
+  pose(); return { gagne, accueil, menu, prete, tire, pose, adverse, mien, L, stl, nom: k => L[rang(k)][1] };
 })();
 
 ;
