@@ -13,7 +13,7 @@ return{L,tous,actif,id:actif(),bientot:(jours,t=Date.now())=>[...new Set(tous(t)
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Moonstrand">
-<meta name="estran-version" content="d9cc6ed9723b">
+<meta name="estran-version" content="10a39cd5c48a">
 <meta name="theme-color" content="#0b1b1e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
@@ -93,7 +93,7 @@ Neige(v,'charge/noel/flocons.webp');})()</script>
 <script id="langue">(()=>{let l='';const C=['en','fr','de','es','it','pt','pl','ru','ja','ko','zh','tw'];try{l=JSON.parse(localStorage.getItem('estran.lang')||'""')}catch{}
 if(!C.includes(l)&&l!=='qq'){l='';try{if(Object.keys(localStorage).some(k=>/^estran\.(stats|opt|coll|carnet|decks|tuto)/.test(k)))l='fr'}catch{}
 if(!l)for(const x of navigator.languages||[navigator.language||'']){const m=String(x).toLowerCase(),c=/^zh/.test(m)?/hant|tw|hk|mo/.test(m)?'tw':'zh':m.slice(0,2);if(C.includes(c)){l=c;break}}
-l||='en';try{localStorage.setItem('estran.lang',JSON.stringify(l))}catch{}}window.ESTRAN_LG=l})();if(ESTRAN_LG!=='fr')document.write('<script src="langues/'+ESTRAN_LG+'.js?d9cc6ed9723b"><\/script>')</script>
-<script src="site.js?d9cc6ed9723b"></script>
+l||='en';try{localStorage.setItem('estran.lang',JSON.stringify(l))}catch{}}window.ESTRAN_LG=l})();if(ESTRAN_LG!=='fr')document.write('<script src="langues/'+ESTRAN_LG+'.js?10a39cd5c48a"><\/script>')</script>
+<script src="site.js?10a39cd5c48a"></script>
 
 </body></html>

@@ -78,8 +78,8 @@ window.THEME = {
 
   /* ---------- Wynne en bonnet dans le tutoriel, musique de l'accueil et son crédit ---------- */
   if (window.TUTO_IMG) Object.assign(TUTO_IMG, { prof: THEME.wynne_prof, joie: THEME.wynne_joie });
-  Son.REC.noel = ['ESTRAN_MUS_NOEL', 'musique-noel.js', 140.8080]; Son.LISTE.accueil.unshift(['noel', 1]);
-  const cred = Son.credits; Son.credits = async () => { const r = await cred(); const L = window.ESTRAN_CREDITS; if (L && !L.some(c => c.cle === 'noel')) L.unshift({ cle: 'noel', titre: Lg("Jingle Bells Calm"), auteur: Lg("Kevin MacLeod (incompetech.com)"), licence: 'CC BY 4.0', lien: 'https://incompetech.com' }); return r; };
+  Son.REC.noel = ['ESTRAN_MUS_NOEL', 'musique-noel.js', 137]; Son.LISTE.accueil.unshift(['noel', 1]);
+  const cred = Son.credits; Son.credits = async () => { const r = await cred(); const L = window.ESTRAN_CREDITS; if (L && !L.some(c => c.cle === 'noel')) L.unshift({ cle: 'noel', titre: Lg("Treats for the Julbock"), auteur: Lg("Elyvilon"), licence: 'CC BY 4.0', lien: 'https://opengameart.org/content/frosty-winter-holiday-comfy-storybook-theme-music-full-moon-over-yuletide-eve' }); return r; };
 
   /* ---------- décorations posées à chaque écran ---------- */
   const voeux = () => new Date().getMonth() === 11 && new Date().getDate() < 27 ? Lg("Joyeux Noël à tout l’équipage !") : Lg("Bonnes fêtes à tout l’équipage !");
