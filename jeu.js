@@ -335,7 +335,7 @@ const C = {
   galion: { n: 'Galion fantôme', c: 6, a: 5, h: 5, x: '<b>Épave</b> : invoque deux Matelots 2/2.', d: (S, p) => { summon(S, p, 'matelot'); summon(S, p, 'matelot'); }, art: 'ship', v: 3 },
   maelstrom: { n: 'Maelström', c: 6, sp_: 1, x: '4 dégâts à toutes les créatures.', i: (S, p) => { const n = spd(S, p, 4); for (const m of [...S.P[0].board, ...S.P[1].board]) deal(S, m.u, n, { p }); }, art: 'whirl' },
   serpent: { n: 'Serpent des caps', c: 7, a: 7, h: 6, k: K.abordage, art: 'serpent' },
-  astrelle: { n: 'Séraphine, voile des marées', c: 5, a: 4, h: 5, l: 1, x: 'Quand la marée change : +2/+2 et piochez une carte.', ti: (S, p, m) => { buff(S, m, 2, 2); draw(S, p); }, art: 'astrelle', v: 3 },
+  astrelle: { n: 'Marelune, voile des marées', c: 5, a: 4, h: 5, l: 1, x: 'Quand la marée change : +2/+2 et piochez une carte.', ti: (S, p, m) => { buff(S, m, 2, 2); draw(S, p); }, art: 'astrelle', v: 3 },
   ancre: { n: 'Sans-Ancre, le recherché', c: 7, a: 5, h: 5, k: K.assaut, l: 1, x: '<b>Flux</b> : <b>Ressac</b>. <b>Reflux</b> : <b>Siphon</b>.', i: (S, p, m) => buff(S, m, 0, 0, hi(S) ? K.ressac : K.siphon), art: 'pirate' },
   vieuxdos: { n: 'Vieux-Dos, l’île qui nage', c: 8, a: 6, h: 10, k: K.rempart, l: 1, x: 'Début de tour : récupère tous ses PV.', b: (S, p, m) => heal(S, m.u, 99, p), art: 'island', v: 2 },
   horloger: { n: 'L’Horloger du ressac', c: 9, a: 7, h: 8, l: 1, x: '<b>Entrée</b> : les cartes de votre main coûtent 2 de moins.', i: (S, p) => S.P[p].hand.forEach(c => c.d -= 2), art: 'clock' },
@@ -355,7 +355,7 @@ const C = {
   seve: { n: 'Sève marine', f: 'recif', c: 1, sp_: 1, t: 'a', x: 'Rend 4 PV à un allié. <b>Flux</b> : piochez une carte.', i: (S, p, m, t) => { heal(S, t, 4, p); if (hi(S)) draw(S, p); }, art: 'potion' },
   etoile: { n: 'Étoile recousue', f: 'recif', c: 2, a: 2, h: 3, x: 'Après un soin : +1/+1.', hl: (S, p, m) => buff(S, m, 1, 1), art: 'star', v: 1 },
   anemone: { n: 'Étreinte d’anémone', f: 'recif', c: 2, sp_: 1, t: 'ec', x: 'L’Attaque d’une créature ennemie devient 1.', i: (S, p, m, t) => { const x = find(S, t); buff(S, x, 1 - x.a, 0); }, art: 'anemone' },
-  jardinier: { n: 'Kellan le bouturier', f: 'recif', c: 3, a: 3, h: 3, t: 'ac', x: '<b>Entrée</b> : donne +1/+2 à une créature alliée.', i: (S, p, m, t) => t && buff(S, find(S, t), 1, 2), art: 'gardener' },
+  jardinier: { n: 'Corentin le bouturier', f: 'recif', c: 3, a: 3, h: 3, t: 'ac', x: '<b>Entrée</b> : donne +1/+2 à une créature alliée.', i: (S, p, m, t) => t && buff(S, find(S, t), 1, 2), art: 'gardener' },
   croissance: { n: 'Armure vivante', f: 'recif', c: 3, sp_: 1, t: 'ac', x: 'Donne +2/+4 et <b>Rempart</b> à une créature alliée.', i: (S, p, m, t) => buff(S, find(S, t), 2, 4, K.rempart), art: 'shell' },
   banc: { n: 'Banc argenté', f: 'recif', c: 4, sp_: 1, x: 'Invoque trois Sardines 1/2 avec <b>Rempart</b>.', i: (S, p) => { for (let i = 0; i < 3; i++) summon(S, p, 'sardine'); }, art: 'school' },
   dugong: { n: 'Dugong gardien', f: 'recif', c: 5, a: 3, h: 6, k: K.rempart | K.siphon, art: 'dugong' },
@@ -701,10 +701,10 @@ Pluie de braises|s|6||da 2; dr 4|burning embers raining over a harbour at night
 Requin-canon|p|6 6 3|S|d df 3|a shark with a bronze cannon strapped on its back bursting out of flames
 # braise x l
 Mèche-Folle, la reine des poudres|i|5 4 4||pl dr 1|a mad raccoon pirate queen with fuse hair burning, holding bombs, legendary
-Pyros, tortue-volcan|c|8 5 9|R|e da 2|a gigantic turtle with an erupting volcano on its shell, legendary
+Volcane, tortue-volcan=Pyros, tortue-volcan|c|8 5 9|R|e da 2|a gigantic turtle with an erupting volcano on its shell, legendary
 Le Roi Tison|e|7 6 5|Z|i dr 4|a king made of embers with a crown of fire on a throne of ash, legendary
 Capitaine Grisou|i|4 4 4||A bf 3 3 ac|a coal-dusted bear pirate captain with a glowing lantern pipe, legendary
-Ignis, phénix de proue|o|9 8 6|SZ||a colossal phoenix rising from a ship figurehead, wings of fire, legendary
+Tisonne, phénix de proue=Ignis, phénix de proue|o|9 8 6|SZ||a colossal phoenix rising from a ship figurehead, wings of fire, legendary
 # abysse b b
 Lanterne noyée|e|1 1 2||d hh 2|an old drowned lantern with a ghost light and tiny arms
 Filet déchiré|s|2||dg 2 c; A pi 1|a torn fishing net drifting in dark water with glowing eyes behind
@@ -3402,7 +3402,7 @@ const cardText = d => (d.k ? `<b>${kwList(d.k).map(x => Lg(KW[x][0])).join(Lg.et
 let ptsC = () => 0; const nvC = id => Carnet.nivC(ptsC(id)), pcC = id => Carnet.palC(nvC(id)); // niveau et palier d'une carte : le carnet donne les points
 function card(id, o = {}) {
   const d = C[id], c = o.cost ?? d.c, ir = o.ir ?? col.ir?.[id], pc = d.tok ? 0 : o.pc ?? pcC(id);
-  return `<div class="card ${ir ? 'ir ' : ''}${pc ? `cnv cn${pc} ` : ''}f-${d.f || 'n'} ${d.sp_ ? 'so' : 'cr'} ${d.l ? 'lg' : ''} ${d.of ? 'gv' : ''} r-${d.rar || 'c'}"><div class="pic">${art(d.art, d.f)}</div>${ir ? '<i class="irz" aria-hidden="true"></i>' : ''}${pc ? '<i class="cnf" aria-hidden="true"></i>' : ''}${d.fam ? `<div class="fa">${Lg(FAMS[d.fam])}</div>` : ''}<div class="co ${c < d.c ? 'less' : ''}">${c}</div><div class="nm">${d.tok ? '' : `<i class="gem" title="${RAR[d.rar] || ''}"></i>`}<span${Lg.len(d.n) > 21 ? ' class="lgn"' : ''}>${d.n}</span></div><div class="tx"><p${Lg.len(cardText(d)) > 62 ? (Lg.len(cardText(d)) > 102 ? ' class="lng xlg"' : ' class="lng"') : ''}>${cardText(d).replace(/ ([:;!?])/g, '\u00a0$1')}</p></div>${d.sp_ ? '' : `<div class="st a">${d.a}</div><div class="st h">${d.h}</div>`}</div>`;
+  return `<div class="card ${ir ? 'ir ' : ''}${pc ? `cnv cn${pc} ` : ''}${d.fam ? 'av-fa ' : ''}f-${d.f || 'n'} ${d.sp_ ? 'so' : 'cr'} ${d.l ? 'lg' : ''} ${d.of ? 'gv' : ''} r-${d.rar || 'c'}"><div class="pic">${art(d.art, d.f)}</div>${ir ? '<i class="irz" aria-hidden="true"></i>' : ''}${pc ? '<i class="cnf" aria-hidden="true"></i>' : ''}${d.fam ? `<div class="fa fa-${d.fam}">${Lg(FAMS[d.fam])}</div>` : ''}<div class="co ${c < d.c ? 'less' : ''}">${c}</div>${d.tok ? '' : `<i class="gem" title="${RAR[d.rar] || ''}"></i>`}<div class="nm"><span${Lg.len(d.n) > 21 ? ' class="lgn"' : ''}>${d.n}</span></div><div class="tx"><p${Lg.len(cardText(d)) > (d.fam ? 50 : 62) ? (Lg.len(cardText(d)) > (d.fam ? 84 : 102) ? ' class="lng xlg"' : ' class="lng"') : ''}>${cardText(d).replace(/ ([:;!?])/g, '\u00a0$1')}</p></div>${d.sp_ ? '' : `<div class="st a">${d.a}</div><div class="st h">${d.h}</div>`}</div>`;
 }
 function gloss(id, m, duel) { // en duel, ni famille ni rareté : la carte les montre déjà
   const d = C[id], t = d.x || '', L = kwList((d.k || 0) | (m?.k || 0)).map(k => KW[k]);
