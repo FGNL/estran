@@ -1,5 +1,5 @@
 {
-"./": "d8dc42b7939e6d85",
+"./": "4cef879b20435ba1",
 "art/anemone.jpg": "86d341014c2cb3f0",
 "art/angler.jpg": "1da418fec2f2f391",
 "art/antenna.jpg": "894cec51c9a8501a",
@@ -517,7 +517,7 @@
 "fleches3d-img.js": "c8506d28e749b67c",
 "icone-180.png": "2500d9d98a89a3b4",
 "icone-512.png": "a9937eb36c9910c7",
-"jeu.js": "415b30f7e2a2c544",
+"jeu.js": "cb6393b71a3f02c7",
 "langues/de.js": "a23cd5bd43d5eb88",
 "langues/en.js": "5f5e680310d8bd1e",
 "langues/es.js": "cdc2e8bbc4f9ee12",
@@ -562,7 +562,7 @@
 "site.js": "ca94eff0a03faf50",
 "sons-credits.json": "b8852c79ba0a1d01",
 "sons.js": "336cb60203372b9c",
-"style.css": "b64690e2d130e20e",
+"style.css": "ccc28deae28878d5",
 "tableaux.js": "482aa91a54b5f998",
-"theme-noel.js": "94ac3193ac9c7d23"
+"theme-noel.js": "2ab9ae876e02cd6c"
 }
