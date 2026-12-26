@@ -3327,7 +3327,8 @@ addEventListener('scroll', e => { if (e.target.id === 'screen') defile = perform
 function fige(t) { if ($('#modal').hidden && !$('#fin,#lgd')) voile = 0; else voile ||= t; return voile && t - voile > 400 || $('#game').hidden && (Allure.n > 0 || slow > 24) && t - defile < 130; }
 Allure.quand(() => size()); // la finesse vient de changer
 function frame(t) {
-  if (t - seaT > Allure.v('pasMer') && !calm && !document.hidden) { seaT = t; const f = fige(t); if (!f && (t - merT > 45 || !$('#game').hidden || !Scene.spot?.z)) { merT = t; if (eveil(t)) drawSea(t); } if (t - defile > 130 || !Allure.n) Relief.tick(t, voile && f); if (t - ambT > 170) { ambT = t; ambient(); } }
+  const fl = window.FilmLieu, joue = fl?.e && fl.ok && !fl.e.paused && fl.e.requestVideoFrameCallback && t - fl.vu < 300; // un film passe : chaque nouvelle image est montrée dès qu'elle arrive
+  if ((joue ? fl.neuf || t - seaT > 70 : t - seaT > Allure.v('pasMer')) && !calm && !document.hidden) { seaT = t; const f = fige(t); if (!f && (t - merT > 45 || !$('#game').hidden || !Scene.spot?.z)) { merT = t; if (eveil(t)) drawSea(t); } if (t - defile > 130 || !Allure.n) Relief.tick(t, voile && f); if (t - ambT > 170) { ambT = t; ambient(); } }
   if (t - last < 200) { slow += (t - last - slow) * .02; if (t > 4000 && Allure.image(t - last)) slow = 16; } const dt = Math.min(40, t - last) / 16.7; last = t;
   if (P.length || fx.dirty) {
     fc.setTransform(dpr, 0, 0, dpr, 0, 0); fc.globalCompositeOperation = 'source-over'; fc.clearRect(0, 0, W, H); fx.dirty = P.length; const L = P; P = [];
