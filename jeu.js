@@ -7863,16 +7863,19 @@ void main(){
 
 ;
 // Décor d'accueil animé : boucle calculée dans Blender, lue par la puce vidéo de l'appareil. Tant qu'elle ne joue pas, l'ancien décor reste affiché.
+window.FILMS ??= new Map(['noel_p', 'ph_p', 'z1_p', 'z2_p', 'z3_p'].map(k => [k, `film/${k}.mp4`])); // lieux dont la vidéo existe
 window.Film = (() => {
   const v = document.createElement('video'), sea = document.querySelector('#sea'), calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let voulu = true, src = '', vu = false, pret = false, attente = 0;
   v.id = 'film'; v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.preload = 'auto'; v.disablePictureInPicture = true; v.disableRemotePlayback = true;
   for (const a of ['muted', 'playsinline', 'webkit-playsinline', 'aria-hidden']) v.setAttribute(a, a === 'aria-hidden' ? 'true' : '');
   sea.after(v);
-  const ici = () => document.querySelector('#game').hidden && !Scene.spot && !document.hidden && voulu && !window.AVANT && !calme && !window.THEME?.img?.home_p; // un décor de fête reste devant
+  const nom = () => !window.THEME?.img?.home_p ? 'accueil' : window.THEME.id === 'noel' && window.FILMS?.has('noel_' + sens()) ? 'noel' : ''; // décor de Noël : seulement si son film est dans FILMS
+  const sens = () => innerWidth < innerHeight ? 'p' : 'l';
+  const ici = () => document.querySelector('#game').hidden && !Scene.spot && !document.hidden && voulu && !window.AVANT && !calme && !!nom(); // un décor de fête sans film reste une image fixe
   const joue = () => { const p = v.play(); p?.catch(() => {}); }; // refusé en économie d'énergie : nouvel essai au premier toucher
   function suit() {
-    const s = `film/accueil_${innerWidth < innerHeight ? 'p' : 'l'}.mp4`, on = ici(), cache = !document.querySelector('#modal').hidden;
+    const on = ici(), s = `film/${nom()}_${sens()}.mp4`, cache = !document.querySelector('#modal').hidden;
     if (on && s !== src) { src = s; pret = false; v.src = s; }
     if (on && !cache) { if (v.paused && performance.now() - attente > 700) { attente = performance.now(); joue(); } } else if (!v.paused) v.pause();
     const montre = on && pret; if (montre !== vu) { vu = montre; v.classList.toggle('vu', vu); }
@@ -7882,4 +7885,3 @@ window.Film = (() => {
   setInterval(suit, 120); suit();
   return { v, get vu() { return vu; }, get voulu() { return voulu; }, set voulu(x) { voulu = x; suit(); } };
 })();
-window.FILMS ??= new Map(['ph_p', 'z1_p', 'z2_p', 'z3_p'].map(k => [k, `film/${k}.mp4`])); // lieux dont la vidéo existe

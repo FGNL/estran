@@ -1,5 +1,5 @@
 {
-"./": "1fdf8c1df9c598cd",
+"./": "590563ef02a1c0df",
 "art/anemone.jpg": "86d341014c2cb3f0",
 "art/angler.jpg": "1da418fec2f2f391",
 "art/antenna.jpg": "894cec51c9a8501a",
@@ -515,6 +515,7 @@
 "compteur.js": "87e7f6984ad97a13",
 "film/accueil_l.mp4": "75954b4d1c380d93",
 "film/accueil_p.mp4": "151f9d00fd4d1f1f",
+"film/noel_p.mp4": "0dac7336b8dd5828",
 "film/ph_p.mp4": "79ef661860628cee",
 "film/z1_p.mp4": "9fa1b02e449d9d18",
 "film/z2_p.mp4": "9ee98be6d705d6af",
@@ -523,7 +524,7 @@
 "fleches3d-img.js": "c8506d28e749b67c",
 "icone-180.png": "2500d9d98a89a3b4",
 "icone-512.png": "a9937eb36c9910c7",
-"jeu.js": "8d3be4e61e437124",
+"jeu.js": "063f5393c34212f6",
 "langues/de.js": "6a687de213a9f589",
 "langues/en.js": "ce78d7a2d30ff012",
 "langues/es.js": "63d3fa40904ae73a",
@@ -568,7 +569,7 @@
 "site.js": "ca94eff0a03faf50",
 "sons-credits.json": "b8852c79ba0a1d01",
 "sons.js": "336cb60203372b9c",
-"style.css": "97324043815e444b",
+"style.css": "ca182634a6b5a20d",
 "tableaux.js": "adc0c5a95fe08371",
 "theme-noel.js": "8f7acb6de354a49a"
 }
